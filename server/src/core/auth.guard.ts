@@ -82,11 +82,13 @@ export class AuthGuard implements CanActivate {
     return true;
   }
 
+  /**
+   * ترويسة Authorization الصريحة لها الأولوية (تطبيق أولياء الأمور وSwagger)، ثم ملف تعريف الارتباط
+   * (منصة الويب لا ترسل الترويسة فلا يتغير سلوكها). هذا يمنع ملف ارتباط قديم من تجاوز رمز التطبيق.
+   */
   private extractToken(req: Request): string | undefined {
-    const cookie = (req as Request & { cookies?: Record<string, string> }).cookies?.[AUTH_COOKIE];
-    if (cookie) return cookie;
     const h = req.headers.authorization;
     if (h?.startsWith('Bearer ')) return h.slice(7);
-    return undefined;
+    return (req as Request & { cookies?: Record<string, string> }).cookies?.[AUTH_COOKIE] || undefined;
   }
 }

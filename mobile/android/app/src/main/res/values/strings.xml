@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">فافين - أولياء الأمور</string>
+    <string name="title_activity_main">فافين - أولياء الأمور</string>
+    <string name="package_name">com.fafin.parents</string>
+    <string name="custom_url_scheme">com.fafin.parents</string>
+</resources>

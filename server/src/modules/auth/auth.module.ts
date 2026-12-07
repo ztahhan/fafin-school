@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Injectable, Module, Post, Req, Res, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Injectable, Module, Post, Req, Res, UnauthorizedException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { JwtService } from '@nestjs/jwt';
 import { Throttle } from '@nestjs/throttler';
@@ -50,6 +50,30 @@ export class AuthService {
     return { token, user: { id: user.id, fullName: user.fullName, role: user.role, mustChangePassword: user.mustChangePassword } };
   }
 
+  /**
+   * دخول تطبيق أولياء الأمور (Android): لحسابات أولياء الأمور فقط، ويصدر رمزاً أطول عمراً
+   * (MOBILE_TOKEN_TTL، افتراضياً 30 يوماً) كي تعمل الإشعارات في الخلفية. يبقى الإبطال ممكناً
+   * عبر tokenVersion (تغيير كلمة المرور أو "إنهاء الجلسات" من الإدارة).
+   */
+  async mobileLogin(dto: LoginDto, ip?: string) {
+    const user = await this.prisma.user.findUnique({ where: { username: dto.username.trim().toLowerCase() } });
+    const ok = user && (await bcrypt.compare(dto.password, user.passwordHash));
+    if (!user || !ok) {
+      await this.audit.log({ userId: user?.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username, client: 'mobile' }, ip });
+      throw new UnauthorizedException('اسم المستخدم أو كلمة المرور غير صحيحة');
+    }
+    if (user.role !== 'PARENT') {
+      await this.audit.log({ userId: user.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username, client: 'mobile', reason: 'not-parent' }, ip });
+      throw new ForbiddenException('هذا التطبيق مخصص لأولياء الأمور فقط. يرجى استخدام منصة الويب لحسابات الإدارة والأساتذة');
+    }
+    if (!user.isActive) throw new UnauthorizedException('هذا الحساب موقوف. يرجى مراجعة إدارة المدرسة');
+    await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    await this.audit.log({ userId: user.id, action: 'LOGIN', entity: 'User', entityId: user.id, details: { client: 'mobile' }, ip });
+    const expiresIn = (process.env.MOBILE_TOKEN_TTL || '30d') as `${number}d`;
+    const token = await this.jwt.signAsync({ sub: user.id, ver: user.tokenVersion }, { expiresIn });
+    return { accessToken: token, user: { id: user.id, fullName: user.fullName, role: user.role, mustChangePassword: user.mustChangePassword } };
+  }
+
   async changePassword(user: AuthUser, dto: ChangePasswordDto) {
     const u = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     if (!(await bcrypt.compare(dto.currentPassword, u.passwordHash))) {
@@ -93,6 +117,15 @@ export class AuthController {
     setCookie(res, result.token);
     // يُعاد الرمز أيضاً لاستخدامه في Swagger أو تطبيقات أخرى عبر ترويسة Authorization
     return { accessToken: result.token, user: result.user };
+  }
+
+  /** تطبيق أولياء الأمور: لا يضع ملف تعريف ارتباط، ويعيد الرمز للاستخدام عبر ترويسة Authorization */
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('mobile-login')
+  @HttpCode(200)
+  mobileLogin(@Body() dto: LoginDto, @Req() req: Request) {
+    return this.auth.mobileLogin(dto, req.ip);
   }
 
   @Public()

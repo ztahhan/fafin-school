@@ -8,3 +8,9 @@ dist/
 storage/
 *.local.txt
 .claude/settings.local.json
+# تطبيق أولياء الأمور: مفتاح التوقيع وكلمته وملفات البناء
+*.jks
+*.keystore
+mobile/android/keystore.properties
+mobile/android/local.properties
+mobile/release/

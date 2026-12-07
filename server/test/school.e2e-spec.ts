@@ -1,6 +1,7 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaClient } from '@prisma/client';
-import { client, createApp, createFixtures, Fixtures, login, todayIso } from './helpers';
+import request from 'supertest';
+import { client, createApp, createFixtures, Fixtures, login, PASSWORD, todayIso } from './helpers';
 
 /**
  * اختبارات تكامل على قاعدة fafin_test: المصادقة، الصلاحيات ونطاق البيانات،
@@ -40,6 +41,25 @@ describe('Fafin school platform (e2e)', () => {
 
     it('rejects a wrong password', async () => {
       await client(app).post('/api/auth/login', { username: 'teacher1', password: 'wrong-password' }).expect(401);
+    });
+
+    it('lets only parents sign in to the mobile app, with a token scoped like the web one', async () => {
+      const pw = PASSWORD;
+      await client(app).post('/api/auth/mobile-login', { username: 'teacher1', password: pw }).expect(403);
+      await client(app).post('/api/auth/mobile-login', { username: 'admin2', password: pw }).expect(403);
+      await client(app).post('/api/auth/mobile-login', { username: 'parent1', password: 'wrong-password' }).expect(401);
+      const r = await client(app).post('/api/auth/mobile-login', { username: 'parent1', password: pw }).expect(200);
+      expect(r.headers['set-cookie']).toBeUndefined();
+      expect(r.body.user.role).toBe('PARENT');
+      const m = client(app, r.body.accessToken);
+      const kids = await m.get('/api/my/children').expect(200);
+      expect(kids.body.map((k: { id: string }) => k.id)).toEqual([f.s1.id]);
+      await m.get(`/api/students/${f.s2.id}`).expect(403);
+      await m.get('/api/users').expect(403);
+      // ترويسة Authorization تتقدم على ملف ارتباط قديم لمستخدم آخر
+      const teacherToken = await login(app, 'teacher1');
+      const both = await request(app.getHttpServer()).get('/api/auth/me').set('Cookie', `fafin_token=${teacherToken}`).set('Authorization', `Bearer ${r.body.accessToken}`).expect(200);
+      expect(both.body.role).toBe('PARENT');
     });
 
     it('forces the initial admin to change the password before anything else', async () => {
