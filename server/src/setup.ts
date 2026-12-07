@@ -1,0 +1,67 @@
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger, ValidationPipe, BadRequestException } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { Prisma } from '@prisma/client';
+import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
+import type { Response } from 'express';
+
+/** يحوّل أخطاء قاعدة البيانات الشائعة إلى رسائل عربية واضحة */
+@Catch()
+export class AllExceptionsFilter implements ExceptionFilter {
+  private logger = new Logger('Exceptions');
+  catch(exception: unknown, host: ArgumentsHost) {
+    const res = host.switchToHttp().getResponse<Response>();
+    if (exception instanceof HttpException) {
+      const status = exception.getStatus();
+      const body = exception.getResponse();
+      let message: string | string[] = typeof body === 'string' ? body : ((body as { message?: string | string[] }).message ?? exception.message);
+      if (status === 404 && message === 'Not Found') message = 'المورد المطلوب غير موجود';
+      if (status === 429) message = 'محاولات كثيرة، يرجى الانتظار قليلاً';
+      return res.status(status).json({ statusCode: status, message: Array.isArray(message) ? message.join('، ') : message });
+    }
+    if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+      const map: Record<string, [number, string]> = {
+        P2002: [409, 'هذا السجل موجود مسبقاً (قيمة مكررة)'],
+        P2003: [409, 'لا يمكن تنفيذ العملية لارتباط السجل ببيانات أخرى'],
+        P2025: [404, 'السجل المطلوب غير موجود'],
+      };
+      const [status, message] = map[exception.code] ?? [400, 'تعذر تنفيذ العملية على قاعدة البيانات'];
+      return res.status(status).json({ statusCode: status, message });
+    }
+    this.logger.error(exception);
+    return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ statusCode: 500, message: 'حدث خطأ غير متوقع في الخادم' });
+  }
+}
+
+export function configureApp(app: NestExpressApplication, opts: { swagger?: boolean } = {}) {
+  app.setGlobalPrefix('api');
+  app.set('trust proxy', 'loopback');
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
+  app.use(cookieParser());
+  app.enableCors({ origin: (process.env.WEB_ORIGIN || 'http://localhost:3000').split(','), credentials: true });
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      exceptionFactory: (errors) => {
+        const msgs = errors.flatMap((e) => Object.values(e.constraints ?? {}).concat(e.children?.length ? ['بيانات فرعية غير صالحة'] : []));
+        return new BadRequestException(msgs.length ? msgs : 'البيانات المدخلة غير صالحة');
+      },
+    }),
+  );
+  app.useGlobalFilters(new AllExceptionsFilter());
+
+  if (opts.swagger) {
+    const config = new DocumentBuilder()
+      .setTitle('واجهة برمجة منصة مدرسة فافين')
+      .setDescription('توثيق API لمنصة إدارة مدرسة فافين (الحلقة الأولى والثانية). جميع المسارات تتطلب تسجيل الدخول ما عدا /auth/login.')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .addCookieAuth('fafin_token')
+      .build();
+    const doc = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, doc, { swaggerOptions: { persistAuthorization: true } });
+  }
+}

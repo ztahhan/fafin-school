@@ -1,0 +1,90 @@
+'use client';
+import { useState } from 'react';
+import { api } from '@/lib/api';
+import { useFeedback } from './feedback';
+import { CredentialsModal } from './credentials';
+import { Button, Field, Input, Modal } from './ui';
+
+export interface TeacherRow {
+  id: string;
+  employeeNumber: string | null;
+  specialization: string | null;
+  qualification: string | null;
+  hireDate: string | null;
+  archivedAt: string | null;
+  user: { id: string; username: string; fullName: string; phone: string | null; email: string | null; isActive: boolean; lastLoginAt: string | null };
+  assignments: { id: string; sectionSubject: { subject: { name: string }; section: { name: string; gradeLevel: { name: string } } } }[];
+}
+
+export function TeacherForm({ initial, onClose, onSaved }: { initial?: TeacherRow | null; onClose: () => void; onSaved: () => void }) {
+  const fb = useFeedback();
+  const [f, setF] = useState({
+    fullName: initial?.user.fullName ?? '',
+    username: '',
+    phone: initial?.user.phone ?? '',
+    email: initial?.user.email ?? '',
+    employeeNumber: initial?.employeeNumber ?? '',
+    specialization: initial?.specialization ?? '',
+    qualification: initial?.qualification ?? '',
+    hireDate: initial?.hireDate?.slice(0, 10) ?? '',
+  });
+  const [creds, setCreds] = useState<{ username: string; tempPassword?: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const save = async () => {
+    setSaving(true);
+    try {
+      const body = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '').map(([k, v]) => [k, v]));
+      if (initial) {
+        delete body.username;
+        await api.patch(`/teachers/${initial.id}`, body);
+        fb.success('تم حفظ بيانات الأستاذ');
+        onSaved();
+        onClose();
+      } else {
+        const r = await api.post<{ credentials: { username: string; tempPassword?: string } }>('/teachers', body);
+        fb.success('تمت إضافة الأستاذ وإنشاء حسابه');
+        onSaved();
+        setCreds(r.credentials);
+      }
+    } catch (e) {
+      fb.error(e);
+    } finally {
+      setSaving(false);
+    }
+  };
+  if (creds) return <CredentialsModal creds={creds} onClose={onClose} />;
+  return (
+    <Modal open onClose={onClose} title={initial ? 'تعديل بيانات الأستاذ' : 'إضافة أستاذ'} size="lg" footer={<><Button onClick={save} loading={saving}>حفظ</Button><Button variant="secondary" onClick={onClose}>إلغاء</Button></>}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="الاسم الكامل" required>
+          <Input value={f.fullName} onChange={set('fullName')} />
+        </Field>
+        {!initial && (
+          <Field label="اسم المستخدم" hint="أحرف لاتينية/أرقام. يُولّد تلقائياً إن تُرك فارغاً">
+            <Input value={f.username} onChange={set('username')} dir="ltr" />
+          </Field>
+        )}
+        <Field label="الاختصاص">
+          <Input value={f.specialization} onChange={set('specialization')} />
+        </Field>
+        <Field label="المؤهل العلمي">
+          <Input value={f.qualification} onChange={set('qualification')} />
+        </Field>
+        <Field label="الرقم الوظيفي">
+          <Input value={f.employeeNumber} onChange={set('employeeNumber')} dir="ltr" />
+        </Field>
+        <Field label="تاريخ التعيين">
+          <Input type="date" value={f.hireDate} onChange={set('hireDate')} />
+        </Field>
+        <Field label="الهاتف">
+          <Input value={f.phone} onChange={set('phone')} dir="ltr" />
+        </Field>
+        <Field label="البريد الإلكتروني">
+          <Input type="email" value={f.email} onChange={set('email')} dir="ltr" />
+        </Field>
+      </div>
+    </Modal>
+  );
+}
+

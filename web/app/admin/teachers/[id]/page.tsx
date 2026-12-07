@@ -1,0 +1,184 @@
+'use client';
+import { use, useState } from 'react';
+import { Archive, KeyRound, ListChecks, Pencil, RotateCcw } from 'lucide-react';
+import { TeacherAssignModal, TeacherAssignments } from '@/components/teacher-assign';
+import { api } from '@/lib/api';
+import { useApi } from '@/lib/hooks';
+import { useSession } from '@/lib/session';
+import { fmtDate } from '@/lib/format';
+import { useFeedback } from '@/components/feedback';
+import { CredentialsModal } from '@/components/credentials';
+import { TimetableGrid, TTData } from '@/components/timetable';
+import { TeacherForm, TeacherRow } from '@/components/teacher-form';
+import { TeacherSubjectsModal } from '@/components/staffing';
+import { Badge, Button, Card, DataState, PageHeader, StatCard, Table, Td, Th } from '@/components/ui';
+
+interface TeacherFull extends TeacherRow {
+  homeroomSections: { id: string; name: string; gradeLevel: { name: string }; year: { name: string } }[];
+  assignments: (TeacherRow['assignments'][number] & { sectionSubject: TeacherRow['assignments'][number]['sectionSubject'] & { section: { year: { name: string; isCurrent: boolean } } } })[];
+  _count: { timetable: number; assessments: number; homework: number };
+}
+
+export default function TeacherPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const { can } = useSession();
+  const fb = useFeedback();
+  const q = useApi<TeacherFull>(`/teachers/${id}`);
+  const tt = useApi<TTData>(can('timetable.manage') ? `/timetable/teacher/${id}` : null);
+  const subjects = useApi<{ id: string; name: string }[]>(`/teachers/${id}/subjects`);
+  const [editSubjects, setEditSubjects] = useState(false);
+  const [assigning, setAssigning] = useState(false);
+  const [assignVersion, setAssignVersion] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [creds, setCreds] = useState<{ username: string; tempPassword?: string } | null>(null);
+
+  return (
+    <DataState {...q}>
+      {(t) => (
+        <div className="space-y-4">
+          <PageHeader
+            back="/admin/teachers"
+            title={t.user.fullName}
+            subtitle={`${t.specialization ?? ''} · اسم المستخدم: ${t.user.username}`}
+            actions={
+              can('teachers.manage') && (
+                <>
+                  <Button variant="secondary" onClick={() => setEditing(true)}>
+                    <Pencil className="h-4 w-4" /> تعديل
+                  </Button>
+                  {can('users.manage') && (
+                    <Button
+                      variant="secondary"
+                      onClick={async () => {
+                        if (!(await fb.confirm({ title: 'إعادة تعيين كلمة المرور', message: 'ستُنشأ كلمة مرور مؤقتة وتُنهى جميع جلسات الأستاذ الحالية.' }))) return;
+                        try {
+                          setCreds(await api.post<{ username: string; tempPassword: string }>(`/users/${t.user.id}/reset-password`));
+                        } catch (e) {
+                          fb.error(e);
+                        }
+                      }}
+                    >
+                      <KeyRound className="h-4 w-4" /> إعادة تعيين كلمة المرور
+                    </Button>
+                  )}
+                  <Button
+                    variant={t.archivedAt ? 'success' : 'ghost'}
+                    className={t.archivedAt ? '' : 'text-red-600'}
+                    onClick={async () => {
+                      const archive = !t.archivedAt;
+                      if (!(await fb.confirm({ title: archive ? 'أرشفة الأستاذ' : 'استعادة الأستاذ', message: archive ? 'سيُوقف حساب الأستاذ مع الاحتفاظ بجميع بياناته وعلاماته.' : 'سيُعاد تفعيل حساب الأستاذ.', danger: archive }))) return;
+                      try {
+                        const r = await api.post<{ message: string }>(`/teachers/${id}/${archive ? 'archive' : 'restore'}`);
+                        fb.success(r.message);
+                        q.reload();
+                      } catch (e) {
+                        fb.error(e);
+                      }
+                    }}
+                  >
+                    {t.archivedAt ? <RotateCcw className="h-4 w-4" /> : <Archive className="h-4 w-4" />} {t.archivedAt ? 'استعادة' : 'أرشفة'}
+                  </Button>
+                </>
+              )
+            }
+          />
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <StatCard label="إسنادات" value={t.assignments.length} />
+            <StatCard label="حصص أسبوعية" value={t._count.timetable} color="blue" />
+            <StatCard label="تقييمات" value={t._count.assessments} color="purple" />
+            <StatCard label="واجبات" value={t._count.homework} color="amber" />
+          </div>
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Card title="البيانات">
+              <dl className="space-y-2 text-sm">
+                <div className="flex justify-between"><dt className="text-slate-500">الرقم الوظيفي</dt><dd>{t.employeeNumber ?? '—'}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">المؤهل</dt><dd>{t.qualification ?? '—'}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">تاريخ التعيين</dt><dd>{fmtDate(t.hireDate)}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">الهاتف</dt><dd dir="ltr">{t.user.phone ?? '—'}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">البريد</dt><dd dir="ltr">{t.user.email ?? '—'}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">الحساب</dt><dd>{t.archivedAt ? <Badge>مؤرشف</Badge> : t.user.isActive ? <Badge color="green">فعّال</Badge> : <Badge color="red">موقوف</Badge>}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">مربي صف</dt><dd>{t.homeroomSections.map((s) => `${s.gradeLevel.name} ${s.name} (${s.year.name})`).join('، ') || '—'}</dd></div>
+              </dl>
+              <div className="mt-4 border-t border-slate-100 pt-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-sm font-semibold text-slate-700">المواد المعتمدة</span>
+                  {can('assignments.manage') && !t.archivedAt && (
+                    <Button size="sm" variant="ghost" onClick={() => setEditSubjects(true)}>
+                      <Pencil className="h-3.5 w-3.5" /> تعديل
+                    </Button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {(subjects.data ?? []).map((s) => (
+                    <Badge key={s.id} color="green">{s.name}</Badge>
+                  ))}
+                  {subjects.data && !subjects.data.length && <span className="text-xs text-amber-700">لا مواد مرتبطة — لا يمكن إسناده لأي شعبة</span>}
+                </div>
+              </div>
+            </Card>
+            {editSubjects && <TeacherSubjectsModal teacherId={id} teacherName={t.user.fullName} onClose={() => setEditSubjects(false)} onSaved={subjects.reload} />}
+            <Card
+              title="المهام المسندة — السنة الحالية"
+              padded={false}
+              className="lg:col-span-2"
+              actions={
+                can('assignments.manage') &&
+                !t.archivedAt && (
+                  <Button size="sm" onClick={() => setAssigning(true)}>
+                    <ListChecks className="h-3.5 w-3.5" /> توزيع المهام
+                  </Button>
+                )
+              }
+            >
+              <TeacherAssignments key={assignVersion} teacherId={id} editable={can('assignments.manage')} />
+            </Card>
+          </div>
+          {t.assignments.some((a) => !a.sectionSubject.section.year.isCurrent) && (
+            <Card title="إسنادات السنوات السابقة" padded={false}>
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>المادة</Th>
+                    <Th>الصف والشعبة</Th>
+                    <Th>السنة</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.assignments
+                    .filter((a) => !a.sectionSubject.section.year.isCurrent)
+                    .map((a) => (
+                      <tr key={a.id}>
+                        <Td>{a.sectionSubject.subject.name}</Td>
+                        <Td>{a.sectionSubject.section.gradeLevel.name} — {a.sectionSubject.section.name}</Td>
+                        <Td>{a.sectionSubject.section.year.name}</Td>
+                      </tr>
+                    ))}
+                </tbody>
+              </Table>
+            </Card>
+          )}
+          {assigning && (
+            <TeacherAssignModal
+              teacherId={id}
+              teacherName={t.user.fullName}
+              onClose={() => setAssigning(false)}
+              onSaved={() => {
+                setAssignVersion((v) => v + 1);
+                subjects.reload();
+                q.reload();
+                tt.reload();
+              }}
+            />
+          )}
+          {tt.data && (
+            <Card title="الجدول الأسبوعي">
+              <TimetableGrid data={tt.data} mode="teacher" />
+            </Card>
+          )}
+          {editing && <TeacherForm initial={t} onClose={() => setEditing(false)} onSaved={q.reload} />}
+          <CredentialsModal creds={creds} onClose={() => setCreds(null)} />
+        </div>
+      )}
+    </DataState>
+  );
+}

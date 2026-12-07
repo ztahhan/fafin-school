@@ -1,0 +1,26 @@
+# نشر منصة مدرسة فافين على Render (خطة مجانية): خدمة واحدة تشغّل الخادم والواجهة معاً.
+# قاعدة البيانات: PostgreSQL مجانية من Neon (أو أي PostgreSQL)، ويُلصق رابطها في DATABASE_URL.
+services:
+  - type: web
+    name: fafin-school
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # رابط قاعدة البيانات (يُدخل يدوياً عند الإنشاء). للنسخة التجريبية يجب أن يكون اسم القاعدة fafin_demo
+      - key: DATABASE_URL
+        sync: false
+      # كلمة مرور حسابات الإدارة (admin و secretary) في النسخة التجريبية المنشورة — 10 أحرف على الأقل
+      - key: DEMO_ADMIN_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEMO_MODE
+        value: "true"
+      - key: COOKIE_SECURE
+        value: "true"

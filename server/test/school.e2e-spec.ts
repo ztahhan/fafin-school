@@ -1,0 +1,464 @@
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { PrismaClient } from '@prisma/client';
+import { client, createApp, createFixtures, Fixtures, login, todayIso } from './helpers';
+
+/**
+ * اختبارات تكامل على قاعدة fafin_test: المصادقة، الصلاحيات ونطاق البيانات،
+ * دورة العلامات والاعتماد، منع تكرار الحضور، منع تعارض الجدول، أرشفة السنوات.
+ */
+describe('Fafin school platform (e2e)', () => {
+  let app: NestExpressApplication;
+  const prisma = new PrismaClient();
+  let f: Fixtures;
+  let admin: ReturnType<typeof client>;
+  let t1: ReturnType<typeof client>;
+  let t2: ReturnType<typeof client>;
+  let p1: ReturnType<typeof client>;
+  let p2: ReturnType<typeof client>;
+
+  beforeAll(async () => {
+    app = await createApp();
+    f = await createFixtures(prisma);
+    admin = client(app, await login(app, 'admin2'));
+    t1 = client(app, await login(app, 'teacher1'));
+    t2 = client(app, await login(app, 'teacher2'));
+    p1 = client(app, await login(app, 'parent1'));
+    p2 = client(app, await login(app, 'parent2'));
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+    await app.close();
+  });
+
+  // ------------------------------------------------------------------ المصادقة
+  describe('Authentication', () => {
+    it('rejects requests without a token', async () => {
+      await client(app).get('/api/auth/me').expect(401);
+      await client(app).get('/api/students').expect(401);
+    });
+
+    it('rejects a wrong password', async () => {
+      await client(app).post('/api/auth/login', { username: 'teacher1', password: 'wrong-password' }).expect(401);
+    });
+
+    it('forces the initial admin to change the password before anything else', async () => {
+      const token = await login(app, process.env.INITIAL_ADMIN_USERNAME || 'admin', process.env.INITIAL_ADMIN_PASSWORD || 'ChangeMe!2026');
+      const c = client(app, token);
+      const me = await c.get('/api/auth/me').expect(200);
+      expect(me.body.mustChangePassword).toBe(true);
+      await c.get('/api/students').expect(403);
+      await c.post('/api/auth/change-password', { currentPassword: process.env.INITIAL_ADMIN_PASSWORD || 'ChangeMe!2026', newPassword: 'weak' }).expect(400);
+      await c.post('/api/auth/change-password', { currentPassword: process.env.INITIAL_ADMIN_PASSWORD || 'ChangeMe!2026', newPassword: 'NewStrong#2027' }).expect((r) => expect([200, 201]).toContain(r.status));
+      // الرمز القديم أُبطل بعد تغيير كلمة المرور
+      await c.get('/api/students').expect(401);
+      const fresh = client(app, await login(app, process.env.INITIAL_ADMIN_USERNAME || 'admin', 'NewStrong#2027'));
+      await fresh.get('/api/students').expect(200);
+    });
+  });
+
+  // ------------------------------------------------------------------ الصلاحيات والنطاق
+  describe('Permissions and data scope', () => {
+    it('blocks non-admins from admin endpoints', async () => {
+      for (const c of [t1, p1]) {
+        await c.get('/api/users').expect(403);
+        await c.get('/api/audit').expect(403);
+        await c.get('/api/permissions/catalog').expect(403);
+        await c.post('/api/students', { firstName: 'x', fatherName: 'y', lastName: 'z', gender: 'MALE' }).expect(403);
+      }
+    });
+
+    it('limits a teacher to the students of his own sections', async () => {
+      const list = await t1.get('/api/students?pageSize=100').expect(200);
+      const ids = list.body.items.map((s: { id: string }) => s.id).sort();
+      expect(ids).toEqual([f.s1.id, f.s2.id].sort());
+      await t1.get(`/api/students/${f.s1.id}`).expect(200);
+      await t1.get(`/api/students/${f.s3.id}`).expect(403);
+      await t1.get(`/api/sections/${f.secB.id}`).expect(403);
+      // الأستاذ الثاني يدرّس في الشعبتين
+      const list2 = await t2.get('/api/students?pageSize=100').expect(200);
+      expect(list2.body.total).toBe(3);
+    });
+
+    it('limits a parent to his own children', async () => {
+      await p1.get(`/api/students/${f.s1.id}`).expect(200);
+      await p1.get(`/api/students/${f.s2.id}`).expect(403);
+      await p1.get(`/api/grades/student/${f.s3.id}`).expect(403);
+      await p1.get(`/api/attendance/student/${f.s2.id}`).expect(403);
+      await p1.get('/api/assessments').expect(403);
+      const kids = await p1.get('/api/my/children').expect(200);
+      expect(kids.body.map((k: { id: string }) => k.id)).toEqual([f.s1.id]);
+    });
+
+    it('prevents a teacher from creating assessments outside his assignments', async () => {
+      await t1
+        .post('/api/assessments', { sectionSubjectId: f.ssBMath.id, termId: f.t1.id, title: 'خارج النطاق', type: 'QUIZ', maxScore: 20, weight: 10, date: todayIso() })
+        .expect(403);
+    });
+
+    it('applies per-user permission overrides immediately', async () => {
+      await t1.get('/api/homework').expect(200);
+      await admin.put(`/api/users/${f.teacher1.user.id}/permissions`, { overrides: [{ permission: 'homework.view', granted: false }] }).expect(200);
+      await t1.get('/api/homework').expect(403);
+      await admin.put(`/api/users/${f.teacher1.user.id}/permissions`, { overrides: [] }).expect(200);
+      await t1.get('/api/homework').expect(200);
+    });
+
+    it('refuses to grant admin-only permissions to a teacher', async () => {
+      await admin.put(`/api/users/${f.teacher1.user.id}/permissions`, { overrides: [{ permission: 'users.manage', granted: true }] }).expect(400);
+    });
+  });
+
+  // ------------------------------------------------------------------ العلامات
+  describe('Grades workflow', () => {
+    let quizId: string;
+    let examId: string;
+
+    it('lets the teacher create assessments and enter scores within max score', async () => {
+      const q = await t1.post('/api/assessments', { sectionSubjectId: f.ssAMath.id, termId: f.t1.id, title: 'اختبار قصير', type: 'QUIZ', maxScore: 20, weight: 40, date: todayIso() }).expect(201);
+      quizId = q.body.id;
+      const e = await t1.post('/api/assessments', { sectionSubjectId: f.ssAMath.id, termId: f.t1.id, title: 'امتحان', type: 'MIDTERM', maxScore: 100, weight: 60, date: todayIso() }).expect(201);
+      examId = e.body.id;
+      await t1.put(`/api/assessments/${quizId}/scores`, { scores: [{ studentId: f.s1.id, value: 25 }] }).expect(400); // أكبر من العلامة العظمى
+      await t1.put(`/api/assessments/${quizId}/scores`, { scores: [{ studentId: f.s3.id, value: 10 }] }).expect(400); // طالب من شعبة أخرى
+      await t1.put(`/api/assessments/${quizId}/scores`, { scores: [{ studentId: f.s1.id, value: 10 }, { studentId: f.s2.id, absent: true }] }).expect(200);
+    });
+
+    it('refuses submitting an assessment with missing scores', async () => {
+      await t1.put(`/api/assessments/${examId}/scores`, { scores: [{ studentId: f.s1.id, value: 80 }] }).expect(200);
+      await t1.post(`/api/assessments/${examId}/submit`).expect(400);
+      await t1.put(`/api/assessments/${examId}/scores`, { scores: [{ studentId: f.s2.id, value: 50 }] }).expect(200);
+    });
+
+    it('hides unapproved grades from parents', async () => {
+      await t1.post(`/api/assessments/${quizId}/submit`).expect(200);
+      await t1.post(`/api/assessments/${examId}/submit`).expect(200);
+      const g = await p1.get(`/api/grades/student/${f.s1.id}`).expect(200);
+      expect(g.body.assessments).toHaveLength(0);
+    });
+
+    it('only lets admins approve, then parents see grades and the computed average', async () => {
+      await t1.post(`/api/assessments/${quizId}/approve`).expect(403);
+      await admin.post(`/api/assessments/${quizId}/approve`).expect(200);
+      await admin.post(`/api/assessments/${examId}/approve`).expect(200);
+      const g = await p1.get(`/api/grades/student/${f.s1.id}`).expect(200);
+      expect(g.body.assessments.map((a: { id: string }) => a.id).sort()).toEqual([quizId, examId].sort());
+      const math = g.body.result.subjects.find((s: { sectionSubjectId: string }) => s.sectionSubjectId === f.ssAMath.id);
+      // (10/20 × 40 + 80/100 × 60) / 100 × 100 = 68
+      expect(math.terms[f.t1.id]).toBeCloseTo(68, 2);
+    });
+
+    it('locks approved grades against teacher edits', async () => {
+      await t1.put(`/api/assessments/${quizId}/scores`, { scores: [{ studentId: f.s1.id, value: 20 }] }).expect((r) => expect([400, 403]).toContain(r.status));
+      await t1.del(`/api/assessments/${quizId}`).expect((r) => expect([400, 403]).toContain(r.status));
+      const score = await prisma.score.findUniqueOrThrow({ where: { assessmentId_studentId: { assessmentId: quizId, studentId: f.s1.id } } });
+      expect(score.value).toBe(10);
+    });
+
+    it('requires a documented reason to reopen approved grades and audits it', async () => {
+      await admin.post(`/api/assessments/${quizId}/reopen`, { reason: 'قصير' }).expect(400);
+      await admin.post(`/api/assessments/${quizId}/reopen`, { reason: 'خطأ في جمع علامة الطالب الأول بعد مراجعة الورقة' }).expect(200);
+      const a = await prisma.assessment.findUniqueOrThrow({ where: { id: quizId } });
+      expect(a.status).toBe('DRAFT');
+      const log = await prisma.auditLog.findFirst({ where: { action: 'GRADES_REOPENED', entityId: quizId } });
+      expect(log).not.toBeNull();
+      expect(JSON.stringify(log!.details)).toContain('خطأ في جمع');
+      const g = await p1.get(`/api/grades/student/${f.s1.id}`).expect(200);
+      expect(g.body.assessments.map((x: { id: string }) => x.id)).toEqual([examId]);
+    });
+
+    it('audits score changes and supports returning to the teacher with a note', async () => {
+      await t1.put(`/api/assessments/${quizId}/scores`, { scores: [{ studentId: f.s1.id, value: 12 }] }).expect(200);
+      const log = await prisma.auditLog.findFirst({ where: { action: 'SCORES_UPDATED', entityId: quizId }, orderBy: { createdAt: 'desc' } });
+      expect(log).not.toBeNull();
+      await t1.post(`/api/assessments/${quizId}/submit`).expect(200);
+      await admin.post(`/api/assessments/${quizId}/return`, { note: 'يرجى مراجعة علامة الطالب الثاني' }).expect(200);
+      const a = await prisma.assessment.findUniqueOrThrow({ where: { id: quizId } });
+      expect(a.status).toBe('DRAFT');
+      expect(a.reviewNote).toContain('مراجعة');
+    });
+  });
+
+  // ------------------------------------------------------------------ الحضور
+  describe('Attendance', () => {
+    const sheet = (records: { studentId: string; status: string }[], extra: object = {}) => ({ sectionId: f.secA.id, date: todayIso(), periodNo: 1, records, ...extra });
+
+    it('records attendance and updates instead of duplicating', async () => {
+      await t1.put('/api/attendance/sheet', sheet([{ studentId: f.s1.id, status: 'ABSENT' }, { studentId: f.s2.id, status: 'PRESENT' }])).expect(200);
+      await t1.put('/api/attendance/sheet', sheet([{ studentId: f.s1.id, status: 'LATE' }, { studentId: f.s2.id, status: 'PRESENT' }])).expect(200);
+      const sessions = await prisma.attendanceSession.findMany({ where: { sectionId: f.secA.id, periodNo: 1 }, include: { records: true } });
+      expect(sessions).toHaveLength(1);
+      expect(sessions[0].records).toHaveLength(2);
+      expect(sessions[0].records.find((r) => r.studentId === f.s1.id)?.status).toBe('LATE');
+    });
+
+    it('rejects duplicates, foreign students, future dates and foreign sections', async () => {
+      await t1.put('/api/attendance/sheet', sheet([{ studentId: f.s1.id, status: 'ABSENT' }, { studentId: f.s1.id, status: 'PRESENT' }])).expect(400);
+      await t1.put('/api/attendance/sheet', sheet([{ studentId: f.s3.id, status: 'ABSENT' }])).expect(400);
+      const future = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+      await t1.put('/api/attendance/sheet', sheet([{ studentId: f.s1.id, status: 'ABSENT' }], { date: future })).expect(400);
+      await t1.put('/api/attendance/sheet', { sectionId: f.secB.id, date: todayIso(), periodNo: 1, records: [{ studentId: f.s3.id, status: 'ABSENT' }] }).expect(403);
+      await p1.put('/api/attendance/sheet', sheet([{ studentId: f.s1.id, status: 'ABSENT' }])).expect(403);
+    });
+
+    it('notifies the parent of an absence and shows it in the child summary', async () => {
+      const n = await prisma.notification.count({ where: { userId: f.parent1.user.id } });
+      expect(n).toBeGreaterThan(0);
+      await p1.get(`/api/attendance/student/${f.s1.id}`).expect(200);
+    });
+  });
+
+  // ------------------------------------------------------------------ الجدول
+  describe('Timetable conflicts', () => {
+    let workDay: number;
+    let offDay: number | undefined;
+
+    beforeAll(async () => {
+      const s = await admin.get('/api/settings').expect(200);
+      const days: number[] = s.body.workDays;
+      workDay = days[0];
+      offDay = [0, 1, 2, 3, 4, 5, 6].find((d) => !days.includes(d));
+    });
+
+    it('places a period for an assigned teacher', async () => {
+      await admin.post('/api/timetable', { sectionSubjectId: f.ssAMath.id, teacherId: f.teacher1.id, day: workDay, periodNo: 1 }).expect(201);
+    });
+
+    it('rejects a second period for the same section at the same time', async () => {
+      await admin.post('/api/timetable', { sectionSubjectId: f.ssAAr.id, teacherId: f.teacher2.id, day: workDay, periodNo: 1 }).expect(409);
+    });
+
+    it('rejects the same teacher in two sections at the same time', async () => {
+      await admin.post('/api/timetable', { sectionSubjectId: f.ssAAr.id, teacherId: f.teacher2.id, day: workDay, periodNo: 2 }).expect(201);
+      await admin.post('/api/timetable', { sectionSubjectId: f.ssBMath.id, teacherId: f.teacher2.id, day: workDay, periodNo: 2 }).expect(409);
+    });
+
+    it('rejects unassigned teachers and non-working days', async () => {
+      await admin.post('/api/timetable', { sectionSubjectId: f.ssBMath.id, teacherId: f.teacher1.id, day: workDay, periodNo: 3 }).expect(400);
+      if (offDay !== undefined) await admin.post('/api/timetable', { sectionSubjectId: f.ssBMath.id, teacherId: f.teacher2.id, day: offDay, periodNo: 3 }).expect(400);
+    });
+
+    it('does not let teachers edit the timetable', async () => {
+      await t2.post('/api/timetable', { sectionSubjectId: f.ssBMath.id, teacherId: f.teacher2.id, day: workDay, periodNo: 4 }).expect(403);
+    });
+  });
+
+  // ------------------------------------------------------------------ توزيع الشعب والمواد والمعلمين
+  describe('Sections, subjects and teacher distribution', () => {
+    const gradeSections = async () =>
+      (await prisma.section.findMany({ where: { yearId: f.year.id, gradeLevelId: f.grade1.id }, select: { name: true } })).map((s) => s.name).sort();
+
+    it('raises the section count of a grade and copies the curriculum', async () => {
+      const r = await admin.put(`/api/grade-levels/${f.grade1.id}/sections-count`, { yearId: f.year.id, count: 4 }).expect(200);
+      expect(r.body.added).toBe(2);
+      expect(await gradeSections()).toEqual(['أ', 'ب', 'ج', 'د'].sort());
+      const d = await prisma.section.findFirstOrThrow({ where: { yearId: f.year.id, gradeLevelId: f.grade1.id, name: 'د' }, include: { _count: { select: { subjects: true } } } });
+      const curriculum = await prisma.gradeSubject.count({ where: { gradeLevelId: f.grade1.id } });
+      expect(d._count.subjects).toBe(curriculum);
+    });
+
+    it('lowers the count by removing only empty sections from the end', async () => {
+      await admin.put(`/api/grade-levels/${f.grade1.id}/sections-count`, { yearId: f.year.id, count: 3 }).expect(200);
+      expect(await gradeSections()).toEqual(['أ', 'ب', 'ج'].sort());
+      // الشعبة ب تضم طالباً، فلا يجوز تخفيض العدد إلى 1
+      await admin.put(`/api/grade-levels/${f.grade1.id}/sections-count`, { yearId: f.year.id, count: 1 }).expect(409);
+      expect(await gradeSections()).toEqual(['أ', 'ب', 'ج'].sort());
+    });
+
+    it('does not let teachers change sections', async () => {
+      await t1.put(`/api/grade-levels/${f.grade1.id}/sections-count`, { yearId: f.year.id, count: 5 }).expect(403);
+      await t1.post('/api/sections/apply-distribution', { yearId: f.year.id }).expect(403);
+    });
+
+    it('applies the official distribution (26 sections: 16 in cycle 1, 10 in cycle 2) without deleting', async () => {
+      await admin.post('/api/sections/apply-distribution', { yearId: f.year.id }).expect(201);
+      const levels = await prisma.gradeLevel.findMany({ orderBy: { number: 'asc' }, include: { sections: { where: { yearId: f.year.id } } } });
+      expect(levels.map((l) => l.sections.length)).toEqual([4, 4, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1]);
+      const byStage = (st: string) => levels.filter((l) => l.stage === st).reduce((a, l) => a + l.sections.length, 0);
+      expect(byStage('CYCLE1')).toBe(16);
+      expect(byStage('CYCLE2')).toBe(10);
+      const s = await admin.get(`/api/staffing?yearId=${f.year.id}`).expect(200);
+      expect(s.body.totals.sections).toBe(26);
+      expect(s.body.totals.plannedSections).toBe(26);
+    });
+
+    it('only assigns teachers who are linked to the subject', async () => {
+      await admin.post('/api/assignments', { teacherId: f.teacher1.id, sectionSubjectId: f.ssAAr.id }).expect(400);
+      await admin.post('/api/assignments', { teacherId: f.teacher1.id, sectionSubjectId: f.ssBMath.id }).expect(201);
+    });
+
+    it('links more than one teacher to a subject and to the same section', async () => {
+      await admin.put(`/api/subjects/${f.arabic.id}/teachers`, { teacherIds: [f.teacher2.id, f.teacher1.id] }).expect(200);
+      await admin.post('/api/assignments', { teacherId: f.teacher1.id, sectionSubjectId: f.ssAAr.id }).expect(201);
+      const ar = (await admin.get(`/api/subjects?yearId=${f.year.id}`).expect(200)).body.find((s: { id: string }) => s.id === f.arabic.id);
+      expect(ar.stats.linkedTeachers).toBe(2);
+      expect(ar.stats.assignedTeachers).toBe(2);
+      const sec = await admin.get(`/api/sections/${f.secA.id}`).expect(200);
+      expect(sec.body.subjects.find((x: { id: string }) => x.id === f.ssAAr.id).assignments).toHaveLength(2);
+    });
+
+    it('refuses to unlink a teacher who is still assigned to the subject', async () => {
+      await admin.put(`/api/subjects/${f.math.id}/teachers`, { teacherIds: [f.teacher2.id] }).expect(409);
+      await admin.put(`/api/teachers/${f.teacher1.id}/subjects`, { subjectIds: [f.arabic.id] }).expect(409);
+      const linked = await prisma.teacherSubject.count({ where: { subjectId: f.math.id } });
+      expect(linked).toBe(2);
+    });
+
+    it('tracks the required number of teachers and shows totals on the dashboard', async () => {
+      await admin.patch(`/api/subjects/${f.math.id}`, { requiredTeachers: 3 }).expect(200);
+      const s = await admin.get(`/api/staffing?yearId=${f.year.id}`).expect(200);
+      const math = s.body.subjects.find((x: { id: string }) => x.id === f.math.id);
+      expect(math.shortage).toBe(1);
+      const t1Row = s.body.teachers.find((x: { id: string }) => x.id === f.teacher1.id);
+      expect(t1Row.sections).toBe(2);
+      const d = await admin.get('/api/dashboard/admin').expect(200);
+      expect(d.body.counts.sections).toBe(s.body.totals.sections);
+      expect(d.body.counts.subjects).toBe(s.body.totals.subjects);
+      expect(d.body.counts.teachers).toBe(s.body.totals.teachers);
+      expect(d.body.counts.subjectsShort).toBeGreaterThanOrEqual(1);
+    });
+
+    it('still blocks a teacher from being in two sections at the same time', async () => {
+      const days: number[] = (await admin.get('/api/settings').expect(200)).body.workDays;
+      // teacher1 يدرّس الرياضيات في الشعبة أ في الحصة الأولى من أول يوم دوام (من اختبار الجدول)
+      await admin.post('/api/timetable', { sectionSubjectId: f.ssBMath.id, teacherId: f.teacher1.id, day: days[0], periodNo: 1 }).expect(409);
+    });
+
+    it('adds and deletes subjects', async () => {
+      const s = await admin.post('/api/subjects', { name: 'مادة اختبار', code: 'TST', requiredTeachers: 1 }).expect(201);
+      await admin.put(`/api/subjects/${s.body.id}/teachers`, { teacherIds: [f.teacher2.id] }).expect(200);
+      await admin.del(`/api/subjects/${s.body.id}`).expect(200);
+      expect(await prisma.subject.findUnique({ where: { id: s.body.id } })).toBeNull();
+      expect(await prisma.teacherSubject.count({ where: { subjectId: s.body.id } })).toBe(0);
+    });
+  });
+
+  // ------------------------------------------------------------------ توزيع المهام على المعلمين
+  describe('Teacher task distribution', () => {
+    let workDay: number;
+    let grade7Id: string;
+    let g7SectionId: string;
+    let science: { id: string };
+
+    beforeAll(async () => {
+      workDay = ((await admin.get('/api/settings').expect(200)).body.workDays as number[])[0];
+      const g7 = await prisma.gradeLevel.findUniqueOrThrow({ where: { number: 7 } });
+      grade7Id = g7.id;
+      g7SectionId = (await prisma.section.findFirstOrThrow({ where: { yearId: f.year.id, gradeLevelId: g7.id } })).id;
+      science = await prisma.subject.findUniqueOrThrow({ where: { code: 'SCI' } });
+    });
+
+    it('lists cycles, grades, sections and their subjects for the cascading pickers', async () => {
+      const r = await admin.get(`/api/assignment-options?yearId=${f.year.id}`).expect(200);
+      const g1 = r.body.grades.find((g: { id: string }) => g.id === f.grade1.id);
+      expect(g1.stage).toBe('CYCLE1');
+      expect(g1.sections.map((s: { id: string }) => s.id)).toEqual(expect.arrayContaining([f.secA.id, f.secB.id]));
+      const a = g1.sections.find((s: { id: string }) => s.id === f.secA.id);
+      expect(a.subjects.map((s: { subjectId: string }) => s.subjectId)).toEqual(expect.arrayContaining([f.math.id, f.arabic.id]));
+    });
+
+    it('assigns one teacher to several sections at once and skips sections without the subject', async () => {
+      // الرياضيات مقررة في أ وب، والعربية في أ فقط
+      const r = await admin
+        .post(`/api/teachers/${f.teacher2.id}/assignments`, { yearId: f.year.id, stages: ['CYCLE1'], gradeLevelIds: [f.grade1.id], sectionIds: [f.secA.id, f.secB.id], subjectIds: [f.math.id, f.arabic.id] })
+        .expect(201);
+      expect(r.body.created).toBe(1); // الرياضيات في أ (الباقي مسند مسبقاً)
+      expect(r.body.existing).toBe(2); // الرياضيات في ب، والعربية في أ
+      expect(r.body.skipped).toHaveLength(1); // العربية غير مقررة في ب
+      expect(await prisma.teachingAssignment.count({ where: { teacherId: f.teacher2.id, sectionSubjectId: f.ssAMath.id } })).toBe(1);
+    });
+
+    it('adds the subject to a section on request and links the teacher to new subjects', async () => {
+      const r = await admin
+        .post(`/api/teachers/${f.teacher1.id}/assignments`, { yearId: f.year.id, gradeLevelIds: [f.grade1.id], sectionIds: [f.secB.id], subjectIds: [science.id], addMissingSubjects: true })
+        .expect(201);
+      expect(r.body.created).toBe(1);
+      expect(r.body.addedToSections).toHaveLength(1);
+      expect(await prisma.sectionSubject.count({ where: { sectionId: f.secB.id, subjectId: science.id } })).toBe(1);
+      expect(await prisma.teacherSubject.count({ where: { teacherId: f.teacher1.id, subjectId: science.id } })).toBe(1);
+    });
+
+    it('lets a teacher work in both cycles', async () => {
+      await admin
+        .post(`/api/teachers/${f.teacher1.id}/assignments`, { yearId: f.year.id, stages: ['CYCLE1', 'CYCLE2'], gradeLevelIds: [f.grade1.id, grade7Id], sectionIds: [f.secA.id, g7SectionId], subjectIds: [f.math.id] })
+        .expect(201);
+      const rows = (await admin.get(`/api/assignments?yearId=${f.year.id}&teacherId=${f.teacher1.id}`).expect(200)).body as { sectionSubject: { section: { gradeLevel: { stage: string } } } }[];
+      expect(new Set(rows.map((x) => x.sectionSubject.section.gradeLevel.stage))).toEqual(new Set(['CYCLE1', 'CYCLE2']));
+    });
+
+    it('rejects sections that do not belong to the chosen grade or cycle', async () => {
+      const g2 = await prisma.gradeLevel.findUniqueOrThrow({ where: { number: 2 } });
+      await admin.post(`/api/teachers/${f.teacher1.id}/assignments`, { gradeLevelIds: [g2.id], sectionIds: [f.secA.id], subjectIds: [f.math.id] }).expect(400);
+      await admin.post(`/api/teachers/${f.teacher1.id}/assignments`, { stages: ['CYCLE2'], gradeLevelIds: [f.grade1.id], sectionIds: [f.secA.id], subjectIds: [f.math.id] }).expect(400);
+      await t1.post(`/api/teachers/${f.teacher1.id}/assignments`, { gradeLevelIds: [f.grade1.id], sectionIds: [f.secA.id], subjectIds: [f.math.id] }).expect(403);
+    });
+
+    it('filters assignments by cycle, grade, subject and teacher name', async () => {
+      const c2 = (await admin.get(`/api/assignments?yearId=${f.year.id}&stage=CYCLE2`).expect(200)).body as { sectionSubject: { section: { gradeLevel: { stage: string } } } }[];
+      expect(c2.length).toBeGreaterThan(0);
+      expect(c2.every((x) => x.sectionSubject.section.gradeLevel.stage === 'CYCLE2')).toBe(true);
+      const math = (await admin.get(`/api/assignments?yearId=${f.year.id}&gradeLevelId=${f.grade1.id}&subjectId=${f.math.id}`).expect(200)).body as { sectionSubject: { subjectId: string } }[];
+      expect(math.every((x) => x.sectionSubject.subjectId === f.math.id)).toBe(true);
+      const byName = (await admin.get(`/api/assignments?yearId=${f.year.id}&search=${encodeURIComponent('أستاذ ثان')}`).expect(200)).body as { teacherId: string }[];
+      expect(byName.length).toBeGreaterThan(0);
+      expect(byName.every((x) => x.teacherId === f.teacher2.id)).toBe(true);
+    });
+
+    it('moves an assignment to another teacher together with its timetable periods', async () => {
+      const a = await prisma.teachingAssignment.findFirstOrThrow({ where: { teacherId: f.teacher1.id, sectionSubjectId: f.ssAMath.id } });
+      const periods = await prisma.timetableEntry.count({ where: { teacherId: f.teacher1.id, sectionSubjectId: f.ssAMath.id } });
+      expect(periods).toBeGreaterThan(0);
+      // teacher2 مسند مسبقاً للرياضيات في أ → يجب حذف إسناده أولاً
+      await admin.patch(`/api/assignments/${a.id}`, { teacherId: f.teacher2.id }).expect(409);
+      const dup = await prisma.teachingAssignment.findFirstOrThrow({ where: { teacherId: f.teacher2.id, sectionSubjectId: f.ssAMath.id } });
+      await admin.del(`/api/assignments/${dup.id}`).expect(200);
+      await admin.patch(`/api/assignments/${a.id}`, { teacherId: f.teacher2.id }).expect(200);
+      expect(await prisma.timetableEntry.count({ where: { teacherId: f.teacher2.id, sectionSubjectId: f.ssAMath.id } })).toBe(periods);
+    });
+
+    it('refuses a move that would clash with the new teacher\'s timetable', async () => {
+      const a = await prisma.teachingAssignment.findFirstOrThrow({ where: { teacherId: f.teacher2.id, sectionSubjectId: f.ssAMath.id } });
+      const entry = await prisma.timetableEntry.findFirstOrThrow({ where: { sectionSubjectId: f.ssAMath.id } });
+      // teacher1 يأخذ حصة في الشعبة ب في نفس الوقت
+      await admin.post('/api/timetable', { sectionSubjectId: f.ssBMath.id, teacherId: f.teacher1.id, day: entry.day, periodNo: entry.periodNo }).expect(201);
+      await admin.patch(`/api/assignments/${a.id}`, { teacherId: f.teacher1.id }).expect(409);
+      // ولا يمكن تغيير الشعبة لإسناد له حصص في الجدول
+      await admin.patch(`/api/assignments/${a.id}`, { sectionSubjectId: f.ssBMath.id }).expect(409);
+      expect(workDay).toBeDefined();
+    });
+
+    it('deletes a single assignment without touching the teacher\'s other assignments', async () => {
+      const a = await prisma.teachingAssignment.findFirstOrThrow({ where: { teacherId: f.teacher2.id, sectionSubjectId: f.ssAMath.id } });
+      const before = await prisma.teachingAssignment.count({ where: { teacherId: f.teacher2.id } });
+      await admin.del(`/api/assignments/${a.id}`).expect(409); // له حصص في الجدول
+      await admin.del(`/api/assignments/${a.id}?removePeriods=true`).expect(200);
+      expect(await prisma.teachingAssignment.count({ where: { teacherId: f.teacher2.id } })).toBe(before - 1);
+      expect(await prisma.timetableEntry.count({ where: { teacherId: f.teacher2.id, sectionSubjectId: f.ssAMath.id } })).toBe(0);
+      expect(await prisma.teacher.count({ where: { id: f.teacher2.id } })).toBe(1);
+    });
+
+    it('sets the grades and sections where a subject is taught', async () => {
+      const s = await admin.post('/api/subjects', { name: 'مادة صفوف', code: 'GRD' }).expect(201);
+      await admin.put(`/api/subjects/${s.body.id}/grades`, { gradeLevelIds: [f.grade1.id, grade7Id] }).expect(200);
+      expect(await prisma.gradeSubject.count({ where: { subjectId: s.body.id } })).toBe(2);
+      await admin.put(`/api/subjects/${s.body.id}/sections`, { yearId: f.year.id, sectionIds: [f.secA.id, g7SectionId] }).expect(200);
+      expect(await prisma.sectionSubject.count({ where: { subjectId: s.body.id } })).toBe(2);
+      await admin.put(`/api/subjects/${s.body.id}/sections`, { yearId: f.year.id, sectionIds: [g7SectionId] }).expect(200);
+      expect(await prisma.sectionSubject.count({ where: { subjectId: s.body.id } })).toBe(1);
+    });
+  });
+
+  // ------------------------------------------------------------------ أرشفة السنوات
+  describe('Academic year archiving', () => {
+    it('keeps archived years read-only while preserving their data', async () => {
+      const y = await admin.post('/api/years', { name: 'OLD-2025', startDate: '2025-09-01', endDate: '2026-07-01' }).expect(201);
+      const grade2 = await prisma.gradeLevel.findUniqueOrThrow({ where: { number: 2 } });
+      await admin.post('/api/sections', { yearId: y.body.id, gradeLevelId: grade2.id, name: 'أ' }).expect(201);
+      await admin.post(`/api/years/${y.body.id}/archive`).expect(200);
+      await admin.post('/api/sections', { yearId: y.body.id, gradeLevelId: grade2.id, name: 'ب' }).expect((r) => expect([400, 403]).toContain(r.status));
+      const sections = await admin.get(`/api/sections?yearId=${y.body.id}`).expect(200);
+      expect(sections.body).toHaveLength(1);
+      await admin.post(`/api/years/${f.year.id}/archive`).expect(400); // لا تُؤرشف السنة الحالية
+    });
+  });
+});

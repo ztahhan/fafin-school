@@ -1,0 +1,357 @@
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { Audience, Prisma } from '@prisma/client';
+import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { PrismaService } from '../../prisma/prisma.service';
+import { AuditService } from '../../core/audit.service';
+import { NotifyService } from '../../core/notify.service';
+import { NO_ACCESS, ScopeService } from '../../core/scope.service';
+import { CurrentUser, RequirePermissions } from '../../common/decorators';
+import type { AuthUser } from '../../common/auth-user';
+
+// =================================================================== الإعلانات
+class AnnouncementDto {
+  @IsString() @IsNotEmpty({ message: 'عنوان الإعلان مطلوب' }) @MaxLength(200) title: string;
+  @IsString() @IsNotEmpty({ message: 'نص الإعلان مطلوب' }) @MaxLength(5000) body: string;
+  @IsEnum(Audience) audience: Audience;
+  @IsOptional() @IsUUID() gradeLevelId?: string;
+  @IsOptional() @IsUUID() sectionId?: string;
+  @IsOptional() @IsBoolean() pinned?: boolean;
+}
+
+export const AUDIENCE_LABELS: Record<Audience, string> = { ALL: 'الجميع', TEACHERS: 'الأساتذة', PARENTS: 'أولياء الأمور', GRADE: 'صف محدد', SECTION: 'شعبة محددة' };
+
+// =================================================================== الرسائل
+class NewConversationDto {
+  @IsArray() @ArrayNotEmpty({ message: 'اختر مستلماً واحداً على الأقل' }) @IsUUID('all', { each: true }) recipientIds: string[];
+  @IsString() @IsNotEmpty({ message: 'موضوع الرسالة مطلوب' }) @MaxLength(200) subject: string;
+  @IsString() @IsNotEmpty({ message: 'نص الرسالة مطلوب' }) @MaxLength(5000) body: string;
+  @IsOptional() @IsUUID() studentId?: string;
+  @IsOptional() @IsArray() @IsUUID('all', { each: true }) attachmentIds?: string[];
+}
+class ReplyDto {
+  @IsString() @IsNotEmpty({ message: 'نص الرسالة مطلوب' }) @MaxLength(5000) body: string;
+  @IsOptional() @IsArray() @IsUUID('all', { each: true }) attachmentIds?: string[];
+}
+
+export interface Contact {
+  userId: string;
+  fullName: string;
+  role: string;
+  hint?: string;
+}
+
+@Injectable()
+export class CommunicationService {
+  constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService, private notify: NotifyService) {}
+
+  // ------------------------------------------------------------- الإعلانات
+  private async announcementWhere(user: AuthUser): Promise<Prisma.AnnouncementWhereInput> {
+    if (user.role === 'ADMIN') return {};
+    const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true } });
+    const sectionIds = user.role === 'TEACHER' ? await this.scope.teacherSectionIds(user.teacherId!, year?.id) : await this.scope.parentSectionIds(user.guardianId!, year?.id);
+    const sections = await this.prisma.section.findMany({ where: { id: { in: sectionIds } }, select: { gradeLevelId: true } });
+    return {
+      OR: [
+        { audience: 'ALL' },
+        { audience: user.role === 'TEACHER' ? 'TEACHERS' : 'PARENTS' },
+        { audience: 'SECTION', sectionId: { in: sectionIds } },
+        { audience: 'GRADE', gradeLevelId: { in: sections.map((s) => s.gradeLevelId) } },
+        { authorId: user.id },
+      ],
+    };
+  }
+
+  async announcements(user: AuthUser) {
+    const items = await this.prisma.announcement.findMany({
+      where: await this.announcementWhere(user),
+      include: { author: { select: { fullName: true, role: true } }, section: { include: { gradeLevel: true } }, gradeLevel: true },
+      orderBy: [{ pinned: 'desc' }, { createdAt: 'desc' }],
+      take: 200,
+    });
+    return items.map((a) => ({ ...a, audienceLabel: AUDIENCE_LABELS[a.audience] }));
+  }
+
+  private async audienceUserIds(dto: AnnouncementDto): Promise<string[]> {
+    const active = { isActive: true };
+    if (dto.audience === 'ALL') return (await this.prisma.user.findMany({ where: { ...active, role: { in: ['TEACHER', 'PARENT'] } }, select: { id: true } })).map((u) => u.id);
+    if (dto.audience === 'TEACHERS') return (await this.prisma.user.findMany({ where: { ...active, role: 'TEACHER' }, select: { id: true } })).map((u) => u.id);
+    if (dto.audience === 'PARENTS') return (await this.prisma.user.findMany({ where: { ...active, role: 'PARENT' }, select: { id: true } })).map((u) => u.id);
+    const year = await this.scope.currentYear();
+    const sectionIds = dto.audience === 'SECTION' ? [dto.sectionId!] : (await this.prisma.section.findMany({ where: { gradeLevelId: dto.gradeLevelId, yearId: year.id }, select: { id: true } })).map((s) => s.id);
+    const enr = await this.prisma.enrollment.findMany({ where: { sectionId: { in: sectionIds } }, select: { studentId: true } });
+    const parents = await this.notify.guardianUserIds(enr.map((e) => e.studentId));
+    const teachers = await this.prisma.teacher.findMany({
+      where: { OR: [{ assignments: { some: { sectionSubject: { sectionId: { in: sectionIds } } } } }, { homeroomSections: { some: { id: { in: sectionIds } } } }] },
+      select: { userId: true },
+    });
+    return [...parents, ...teachers.map((t) => t.userId)];
+  }
+
+  async createAnnouncement(user: AuthUser, dto: AnnouncementDto) {
+    if (dto.audience === 'SECTION' && !dto.sectionId) throw new BadRequestException('اختر الشعبة');
+    if (dto.audience === 'GRADE' && !dto.gradeLevelId) throw new BadRequestException('اختر الصف');
+    if (user.role !== 'ADMIN') {
+      // الأستاذ ينشر لشعبه فقط
+      if (dto.audience !== 'SECTION') throw new ForbiddenException('يمكن للأستاذ نشر الإعلانات لشعبه فقط');
+      const ids = await this.scope.teacherSectionIds(user.teacherId!);
+      if (!ids.includes(dto.sectionId!)) throw new ForbiddenException(NO_ACCESS);
+      dto.pinned = false;
+    }
+    const a = await this.prisma.announcement.create({
+      data: {
+        title: dto.title,
+        body: dto.body,
+        audience: dto.audience,
+        sectionId: dto.audience === 'SECTION' ? dto.sectionId : null,
+        gradeLevelId: dto.audience === 'GRADE' ? dto.gradeLevelId : null,
+        pinned: !!dto.pinned,
+        authorId: user.id,
+      },
+    });
+    await this.audit.log({ userId: user.id, action: 'ANNOUNCEMENT_CREATED', entity: 'Announcement', entityId: a.id, details: { title: dto.title, audience: dto.audience } });
+    const targets = (await this.audienceUserIds(dto)).filter((id) => id !== user.id);
+    await this.notify.notify(targets, { type: 'ANNOUNCEMENT', title: `إعلان: ${dto.title}`, body: dto.body.slice(0, 150), link: '/announcements' });
+    return a;
+  }
+
+  async togglePin(user: AuthUser, id: string, pinned: boolean) {
+    const a = await this.prisma.announcement.update({ where: { id }, data: { pinned } });
+    await this.audit.log({ userId: user.id, action: 'ANNOUNCEMENT_PINNED', entity: 'Announcement', entityId: id, details: { pinned } });
+    return a;
+  }
+
+  async deleteAnnouncement(user: AuthUser, id: string) {
+    const a = await this.prisma.announcement.findUnique({ where: { id } });
+    if (!a) throw new NotFoundException('الإعلان غير موجود');
+    if (user.role !== 'ADMIN' && a.authorId !== user.id) throw new ForbiddenException('يمكن حذف الإعلان من كاتبه أو الإدارة فقط');
+    await this.prisma.announcement.delete({ where: { id } });
+    await this.audit.log({ userId: user.id, action: 'ANNOUNCEMENT_DELETED', entity: 'Announcement', entityId: id, details: { title: a.title } });
+    return { message: 'تم حذف الإعلان' };
+  }
+
+  // ------------------------------------------------------------- الرسائل
+  /** جهات الاتصال المسموحة حسب الدور ونطاق البيانات */
+  async contacts(user: AuthUser, search?: string): Promise<Contact[]> {
+    const admins = await this.prisma.user.findMany({ where: { role: 'ADMIN', isActive: true, id: { not: user.id } }, select: { id: true, fullName: true } });
+    const adminContacts: Contact[] = admins.map((a) => ({ userId: a.id, fullName: a.fullName, role: 'ADMIN', hint: 'الإدارة' }));
+    let list: Contact[] = [];
+    if (user.role === 'ADMIN') {
+      const users = await this.prisma.user.findMany({
+        where: { isActive: true, id: { not: user.id }, ...(search ? { fullName: { contains: search, mode: 'insensitive' } } : {}) },
+        select: { id: true, fullName: true, role: true, guardian: { select: { students: { select: { student: { select: { fullName: true } } } } } } },
+        take: 50,
+        orderBy: { fullName: 'asc' },
+      });
+      list = users.map((u) => ({
+        userId: u.id,
+        fullName: u.fullName,
+        role: u.role,
+        hint: u.role === 'PARENT' ? `ولي أمر: ${u.guardian?.students.map((s) => s.student.fullName).join('، ')}` : u.role === 'TEACHER' ? 'أستاذ' : 'الإدارة',
+      }));
+      return list;
+    }
+    if (user.role === 'TEACHER') {
+      const year = await this.scope.currentYear();
+      const sectionIds = await this.scope.teacherSectionIds(user.teacherId!, year.id);
+      const rows = await this.prisma.studentGuardian.findMany({
+        where: { student: { status: 'ACTIVE', enrollments: { some: { sectionId: { in: sectionIds } } } }, guardian: { user: { isActive: true } } },
+        select: { relation: true, student: { select: { fullName: true } }, guardian: { select: { userId: true, user: { select: { fullName: true } } } } },
+      });
+      const map = new Map<string, Contact>();
+      for (const r of rows) {
+        const c = map.get(r.guardian.userId) ?? { userId: r.guardian.userId, fullName: r.guardian.user.fullName, role: 'PARENT', hint: '' };
+        c.hint = [c.hint, `${r.relation} ${r.student.fullName}`].filter(Boolean).join('، ');
+        map.set(r.guardian.userId, c);
+      }
+      list = [...adminContacts, ...map.values()];
+    }
+    if (user.role === 'PARENT') {
+      const year = await this.scope.currentYear();
+      const sectionIds = await this.scope.parentSectionIds(user.guardianId!, year.id);
+      const teachers = await this.prisma.teachingAssignment.findMany({
+        where: { sectionSubject: { sectionId: { in: sectionIds } }, teacher: { archivedAt: null, user: { isActive: true } } },
+        select: { teacher: { select: { userId: true, user: { select: { fullName: true } } } }, sectionSubject: { select: { subject: { select: { name: true } } } } },
+      });
+      const map = new Map<string, Contact>();
+      for (const t of teachers) {
+        const c = map.get(t.teacher.userId) ?? { userId: t.teacher.userId, fullName: t.teacher.user.fullName, role: 'TEACHER', hint: '' };
+        if (!c.hint?.includes(t.sectionSubject.subject.name)) c.hint = [c.hint, t.sectionSubject.subject.name].filter(Boolean).join('، ');
+        map.set(t.teacher.userId, c);
+      }
+      list = [...adminContacts, ...map.values()];
+    }
+    return search ? list.filter((c) => c.fullName.includes(search) || c.hint?.includes(search)) : list;
+  }
+
+  async conversations(user: AuthUser) {
+    const convs = await this.prisma.conversation.findMany({
+      where: { participants: { some: { userId: user.id } } },
+      include: {
+        participants: { include: { user: { select: { id: true, fullName: true, role: true } } } },
+        messages: { orderBy: { createdAt: 'desc' }, take: 1, include: { sender: { select: { fullName: true } } } },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 100,
+    });
+    return Promise.all(
+      convs.map(async (c) => {
+        const me = c.participants.find((p) => p.userId === user.id);
+        const unread = await this.prisma.message.count({
+          where: { conversationId: c.id, senderId: { not: user.id }, ...(me?.lastReadAt ? { createdAt: { gt: me.lastReadAt } } : {}) },
+        });
+        return {
+          id: c.id,
+          subject: c.subject,
+          updatedAt: c.updatedAt,
+          participants: c.participants.filter((p) => p.userId !== user.id).map((p) => p.user),
+          lastMessage: c.messages[0] ?? null,
+          unread,
+        };
+      }),
+    );
+  }
+
+  private async attach(tx: Prisma.TransactionClient, user: AuthUser, messageId: string, ids?: string[]) {
+    if (!ids?.length) return;
+    const files = await tx.attachment.findMany({ where: { id: { in: ids } } });
+    if (files.length !== ids.length || files.some((f) => f.uploadedById !== user.id || f.homeworkId || f.messageId)) {
+      throw new BadRequestException('مرفقات غير صالحة');
+    }
+    await tx.attachment.updateMany({ where: { id: { in: ids } }, data: { messageId } });
+  }
+
+  async startConversation(user: AuthUser, dto: NewConversationDto) {
+    const allowed = new Set((await this.contacts(user)).map((c) => c.userId));
+    if (user.role === 'ADMIN') {
+      const n = await this.prisma.user.count({ where: { id: { in: dto.recipientIds }, isActive: true } });
+      if (n !== dto.recipientIds.length) throw new BadRequestException('أحد المستلمين غير موجود');
+    } else if (dto.recipientIds.some((id) => !allowed.has(id))) {
+      throw new ForbiddenException('لا يمكنك مراسلة هذا المستخدم');
+    }
+    if (dto.studentId) await this.scope.assertStudentAccess(user, dto.studentId);
+    const conv = await this.prisma.$transaction(async (tx) => {
+      const c = await tx.conversation.create({
+        data: {
+          subject: dto.subject,
+          studentId: dto.studentId,
+          participants: { create: [{ userId: user.id, lastReadAt: new Date() }, ...[...new Set(dto.recipientIds)].filter((id) => id !== user.id).map((userId) => ({ userId }))] },
+        },
+      });
+      const m = await tx.message.create({ data: { conversationId: c.id, senderId: user.id, body: dto.body } });
+      await this.attach(tx, user, m.id, dto.attachmentIds);
+      return c;
+    });
+    await this.notify.notify(dto.recipientIds, { type: 'MESSAGE', title: `رسالة جديدة من ${user.fullName}`, body: dto.subject, link: `/messages?c=${conv.id}` });
+    return conv;
+  }
+
+  private async assertParticipant(user: AuthUser, id: string) {
+    const p = await this.prisma.conversationParticipant.findUnique({ where: { conversationId_userId: { conversationId: id, userId: user.id } } });
+    if (!p) throw new ForbiddenException(NO_ACCESS);
+    return p;
+  }
+
+  async conversation(user: AuthUser, id: string) {
+    await this.assertParticipant(user, id);
+    const c = await this.prisma.conversation.findUnique({
+      where: { id },
+      include: {
+        participants: { include: { user: { select: { id: true, fullName: true, role: true } } } },
+        messages: {
+          orderBy: { createdAt: 'asc' },
+          include: { sender: { select: { id: true, fullName: true, role: true } }, attachments: { select: { id: true, originalName: true, size: true } } },
+        },
+      },
+    });
+    await this.prisma.conversationParticipant.update({ where: { conversationId_userId: { conversationId: id, userId: user.id } }, data: { lastReadAt: new Date() } });
+    return c;
+  }
+
+  async reply(user: AuthUser, id: string, dto: ReplyDto) {
+    await this.assertParticipant(user, id);
+    const conv = await this.prisma.conversation.findUnique({ where: { id }, include: { participants: true } });
+    const m = await this.prisma.$transaction(async (tx) => {
+      const msg = await tx.message.create({ data: { conversationId: id, senderId: user.id, body: dto.body } });
+      await this.attach(tx, user, msg.id, dto.attachmentIds);
+      await tx.conversation.update({ where: { id }, data: { updatedAt: new Date() } });
+      await tx.conversationParticipant.update({ where: { conversationId_userId: { conversationId: id, userId: user.id } }, data: { lastReadAt: new Date() } });
+      return msg;
+    });
+    await this.notify.notify(conv!.participants.filter((p) => p.userId !== user.id).map((p) => p.userId), {
+      type: 'MESSAGE',
+      title: `رد جديد من ${user.fullName}`,
+      body: conv!.subject,
+      link: `/messages?c=${id}`,
+    });
+    return m;
+  }
+
+  async unreadMessages(user: AuthUser) {
+    const parts = await this.prisma.conversationParticipant.findMany({ where: { userId: user.id } });
+    let total = 0;
+    for (const p of parts) {
+      total += await this.prisma.message.count({
+        where: { conversationId: p.conversationId, senderId: { not: user.id }, ...(p.lastReadAt ? { createdAt: { gt: p.lastReadAt } } : {}) },
+      });
+    }
+    return { count: total };
+  }
+
+  // ------------------------------------------------------------- الإشعارات
+  notifications(user: AuthUser, unread?: boolean) {
+    return this.prisma.notification.findMany({ where: { userId: user.id, ...(unread ? { readAt: null } : {}) }, orderBy: { createdAt: 'desc' }, take: 100 });
+  }
+  async notificationCount(user: AuthUser) {
+    return { count: await this.prisma.notification.count({ where: { userId: user.id, readAt: null } }) };
+  }
+  async markRead(user: AuthUser, id: string) {
+    const r = await this.prisma.notification.updateMany({ where: { id, userId: user.id }, data: { readAt: new Date() } });
+    if (!r.count) throw new NotFoundException('الإشعار غير موجود');
+    return { message: 'تم' };
+  }
+  async markAllRead(user: AuthUser) {
+    await this.prisma.notification.updateMany({ where: { userId: user.id, readAt: null }, data: { readAt: new Date() } });
+    return { message: 'تم تعليم جميع الإشعارات كمقروءة' };
+  }
+}
+
+@ApiTags('الإعلانات والرسائل والإشعارات')
+@Controller()
+export class CommunicationController {
+  constructor(private s: CommunicationService) {}
+
+  @Get('announcements') @RequirePermissions('announcements.view')
+  announcements(@CurrentUser() u: AuthUser) { return this.s.announcements(u); }
+  @Post('announcements') @RequirePermissions('announcements.manage')
+  createAnnouncement(@CurrentUser() u: AuthUser, @Body() dto: AnnouncementDto) { return this.s.createAnnouncement(u, dto); }
+  @Patch('announcements/:id/pin') @RequirePermissions('settings.manage')
+  pin(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body('pinned') pinned: boolean) { return this.s.togglePin(u, id, !!pinned); }
+  @Delete('announcements/:id') @RequirePermissions('announcements.manage')
+  deleteAnnouncement(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.deleteAnnouncement(u, id); }
+
+  @Get('messages/contacts') @RequirePermissions('messages.use')
+  contacts(@CurrentUser() u: AuthUser, @Query('search') search?: string) { return this.s.contacts(u, search); }
+  @Get('messages/conversations') @RequirePermissions('messages.use')
+  conversations(@CurrentUser() u: AuthUser) { return this.s.conversations(u); }
+  @Post('messages/conversations') @RequirePermissions('messages.use')
+  start(@CurrentUser() u: AuthUser, @Body() dto: NewConversationDto) { return this.s.startConversation(u, dto); }
+  @Get('messages/conversations/:id') @RequirePermissions('messages.use')
+  conversation(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.conversation(u, id); }
+  @Post('messages/conversations/:id') @RequirePermissions('messages.use')
+  reply(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReplyDto) { return this.s.reply(u, id, dto); }
+  @Get('messages/unread-count')
+  unread(@CurrentUser() u: AuthUser) { return this.s.unreadMessages(u); }
+
+  @Get('notifications')
+  notifications(@CurrentUser() u: AuthUser, @Query('unread') unread?: string) { return this.s.notifications(u, unread === 'true'); }
+  @Get('notifications/count')
+  count(@CurrentUser() u: AuthUser) { return this.s.notificationCount(u); }
+  @Post('notifications/read-all') @HttpCode(200)
+  readAll(@CurrentUser() u: AuthUser) { return this.s.markAllRead(u); }
+  @Post('notifications/:id/read') @HttpCode(200)
+  read(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.markRead(u, id); }
+}
+
+@Module({ controllers: [CommunicationController], providers: [CommunicationService] })
+export class CommunicationModule {}

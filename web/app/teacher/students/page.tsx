@@ -1,0 +1,74 @@
+'use client';
+import Link from 'next/link';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { qs } from '@/lib/api';
+import { useApi, useDebounced } from '@/lib/hooks';
+import { GENDER_LABELS } from '@/lib/format';
+import { SectionSelect } from '@/components/pickers';
+import { Card, DataState, Loading, PageHeader, Pagination, SearchInput, Table, Td, Th } from '@/components/ui';
+
+interface Row {
+  id: string;
+  fullName: string;
+  studentNumber: string;
+  gender: string;
+  section: { name: string; gradeLevel: { name: string } } | null;
+}
+
+export default function TeacherStudentsPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Students />
+    </Suspense>
+  );
+}
+
+function Students() {
+  const params = useSearchParams();
+  const [sectionId, setSectionId] = useState(params.get('section') ?? '');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const ds = useDebounced(search);
+  const q = useApi<{ items: Row[]; total: number; page: number; pageSize: number }>(`/students${qs({ sectionId, search: ds, page, pageSize: 50 })}`);
+  return (
+    <div>
+      <PageHeader title="طلابي" subtitle="طلاب الشعب التي تدرّسها فقط" />
+      <Card padded={false}>
+        <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
+          <SectionSelect className="w-56" value={sectionId} onChange={(v) => { setSectionId(v); setPage(1); }} placeholder="كل شعبي" />
+          <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} className="w-64" />
+        </div>
+        <DataState {...q} empty={(d) => d.items.length === 0}>
+          {(d) => (
+            <>
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>الطالب</Th>
+                    <Th>الرقم</Th>
+                    <Th>الجنس</Th>
+                    <Th>الشعبة</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.items.map((s) => (
+                    <tr key={s.id} className="hover:bg-slate-50">
+                      <Td>
+                        <Link href={`/teacher/students/${s.id}`} className="font-medium text-brand-700 hover:underline">{s.fullName}</Link>
+                      </Td>
+                      <Td>{s.studentNumber}</Td>
+                      <Td>{GENDER_LABELS[s.gender]}</Td>
+                      <Td>{s.section ? `${s.section.gradeLevel.name} — ${s.section.name}` : '—'}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+              <Pagination page={d.page} pageSize={d.pageSize} total={d.total} onChange={setPage} />
+            </>
+          )}
+        </DataState>
+      </Card>
+    </div>
+  );
+}

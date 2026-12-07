@@ -1,0 +1,16 @@
+{
+  "name": "fafin-school",
+  "version": "1.0.0",
+  "private": true,
+  "description": "منصة مدرسة فافين — تشغيل الخادم والواجهة معاً للنشر",
+  "scripts": {
+    "build:server": "cd server && npm ci && npx prisma generate && npm run build",
+    "db:prepare": "cd server && npx prisma migrate deploy && npx tsx scripts/seed-if-empty.ts",
+    "build:web": "cd web && npm ci && npm run build",
+    "build": "npm run build:server && npm run db:prepare && npm run build:web",
+    "start": "node start.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

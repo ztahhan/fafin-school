@@ -1,0 +1,271 @@
+'use client';
+import Link from 'next/link';
+import { ChevronLeft, ChevronRight, Inbox, Loader2, Search, X } from 'lucide-react';
+import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, useEffect } from 'react';
+
+export function cn(...c: (string | false | null | undefined)[]) {
+  return c.filter(Boolean).join(' ');
+}
+
+// ------------------------------------------------------------------ أزرار
+type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'success' | 'warning';
+const variants: Record<Variant, string> = {
+  primary: 'bg-brand-700 text-white hover:bg-brand-800 shadow-sm',
+  secondary: 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50',
+  danger: 'bg-red-600 text-white hover:bg-red-700 shadow-sm',
+  success: 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm',
+  warning: 'bg-amber-500 text-white hover:bg-amber-600 shadow-sm',
+  ghost: 'text-slate-600 hover:bg-slate-100',
+};
+
+export function Button({ variant = 'primary', size = 'md', loading, className, children, disabled, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md'; loading?: boolean }) {
+  return (
+    <button
+      {...rest}
+      disabled={disabled || loading}
+      className={cn(
+        'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 whitespace-nowrap',
+        size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-4 py-2 text-sm',
+        variants[variant],
+        className,
+      )}
+    >
+      {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+      {children}
+    </button>
+  );
+}
+
+export function LinkButton({ href, children, variant = 'secondary', size = 'md', className }: { href: string; children: ReactNode; variant?: Variant; size?: 'sm' | 'md'; className?: string }) {
+  return (
+    <Link href={href} className={cn('inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors whitespace-nowrap', size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-4 py-2 text-sm', variants[variant], className)}>
+      {children}
+    </Link>
+  );
+}
+
+// ------------------------------------------------------------------ حقول
+const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:bg-slate-100';
+
+export function Field({ label, required, hint, error, children, className }: { label: string; required?: boolean; hint?: string; error?: string; children: ReactNode; className?: string }) {
+  return (
+    <label className={cn('block', className)}>
+      <span className="mb-1 block text-sm font-medium text-slate-700">
+        {label} {required && <span className="text-red-500">*</span>}
+      </span>
+      {children}
+      {hint && !error && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+      {error && <span className="mt-1 block text-xs text-red-600">{error}</span>}
+    </label>
+  );
+}
+
+export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={cn(inputCls, props.className)} />;
+}
+export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea rows={3} {...props} className={cn(inputCls, props.className)} />;
+}
+export function Select({ options, placeholder, className, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { options: { value: string; label: string }[]; placeholder?: string }) {
+  return (
+    <select {...rest} className={cn(inputCls, 'pl-8', className)}>
+      {placeholder !== undefined && <option value="">{placeholder}</option>}
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+export function Checkbox({ label, checked, onChange, disabled }: { label: ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <label className={cn('inline-flex items-center gap-2 text-sm', disabled ? 'opacity-60' : 'cursor-pointer')}>
+      <input type="checkbox" className="h-4 w-4 rounded border-slate-300 accent-brand-700" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      {label}
+    </label>
+  );
+}
+
+export function SearchInput({ value, onChange, placeholder = 'بحث…', className }: { value: string; onChange: (v: string) => void; placeholder?: string; className?: string }) {
+  return (
+    <div className={cn('relative', className)}>
+      <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cn(inputCls, 'pr-9')} />
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ تخطيط
+export function Card({ children, className, title, actions, padded = true }: { children: ReactNode; className?: string; title?: ReactNode; actions?: ReactNode; padded?: boolean }) {
+  return (
+    <section className={cn('rounded-xl border border-slate-200 bg-white shadow-sm print-area', className)}>
+      {(title || actions) && (
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+          {title && <h2 className="text-base font-semibold text-slate-800">{title}</h2>}
+          {actions && <div className="flex flex-wrap items-center gap-2 no-print">{actions}</div>}
+        </header>
+      )}
+      <div className={padded ? 'p-4' : ''}>{children}</div>
+    </section>
+  );
+}
+
+export function PageHeader({ title, subtitle, actions, back }: { title: string; subtitle?: ReactNode; actions?: ReactNode; back?: string }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0">
+        {back && (
+          <Link href={back} className="no-print mb-1 inline-flex items-center gap-1 text-sm text-brand-700 hover:underline">
+            <ChevronRight className="h-4 w-4" /> رجوع
+          </Link>
+        )}
+        <h1 className="text-xl font-bold text-slate-800 sm:text-2xl">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+      </div>
+      {actions && <div className="no-print flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+const badgeColors = {
+  gray: 'bg-slate-100 text-slate-700',
+  green: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  red: 'bg-red-50 text-red-700 ring-red-200',
+  amber: 'bg-amber-50 text-amber-800 ring-amber-200',
+  blue: 'bg-sky-50 text-sky-700 ring-sky-200',
+  brand: 'bg-brand-50 text-brand-800 ring-brand-200',
+  purple: 'bg-violet-50 text-violet-700 ring-violet-200',
+};
+export function Badge({ children, color = 'gray' }: { children: ReactNode; color?: keyof typeof badgeColors }) {
+  return <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-transparent whitespace-nowrap', badgeColors[color])}>{children}</span>;
+}
+
+export function StatCard({ label, value, icon, color = 'brand', href, hint }: { label: string; value: ReactNode; icon?: ReactNode; color?: 'brand' | 'amber' | 'red' | 'blue' | 'purple' | 'green'; href?: string; hint?: string }) {
+  const ring: Record<string, string> = { brand: 'bg-brand-50 text-brand-700', amber: 'bg-amber-50 text-amber-600', red: 'bg-red-50 text-red-600', blue: 'bg-sky-50 text-sky-600', purple: 'bg-violet-50 text-violet-600', green: 'bg-emerald-50 text-emerald-600' };
+  const body = (
+    <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow">
+      {icon && <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', ring[color])}>{icon}</div>}
+      <div className="min-w-0">
+        <div className="text-2xl font-bold text-slate-800 tabular">{value}</div>
+        <div className="truncate text-sm text-slate-500">{label}</div>
+        {hint && <div className="text-xs text-slate-400">{hint}</div>}
+      </div>
+    </div>
+  );
+  return href ? <Link href={href}>{body}</Link> : body;
+}
+
+// ------------------------------------------------------------------ جداول
+export function Table({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn('overflow-x-auto', className)}>
+      <table className="w-full min-w-max text-sm">{children}</table>
+    </div>
+  );
+}
+export function Th({ children, className }: { children?: ReactNode; className?: string }) {
+  return <th className={cn('border-b border-slate-200 bg-slate-50 px-3 py-2.5 text-right text-xs font-semibold text-slate-600', className)}>{children}</th>;
+}
+export function Td({ children, className, colSpan }: { children?: ReactNode; className?: string; colSpan?: number }) {
+  return <td colSpan={colSpan} className={cn('border-b border-slate-100 px-3 py-2.5 align-middle', className)}>{children}</td>;
+}
+
+export function Loading({ text = 'جارٍ التحميل…' }: { text?: string }) {
+  return (
+    <div className="flex items-center justify-center gap-2 py-12 text-slate-500">
+      <Loader2 className="h-5 w-5 animate-spin" /> {text}
+    </div>
+  );
+}
+export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+      {message}
+      {onRetry && (
+        <button onClick={onRetry} className="mr-3 font-medium underline">
+          إعادة المحاولة
+        </button>
+      )}
+    </div>
+  );
+}
+export function Empty({ text = 'لا توجد بيانات', children }: { text?: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 py-10 text-center text-slate-400">
+      <Inbox className="h-10 w-10" />
+      <p className="text-sm">{text}</p>
+      {children}
+    </div>
+  );
+}
+
+/** يعرض التحميل/الخطأ/الفراغ تلقائياً */
+export function DataState<T>({ loading, error, data, reload, empty, children }: { loading: boolean; error: string | null; data: T | null; reload?: () => void; empty?: (d: T) => boolean; children: (d: T) => ReactNode }) {
+  if (loading && !data) return <Loading />;
+  if (error) return <ErrorBox message={error} onRetry={reload} />;
+  if (!data) return null;
+  if (empty?.(data)) return <Empty />;
+  return <>{children(data)}</>;
+}
+
+export function Pagination({ page, pageSize, total, onChange }: { page: number; pageSize: number; total: number; onChange: (p: number) => void }) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  return (
+    <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-sm text-slate-600 no-print">
+      <span>
+        {total} سجل — صفحة {page} من {pages}
+      </span>
+      <div className="flex gap-1">
+        <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+          <ChevronRight className="h-4 w-4" /> السابق
+        </Button>
+        <Button variant="secondary" size="sm" disabled={page >= pages} onClick={() => onChange(page + 1)}>
+          التالي <ChevronLeft className="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function Tabs({ tabs, value, onChange }: { tabs: { value: string; label: ReactNode }[]; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="no-print mb-4 flex gap-1 overflow-x-auto border-b border-slate-200">
+      {tabs.map((t) => (
+        <button
+          key={t.value}
+          onClick={() => onChange(t.value)}
+          className={cn('whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors', value === t.value ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-700')}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ نافذة منبثقة
+export function Modal({ open, onClose, title, children, footer, size = 'md' }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg' | 'xl' }) {
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [open, onClose]);
+  if (!open) return null;
+  const w = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' }[size];
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4" onMouseDown={onClose}>
+      <div className={cn('flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl', w)} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+          <h3 className="text-lg font-semibold text-slate-800">{title}</h3>
+          <button onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100" aria-label="إغلاق">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="overflow-y-auto px-5 py-4">{children}</div>
+        {footer && <div className="flex flex-wrap justify-start gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>}
+      </div>
+    </div>
+  );
+}

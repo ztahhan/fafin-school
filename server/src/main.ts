@@ -1,0 +1,15 @@
+import 'dotenv/config';
+import { NestFactory } from '@nestjs/core';
+import { Logger } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { configureApp } from './setup';
+
+async function bootstrap() {
+  const app = await NestFactory.create<NestExpressApplication>((await import('./app.module')).AppModule);
+  configureApp(app, { swagger: true });
+  const port = Number(process.env.PORT) || 4000;
+  await app.listen(port);
+  Logger.log(`خادم مدرسة فافين يعمل على http://localhost:${port}/api — التوثيق: /api/docs`, 'Bootstrap');
+  if (process.env.DEMO_MODE === 'true') Logger.warn('يعمل الخادم على قاعدة البيانات التجريبية (DEMO)', 'Bootstrap');
+}
+bootstrap();

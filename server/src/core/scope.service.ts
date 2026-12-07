@@ -1,0 +1,157 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import type { AuthUser } from '../common/auth-user';
+
+export const NO_ACCESS = 'لا تملك صلاحية الوصول إلى هذه البيانات';
+
+/**
+ * نطاق البيانات (Data Scope): يحدد البيانات التي يحق لكل مستخدم الوصول إليها.
+ * يُستدعى في كل خدمة قبل القراءة أو الكتابة لمنع الوصول غير المصرح به
+ * حتى عند استخدام روابط مباشرة أو استدعاء API يدوياً.
+ */
+@Injectable()
+export class ScopeService {
+  constructor(private prisma: PrismaService) {}
+
+  async currentYear() {
+    const y = await this.prisma.academicYear.findFirst({ where: { isCurrent: true } });
+    if (!y) throw new BadRequestException('لم تُحدَّد السنة الدراسية الحالية بعد. يرجى ضبطها من الإعدادات');
+    return y;
+  }
+
+  async resolveYearId(yearId?: string) {
+    return yearId || (await this.currentYear()).id;
+  }
+
+  async currentTerm() {
+    const year = await this.currentYear();
+    return (
+      (await this.prisma.term.findFirst({ where: { yearId: year.id, isCurrent: true } })) ??
+      (await this.prisma.term.findFirst({ where: { yearId: year.id }, orderBy: { order: 'asc' } }))
+    );
+  }
+
+  async assertYearWritable(yearId: string) {
+    const y = await this.prisma.academicYear.findUnique({ where: { id: yearId } });
+    if (!y) throw new NotFoundException('السنة الدراسية غير موجودة');
+    if (y.status === 'ARCHIVED') throw new ForbiddenException('السنة الدراسية مؤرشفة ولا يمكن تعديل بياناتها');
+    return y;
+  }
+
+  // ------------------------------------------------------------ الأستاذ
+
+  async teacherSectionSubjectIds(teacherId: string, yearId?: string) {
+    const rows = await this.prisma.teachingAssignment.findMany({
+      where: { teacherId, ...(yearId ? { sectionSubject: { section: { yearId } } } : {}) },
+      select: { sectionSubjectId: true },
+    });
+    return rows.map((r) => r.sectionSubjectId);
+  }
+
+  /** الشعب التي يدرّس فيها الأستاذ أو يكون مربّي صفها */
+  async teacherSectionIds(teacherId: string, yearId?: string) {
+    const [assigned, homeroom] = await Promise.all([
+      this.prisma.sectionSubject.findMany({
+        where: { assignments: { some: { teacherId } }, ...(yearId ? { section: { yearId } } : {}) },
+        select: { sectionId: true },
+      }),
+      this.prisma.section.findMany({
+        where: { homeroomTeacherId: teacherId, ...(yearId ? { yearId } : {}) },
+        select: { id: true },
+      }),
+    ]);
+    return [...new Set([...assigned.map((s) => s.sectionId), ...homeroom.map((s) => s.id)])];
+  }
+
+  // ------------------------------------------------------------ ولي الأمر
+
+  async parentStudentIds(guardianId: string) {
+    const rows = await this.prisma.studentGuardian.findMany({ where: { guardianId }, select: { studentId: true } });
+    return rows.map((r) => r.studentId);
+  }
+
+  async parentSectionIds(guardianId: string, yearId?: string) {
+    const ids = await this.parentStudentIds(guardianId);
+    const enr = await this.prisma.enrollment.findMany({
+      where: { studentId: { in: ids }, ...(yearId ? { yearId } : {}) },
+      select: { sectionId: true },
+    });
+    return [...new Set(enr.map((e) => e.sectionId))];
+  }
+
+  // ------------------------------------------------------------ التحقق
+
+  /** الوصول إلى مادة في شعبة. الكتابة للأستاذ المسند فقط أو الإدارة */
+  async assertSectionSubjectAccess(user: AuthUser, sectionSubjectId: string, mode: 'read' | 'write' = 'read') {
+    const ss = await this.prisma.sectionSubject.findUnique({
+      where: { id: sectionSubjectId },
+      include: { section: { include: { gradeLevel: true } }, subject: true },
+    });
+    if (!ss) throw new NotFoundException('المادة غير موجودة في هذه الشعبة');
+    if (user.role === 'ADMIN') return ss;
+    if (user.role === 'TEACHER') {
+      const a = await this.prisma.teachingAssignment.findFirst({
+        where: { teacherId: user.teacherId, sectionSubjectId },
+      });
+      if (!a) throw new ForbiddenException(NO_ACCESS);
+      return ss;
+    }
+    if (user.role === 'PARENT' && mode === 'read') {
+      const sections = await this.parentSectionIds(user.guardianId!);
+      if (sections.includes(ss.sectionId)) return ss;
+    }
+    throw new ForbiddenException(NO_ACCESS);
+  }
+
+  async assertSectionAccess(user: AuthUser, sectionId: string) {
+    const section = await this.prisma.section.findUnique({
+      where: { id: sectionId },
+      include: { gradeLevel: true, year: true },
+    });
+    if (!section) throw new NotFoundException('الشعبة غير موجودة');
+    if (user.role === 'ADMIN') return section;
+    if (user.role === 'TEACHER') {
+      const ids = await this.teacherSectionIds(user.teacherId!);
+      if (ids.includes(sectionId)) return section;
+    }
+    if (user.role === 'PARENT') {
+      const ids = await this.parentSectionIds(user.guardianId!);
+      if (ids.includes(sectionId)) return section;
+    }
+    throw new ForbiddenException(NO_ACCESS);
+  }
+
+  async assertStudentAccess(user: AuthUser, studentId: string) {
+    const exists = await this.prisma.student.findUnique({ where: { id: studentId }, select: { id: true } });
+    if (!exists) throw new NotFoundException('الطالب غير موجود');
+    if (user.role === 'ADMIN') return;
+    const where = await this.studentScopeWhere(user);
+    const ok = await this.prisma.student.count({ where: { AND: [where, { id: studentId }] } });
+    if (!ok) throw new ForbiddenException(NO_ACCESS);
+  }
+
+  /** شرط Prisma يقصر قائمة الطلاب على نطاق المستخدم */
+  async studentScopeWhere(user: AuthUser): Promise<Prisma.StudentWhereInput> {
+    if (user.role === 'ADMIN') return {};
+    if (user.role === 'TEACHER') {
+      const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true } });
+      const sectionIds = await this.teacherSectionIds(user.teacherId!, year?.id);
+      return { enrollments: { some: { sectionId: { in: sectionIds } } } };
+    }
+    if (user.role === 'PARENT') {
+      return { guardians: { some: { guardianId: user.guardianId! } } };
+    }
+    return { id: '__none__' };
+  }
+
+  /** الشعبة الحالية للطالب في سنة معينة */
+  async studentEnrollment(studentId: string, yearId?: string) {
+    const yid = yearId ?? (await this.prisma.academicYear.findFirst({ where: { isCurrent: true } }))?.id;
+    if (!yid) return null;
+    return this.prisma.enrollment.findUnique({
+      where: { studentId_yearId: { studentId, yearId: yid } },
+      include: { section: { include: { gradeLevel: true } } },
+    });
+  }
+}

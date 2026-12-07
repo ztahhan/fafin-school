@@ -1,0 +1,180 @@
+'use client';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Printer } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useApi } from '@/lib/hooks';
+import { useSession } from '@/lib/session';
+import { DAY_NAMES } from '@/lib/format';
+import { useFeedback } from '@/components/feedback';
+import { SectionSelect } from '@/components/pickers';
+import { useTeacherOptions } from '@/components/section-form';
+import { TimetableGrid, TTData, TTEntry } from '@/components/timetable';
+import { Button, Card, DataState, Field, Input, Loading, Modal, PageHeader, Select } from '@/components/ui';
+
+interface SectionFull {
+  id: string;
+  name: string;
+  gradeLevel: { name: string };
+  year: { status: string };
+  subjects: { id: string; weeklyPeriods: number; subject: { name: string }; assignments: { teacher: { id: string; user: { fullName: string } } }[] }[];
+}
+
+export default function TimetablePage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Timetable />
+    </Suspense>
+  );
+}
+
+function Timetable() {
+  const params = useSearchParams();
+  const [mode, setMode] = useState<'section' | 'teacher'>(params.get('teacher') ? 'teacher' : 'section');
+  const [sectionId, setSectionId] = useState(params.get('section') ?? '');
+  const [teacherId, setTeacherId] = useState(params.get('teacher') ?? '');
+  const teachers = useTeacherOptions();
+  const { can } = useSession();
+  return (
+    <div>
+      <PageHeader
+        title="الجدول المدرسي"
+        subtitle="يمنع النظام تعارض الحصص للأستاذ أو للشعبة في نفس اليوم والحصة"
+        actions={
+          <Button variant="secondary" onClick={() => window.print()}>
+            <Printer className="h-4 w-4" /> طباعة
+          </Button>
+        }
+      />
+      <div className="no-print mb-4 flex flex-wrap items-center gap-3">
+        <Select className="w-40" value={mode} onChange={(e) => setMode(e.target.value as 'section' | 'teacher')} options={[{ value: 'section', label: 'جدول شعبة' }, { value: 'teacher', label: 'جدول أستاذ' }]} />
+        {mode === 'section' ? (
+          <SectionSelect className="w-60" value={sectionId} onChange={setSectionId} />
+        ) : (
+          <Select className="w-60" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder="اختر الأستاذ" options={teachers} />
+        )}
+      </div>
+      {mode === 'section' && sectionId && <SectionTimetable key={sectionId} sectionId={sectionId} manage={can('timetable.manage')} />}
+      {mode === 'teacher' && teacherId && <TeacherTimetable key={teacherId} teacherId={teacherId} title={teachers.find((t) => t.value === teacherId)?.label ?? ''} />}
+      {((mode === 'section' && !sectionId) || (mode === 'teacher' && !teacherId)) && (
+        <Card>
+          <p className="text-sm text-slate-500">اختر {mode === 'section' ? 'شعبة' : 'أستاذاً'} لعرض الجدول.</p>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function useDeleteEntry(reload: () => void) {
+  const fb = useFeedback();
+  return async (e: TTEntry) => {
+    if (!(await fb.confirm({ title: 'حذف الحصة', message: `حذف حصة ${e.sectionSubject.subject.name} يوم ${DAY_NAMES[e.day]} الحصة ${e.periodNo}؟`, danger: true, confirmText: 'حذف' }))) return;
+    try {
+      await api.del(`/timetable/${e.id}`);
+      fb.success('تم حذف الحصة');
+      reload();
+    } catch (err) {
+      fb.error(err);
+    }
+  };
+}
+
+function SectionTimetable({ sectionId, manage }: { sectionId: string; manage: boolean }) {
+  const tt = useApi<TTData>(`/timetable/section/${sectionId}`);
+  const sec = useApi<SectionFull>(`/sections/${sectionId}`);
+  const [slot, setSlot] = useState<{ day: number; period: number } | null>(null);
+  const del = useDeleteEntry(tt.reload);
+  const writable = manage && sec.data?.year.status !== 'ARCHIVED';
+  return (
+    <DataState {...tt}>
+      {(data) => (
+        <div className="print-area space-y-4">
+          <Card title={sec.data ? `جدول ${sec.data.gradeLevel.name} — ${sec.data.name}` : 'جدول الشعبة'}>
+            <TimetableGrid data={data} mode="section" onAdd={writable ? (day, period) => setSlot({ day, period }) : undefined} onDelete={writable ? del : undefined} />
+          </Card>
+          {sec.data && (
+            <Card title="توزيع الحصص على المواد" className="no-print">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {sec.data.subjects.map((s) => {
+                  const placed = data.entries.filter((e) => e.sectionSubjectId === s.id).length;
+                  const ok = placed === s.weeklyPeriods;
+                  return (
+                    <div key={s.id} className={`flex items-center justify-between rounded-lg border px-3 py-2 text-sm ${ok ? 'border-emerald-200 bg-emerald-50' : placed > s.weeklyPeriods ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50'}`}>
+                      <span>{s.subject.name}</span>
+                      <span className="font-semibold">{placed}/{s.weeklyPeriods}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
+          {slot && sec.data && <AddEntry section={sec.data} slot={slot} onClose={() => setSlot(null)} onSaved={tt.reload} />}
+        </div>
+      )}
+    </DataState>
+  );
+}
+
+function TeacherTimetable({ teacherId, title }: { teacherId: string; title: string }) {
+  const tt = useApi<TTData>(`/timetable/teacher/${teacherId}`);
+  const { can } = useSession();
+  const del = useDeleteEntry(tt.reload);
+  return (
+    <DataState {...tt}>
+      {(data) => (
+        <Card title={`جدول الأستاذ ${title} (${data.entries.length} حصة أسبوعياً)`} className="print-area">
+          <TimetableGrid data={data} mode="teacher" onDelete={can('timetable.manage') ? del : undefined} />
+        </Card>
+      )}
+    </DataState>
+  );
+}
+
+function AddEntry({ section, slot, onClose, onSaved }: { section: SectionFull; slot: { day: number; period: number }; onClose: () => void; onSaved: () => void }) {
+  const fb = useFeedback();
+  const assigned = section.subjects.filter((s) => s.assignments.length > 0);
+  const [ssId, setSsId] = useState('');
+  const [teacherId, setTeacherId] = useState('');
+  const [room, setRoom] = useState('');
+  const [saving, setSaving] = useState(false);
+  const ss = assigned.find((s) => s.id === ssId);
+  const save = async () => {
+    setSaving(true);
+    try {
+      await api.post('/timetable', { sectionSubjectId: ssId, teacherId: teacherId || ss?.assignments[0]?.teacher.id, day: slot.day, periodNo: slot.period, room: room || undefined });
+      fb.success('تمت إضافة الحصة');
+      onSaved();
+      onClose();
+    } catch (e) {
+      fb.error(e);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Modal open onClose={onClose} title={`إضافة حصة — ${DAY_NAMES[slot.day]}، الحصة ${slot.period}`} footer={<><Button onClick={save} loading={saving} disabled={!ssId}>إضافة</Button><Button variant="secondary" onClick={onClose}>إلغاء</Button></>}>
+      <div className="space-y-3">
+        {assigned.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">لا توجد مواد مسندة لأساتذة في هذه الشعبة. أسند الأساتذة أولاً من صفحة توزيع الأساتذة.</p>}
+        <Field label="المادة" required hint="تظهر فقط المواد المسندة إلى أستاذ">
+          <Select
+            value={ssId}
+            onChange={(e) => {
+              setSsId(e.target.value);
+              setTeacherId('');
+            }}
+            placeholder="اختر المادة"
+            options={assigned.map((s) => ({ value: s.id, label: `${s.subject.name} — ${s.assignments.map((a) => a.teacher.user.fullName).join('، ')}` }))}
+          />
+        </Field>
+        {ss && ss.assignments.length > 1 && (
+          <Field label="الأستاذ">
+            <Select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} options={ss.assignments.map((a) => ({ value: a.teacher.id, label: a.teacher.user.fullName }))} />
+          </Field>
+        )}
+        <Field label="القاعة">
+          <Input value={room} onChange={(e) => setRoom(e.target.value)} />
+        </Field>
+      </div>
+    </Modal>
+  );
+}

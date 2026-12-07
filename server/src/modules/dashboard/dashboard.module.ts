@@ -1,0 +1,152 @@
+import { Controller, Get, Injectable, Module, Query } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { ScopeService } from '../../core/scope.service';
+import { CurrentUser, RequirePermissions, Roles } from '../../common/decorators';
+import type { AuthUser } from '../../common/auth-user';
+import { paginate, toDateOnly } from '../../common/utils';
+
+@Injectable()
+export class DashboardService {
+  constructor(private prisma: PrismaService, private scope: ScopeService) {}
+
+  async admin() {
+    const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true }, include: { terms: { orderBy: { order: 'asc' } } } });
+    const today = toDateOnly(new Date());
+    const [students, teachers, guardians, sections, pending, todaySessions, todayAbsent, recentAudit, homeworkWeek, byGrade] = await Promise.all([
+      this.prisma.student.count({ where: { status: 'ACTIVE' } }),
+      this.prisma.teacher.count({ where: { archivedAt: null } }),
+      this.prisma.guardian.count(),
+      year ? this.prisma.section.count({ where: { yearId: year.id } }) : 0,
+      this.prisma.assessment.findMany({
+        where: { status: 'SUBMITTED' },
+        include: { sectionSubject: { include: { subject: true, section: { include: { gradeLevel: true } } } }, teacher: { include: { user: { select: { fullName: true } } } } },
+        orderBy: { submittedAt: 'asc' },
+        take: 8,
+      }),
+      this.prisma.attendanceSession.count({ where: { date: today } }),
+      this.prisma.attendanceRecord.count({ where: { status: 'ABSENT', session: { date: today } } }),
+      this.prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 8, include: { user: { select: { fullName: true } } } }),
+      this.prisma.homework.count({ where: { dueDate: { gte: new Date(), lte: new Date(Date.now() + 7 * 86400000) } } }),
+      year
+        ? this.prisma.gradeLevel.findMany({ orderBy: { number: 'asc' }, select: { name: true, stage: true, defaultSections: true, sections: { where: { yearId: year.id }, select: { _count: { select: { enrollments: true } } } } } })
+        : [],
+    ]);
+    const pendingCount = await this.prisma.assessment.count({ where: { status: 'SUBMITTED' } });
+    const unenrolled = year ? await this.prisma.student.count({ where: { status: 'ACTIVE', enrollments: { none: { yearId: year.id } } } }) : 0;
+    // إجماليات التوزيع: المواد، المواد المقررة على الشعب بلا معلم، المعلمون بلا مواد
+    const [subjects, sectionSubjects, uncovered, teachersWithoutSubjects, linkedSubjects] = await Promise.all([
+      this.prisma.subject.count({ where: { isActive: true } }),
+      year ? this.prisma.sectionSubject.count({ where: { section: { yearId: year.id } } }) : 0,
+      year ? this.prisma.sectionSubject.count({ where: { section: { yearId: year.id }, assignments: { none: {} } } }) : 0,
+      this.prisma.teacher.count({ where: { archivedAt: null, subjects: { none: {} } } }),
+      this.prisma.subject.findMany({ where: { isActive: true, requiredTeachers: { not: null } }, select: { requiredTeachers: true, _count: { select: { teachers: { where: { teacher: { archivedAt: null } } } } } } }),
+    ]);
+    const subjectsShort = linkedSubjects.filter((s) => (s.requiredTeachers ?? 0) > s._count.teachers).length;
+    return {
+      year,
+      counts: { students, teachers, guardians, sections, subjects, sectionSubjects, uncovered, subjectsShort, teachersWithoutSubjects, pendingApprovals: pendingCount, todaySessions, todayAbsent, homeworkWeek, unenrolled },
+      pending,
+      recentAudit,
+      byGrade: byGrade.map((g) => ({ name: g.name, stage: g.stage, defaultSections: g.defaultSections, students: g.sections.reduce((a, s) => a + s._count.enrollments, 0), sections: g.sections.length })),
+    };
+  }
+
+  async teacher(user: AuthUser) {
+    const year = await this.scope.currentYear();
+    const ssIds = await this.scope.teacherSectionSubjectIds(user.teacherId!, year.id);
+    const today = toDateOnly(new Date());
+    const [classes, todayEntries, drafts, returned, homework, notes, students] = await Promise.all([
+      this.prisma.sectionSubject.findMany({ where: { id: { in: ssIds } }, include: { subject: true, section: { include: { gradeLevel: true, _count: { select: { enrollments: true } } } } } }),
+      this.prisma.timetableEntry.findMany({ where: { teacherId: user.teacherId, yearId: year.id, day: today.getUTCDay() }, include: { section: { include: { gradeLevel: true } }, sectionSubject: { include: { subject: true } } }, orderBy: { periodNo: 'asc' } }),
+      this.prisma.assessment.count({ where: { sectionSubjectId: { in: ssIds }, status: 'DRAFT' } }),
+      this.prisma.assessment.findMany({ where: { sectionSubjectId: { in: ssIds }, status: 'DRAFT', reviewNote: { not: null } }, include: { sectionSubject: { include: { subject: true } } }, take: 5 }),
+      this.prisma.homework.findMany({ where: { sectionSubjectId: { in: ssIds }, dueDate: { gte: new Date() } }, include: { sectionSubject: { include: { subject: true, section: { include: { gradeLevel: true } } } } }, orderBy: { dueDate: 'asc' }, take: 5 }),
+      this.prisma.studentNote.count({ where: { authorId: user.id } }),
+      this.prisma.student.count({ where: await this.scope.studentScopeWhere(user) }),
+    ]);
+    const sessions = await this.prisma.attendanceSession.findMany({ where: { date: today, OR: todayEntries.map((e) => ({ sectionId: e.sectionId, periodNo: e.periodNo })) } });
+    return {
+      year,
+      counts: { classes: classes.length, students, drafts, notes, todayPeriods: todayEntries.length },
+      classes,
+      today: todayEntries.map((e) => ({ ...e, recorded: sessions.some((s) => s.sectionId === e.sectionId && s.periodNo === e.periodNo) })),
+      returned,
+      homework,
+    };
+  }
+
+  async parent(user: AuthUser) {
+    const ids = await this.scope.parentStudentIds(user.guardianId!);
+    const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true } });
+    const children = await this.prisma.student.findMany({
+      where: { id: { in: ids }, status: { not: 'ARCHIVED' } },
+      select: { id: true, fullName: true, studentNumber: true, gender: true, enrollments: { where: year ? { yearId: year.id } : {}, include: { section: { include: { gradeLevel: true } } } } },
+    });
+    const result = await Promise.all(
+      children.map(async (c) => {
+        const sectionId = c.enrollments[0]?.sectionId;
+        const [absences, upcoming, recentScores, notes] = await Promise.all([
+          this.prisma.attendanceRecord.count({ where: { studentId: c.id, status: 'ABSENT', ...(year ? { session: { date: { gte: year.startDate } } } : {}) } }),
+          sectionId ? this.prisma.homework.count({ where: { sectionSubject: { sectionId }, dueDate: { gte: new Date() } } }) : 0,
+          this.prisma.score.findMany({
+            where: { studentId: c.id, assessment: { status: 'APPROVED' } },
+            include: { assessment: { include: { sectionSubject: { include: { subject: true } } } } },
+            orderBy: { assessment: { approvedAt: 'desc' } },
+            take: 4,
+          }),
+          this.prisma.studentNote.count({ where: { studentId: c.id, visibleToParent: true } }),
+        ]);
+        return {
+          id: c.id,
+          fullName: c.fullName,
+          studentNumber: c.studentNumber,
+          section: c.enrollments[0]?.section ?? null,
+          absences,
+          upcomingHomework: upcoming,
+          notes,
+          recentScores: recentScores.map((s) => ({ subject: s.assessment.sectionSubject.subject.name, title: s.assessment.title, value: s.value, absent: s.absent, maxScore: s.assessment.maxScore })),
+        };
+      }),
+    );
+    const announcements = await this.prisma.announcement.count({ where: { audience: { in: ['ALL', 'PARENTS'] }, createdAt: { gte: new Date(Date.now() - 14 * 86400000) } } });
+    return { year, children: result, recentAnnouncements: announcements };
+  }
+
+  async audit(q: { entity?: string; action?: string; userId?: string; page?: number; from?: string; to?: string }) {
+    const { skip, take, page, pageSize } = paginate(q.page, 50);
+    const where: Prisma.AuditLogWhereInput = {
+      ...(q.entity ? { entity: q.entity } : {}),
+      ...(q.action ? { action: { contains: q.action } } : {}),
+      ...(q.userId ? { userId: q.userId } : {}),
+      ...(q.from || q.to ? { createdAt: { ...(q.from ? { gte: new Date(q.from) } : {}), ...(q.to ? { lte: new Date(`${q.to}T23:59:59Z`) } : {}) } } : {}),
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.auditLog.findMany({ where, include: { user: { select: { fullName: true, role: true, username: true } } }, orderBy: { createdAt: 'desc' }, skip, take }),
+      this.prisma.auditLog.count({ where }),
+    ]);
+    return { items, total, page, pageSize };
+  }
+}
+
+@ApiTags('لوحات التحكم وسجل العمليات')
+@Controller()
+export class DashboardController {
+  constructor(private s: DashboardService) {}
+
+  @Get('dashboard/admin') @Roles('ADMIN') @RequirePermissions('dashboard.view')
+  admin() { return this.s.admin(); }
+  @Get('dashboard/teacher') @Roles('TEACHER') @RequirePermissions('dashboard.view')
+  teacher(@CurrentUser() u: AuthUser) { return this.s.teacher(u); }
+  @Get('dashboard/parent') @Roles('PARENT') @RequirePermissions('dashboard.view')
+  parent(@CurrentUser() u: AuthUser) { return this.s.parent(u); }
+
+  @Get('audit') @RequirePermissions('audit.view')
+  audit(@Query('entity') entity?: string, @Query('action') action?: string, @Query('userId') userId?: string, @Query('page') page?: number, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.s.audit({ entity, action, userId, page, from, to });
+  }
+}
+
+@Module({ controllers: [DashboardController], providers: [DashboardService] })
+export class DashboardModule {}

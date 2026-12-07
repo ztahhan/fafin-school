@@ -1,0 +1,17 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: fafin-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fafin
+      POSTGRES_PASSWORD: fafin_dev_password
+      POSTGRES_DB: fafin
+    ports:
+      - "5433:5432"
+    volumes:
+      - fafin_pgdata:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+
+volumes:
+  fafin_pgdata:
