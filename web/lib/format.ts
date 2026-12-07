@@ -22,6 +22,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   LOGIN: 'تسجيل دخول',
   LOGIN_FAILED: 'محاولة دخول فاشلة',
   PASSWORD_CHANGED: 'تغيير كلمة المرور',
+  ADMIN_TEMP_PASSWORD_RESET: 'تعيين كلمة مرور مؤقتة لحسابات الإدارة',
   PASSWORD_RESET: 'إعادة تعيين كلمة المرور',
   SESSIONS_REVOKED: 'إنهاء الجلسات',
   USER_CREATED: 'إنشاء حساب',
