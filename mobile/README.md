@@ -54,7 +54,7 @@ npm run apk:release    # APK نهائي موقّع + AAB
 ```
 المتطلبات: JDK 17 و Android SDK (المسار في `android/local.properties`)، ومتغير `JAVA_HOME`.
 لبناء نسخة تتصل بخادم آخر: `set VITE_API_URL=https://example.com/api` قبل البناء.
-الأيقونات وشاشة البداية تُولَّد من شعار المدرسة: `powershell -File scripts/generate-assets.ps1`.
+شاشة البداية تُولَّد من شعار المدرسة: `powershell -File scripts/generate-assets.ps1`. أيقونة التطبيق (الزرقاء) تُولَّد من `brand-assets` (`npm run build` هناك).
 
 ## مفتاح التوقيع (مهم)
 - `android/fafin-parents-release.jks` وكلمة مروره في `android/keystore.properties` — **غير مرفوعين إلى Git**.

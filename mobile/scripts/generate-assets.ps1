@@ -40,7 +40,8 @@ function Draw-Credit($g, [int]$w, [int]$top, [double]$size) {
 }
 
 $dens = @{ mdpi = 1.0; hdpi = 1.5; xhdpi = 2.0; xxhdpi = 3.0; xxxhdpi = 4.0 }
-foreach ($d in $dens.Keys) {
+# أيقونات التشغيل أصبحت تُولَّد من brand-assets (npm run build هناك). لتوليدها القديم: -LegacyIcons
+if ($args -contains '-LegacyIcons') { foreach ($d in $dens.Keys) {
   $f = $dens[$d]
   # أيقونة تقليدية (مربع بزوايا دائرية) ودائرية
   $s = [int](48 * $f)
@@ -60,7 +61,7 @@ foreach ($d in $dens.Keys) {
   $c = New-Canvas $fs $fs; $bmp = $c[0]; $g = $c[1]
   Draw-Centered $g $symbol $fs $fs 0.62
   Save $bmp $g (Join-Path $res "mipmap-$d\ic_launcher_foreground.png")
-}
+} }
 
 # شاشة البداية: خلفية بلون الهوية وبطاقة بيضاء تحمل الشعار
 $splash = @{ 'drawable' = @(480, 800); 'drawable-port-mdpi' = @(320, 480); 'drawable-port-hdpi' = @(480, 800); 'drawable-port-xhdpi' = @(720, 1280); 'drawable-port-xxhdpi' = @(960, 1600); 'drawable-port-xxxhdpi' = @(1280, 1920);

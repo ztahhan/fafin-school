@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.fafin.parents',
-  appName: 'فافين - أولياء الأمور',
+  appName: 'مدرسة فافين – أولياء الأمور',
   webDir: 'dist',
   android: { allowMixedContent: false },
   plugins: {

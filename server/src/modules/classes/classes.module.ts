@@ -6,6 +6,7 @@ import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsNumber,
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
 import { ScopeService } from '../../core/scope.service';
+import { NotifyService } from '../../core/notify.service';
 import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { DAY_NAMES } from '../../common/utils';
@@ -124,7 +125,7 @@ const STAGE_LABEL: Record<Stage, string> = { CYCLE1: 'الحلقة الأولى'
 
 @Injectable()
 export class ClassesService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService, private notify: NotifyService) {}
 
   // ---------------------------------------------------- الصفوف
   async gradeLevels(yearId?: string) {
@@ -758,6 +759,7 @@ export class ClassesService {
       entityId: teacherId,
       details: { yearId, stages: dto.stages, gradeLevelIds: dto.gradeLevelIds, sectionIds: dto.sectionIds, subjectIds, created: fresh.length, existing: have.size, skipped, addedToSections },
     });
+    await this.notifyTeacherAssigned(teacherId, fresh);
     const parts = [`تم إسناد ${fresh.length} مهمة جديدة إلى ${teacher.user.fullName}`];
     if (have.size) parts.push(`${have.size} مسندة مسبقاً`);
     if (addedToSections.length) parts.push(`أُضيفت المادة إلى ${addedToSections.length} شعبة`);
@@ -809,6 +811,7 @@ export class ClassesService {
       entityId: id,
       details: { before: { teacherId: a.teacherId, sectionSubjectId: a.sectionSubjectId }, after: { teacherId, sectionSubjectId: ssId }, movedPeriods: entries.length },
     });
+    await this.notifyTeacherAssigned(teacherId, [ssId]);
     return { message: `تم تعديل الإسناد: ${target.subject.name} — ${target.section.gradeLevel.name} ${target.section.name}${entries.length ? ` (نُقلت ${entries.length} حصة)` : ''}` };
   }
 
@@ -877,7 +880,25 @@ export class ClassesService {
     }
     const a = await this.prisma.teachingAssignment.create({ data: dto });
     await this.audit.log({ userId: actor.id, action: 'TEACHER_ASSIGNED', entity: 'TeachingAssignment', entityId: a.id, details: { ...dto } });
+    await this.notifyTeacherAssigned(dto.teacherId, [dto.sectionSubjectId]);
     return a;
+  }
+
+  /** إشعار المعلم بتكليفه الجديد (يظهر في منصة الويب وتطبيق المعلمين) */
+  private async notifyTeacherAssigned(teacherId: string, sectionSubjectIds: string[]) {
+    if (!sectionSubjectIds.length) return;
+    const [t, list] = await Promise.all([
+      this.prisma.teacher.findUnique({ where: { id: teacherId }, select: { userId: true } }),
+      this.prisma.sectionSubject.findMany({ where: { id: { in: sectionSubjectIds } }, include: { subject: true, section: { include: { gradeLevel: true } } } }),
+    ]);
+    if (!t || !list.length) return;
+    const names = list.map((s) => `${s.subject.name} — ${s.section.gradeLevel.name} ${s.section.name}`);
+    await this.notify.notify([t.userId], {
+      type: 'ASSIGNMENT',
+      title: list.length === 1 ? 'تكليف تدريسي جديد' : `${list.length} تكليفات تدريسية جديدة`,
+      body: names.slice(0, 4).join('، ') + (names.length > 4 ? '…' : ''),
+      link: list.length === 1 ? `/teacher/classes/${list[0].id}` : '/teacher/classes',
+    });
   }
 
   /** حذف إسناد منفرد. إن كانت له حصص في الجدول فلا يُحذف إلا مع removePeriods=true (تُحذف حصصه فقط). العلامات والواجبات السابقة تبقى */

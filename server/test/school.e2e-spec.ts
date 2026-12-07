@@ -62,6 +62,30 @@ describe('Fafin school platform (e2e)', () => {
       expect(both.body.role).toBe('PARENT');
     });
 
+    it('lets only teachers sign in to the teachers app, scoped to their own assignments', async () => {
+      const pw = PASSWORD;
+      await client(app).post('/api/auth/teacher-mobile-login', { username: 'parent1', password: pw }).expect(403);
+      await client(app).post('/api/auth/teacher-mobile-login', { username: 'admin2', password: pw }).expect(403);
+      await client(app).post('/api/auth/teacher-mobile-login', { username: 'teacher1', password: 'wrong-password' }).expect(401);
+      // تطبيق أولياء الأمور ما زال يرفض المعلم
+      await client(app).post('/api/auth/mobile-login', { username: 'teacher1', password: pw }).expect(403);
+      const r = await client(app).post('/api/auth/teacher-mobile-login', { username: 'teacher1', password: pw }).expect(200);
+      expect(r.headers['set-cookie']).toBeUndefined();
+      expect(r.body.user.role).toBe('TEACHER');
+      const m = client(app, r.body.accessToken);
+      const t = await m.get('/api/my/teaching').expect(200);
+      expect(t.body.sectionSubjects.length).toBeGreaterThan(0);
+      await m.get('/api/users').expect(403);
+      await m.get('/api/audit').expect(403);
+      await m.get('/api/my/children').expect(403);
+      // سجل العمليات: عمليات المعلم نفسه فقط
+      const act = await m.get('/api/my/activity').expect(200);
+      expect(act.body.items.length).toBeGreaterThan(0);
+      expect(act.body.items.every((i: { ip?: string }) => i.ip === undefined)).toBe(true);
+      expect(act.body.items.some((i: { action: string; client: string | null }) => i.action === 'LOGIN' && i.client === 'mobile-teacher')).toBe(true);
+      await p1.get('/api/my/activity').expect(403);
+    });
+
     it('forces the initial admin to change the password before anything else', async () => {
       const token = await login(app, process.env.INITIAL_ADMIN_USERNAME || 'admin', process.env.INITIAL_ADMIN_PASSWORD || 'ChangeMe!2026');
       const c = client(app, token);
@@ -305,6 +329,9 @@ describe('Fafin school platform (e2e)', () => {
     it('only assigns teachers who are linked to the subject', async () => {
       await admin.post('/api/assignments', { teacherId: f.teacher1.id, sectionSubjectId: f.ssAAr.id }).expect(400);
       await admin.post('/api/assignments', { teacherId: f.teacher1.id, sectionSubjectId: f.ssBMath.id }).expect(201);
+      // المعلم يُشعَر بتكليفه الجديد
+      const n = await prisma.notification.findFirst({ where: { userId: f.teacher1.user.id, type: 'ASSIGNMENT' }, orderBy: { createdAt: 'desc' } });
+      expect(n?.link).toBe(`/teacher/classes/${f.ssBMath.id}`);
     });
 
     it('links more than one teacher to a subject and to the same section', async () => {

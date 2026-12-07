@@ -128,6 +128,21 @@ export class DashboardService {
     ]);
     return { items, total, page, pageSize };
   }
+
+  /** سجل عمليات المستخدم نفسه فقط (لتطبيق المعلمين): بلا عناوين IP وبلا تفاصيل العلامات */
+  async myActivity(user: AuthUser, page?: number) {
+    const { skip, take, page: p, pageSize } = paginate(page, 30);
+    const where: Prisma.AuditLogWhereInput = { userId: user.id };
+    const [rows, total] = await Promise.all([
+      this.prisma.auditLog.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take, select: { id: true, action: true, entity: true, entityId: true, details: true, createdAt: true } }),
+      this.prisma.auditLog.count({ where }),
+    ]);
+    const items = rows.map(({ details, ...r }) => {
+      const d = (details ?? {}) as Record<string, unknown>;
+      return { ...r, client: typeof d.client === 'string' ? d.client : null, title: typeof d.title === 'string' ? d.title : null };
+    });
+    return { items, total, page: p, pageSize };
+  }
 }
 
 @ApiTags('لوحات التحكم وسجل العمليات')
@@ -141,6 +156,9 @@ export class DashboardController {
   teacher(@CurrentUser() u: AuthUser) { return this.s.teacher(u); }
   @Get('dashboard/parent') @Roles('PARENT') @RequirePermissions('dashboard.view')
   parent(@CurrentUser() u: AuthUser) { return this.s.parent(u); }
+
+  @Get('my/activity') @Roles('TEACHER')
+  myActivity(@CurrentUser() u: AuthUser, @Query('page') page?: number) { return this.s.myActivity(u, page); }
 
   @Get('audit') @RequirePermissions('audit.view')
   audit(@Query('entity') entity?: string, @Query('action') action?: string, @Query('userId') userId?: string, @Query('page') page?: number, @Query('from') from?: string, @Query('to') to?: string) {

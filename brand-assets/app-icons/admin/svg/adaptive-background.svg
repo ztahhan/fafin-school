@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="1024" height="1024">
+  <defs>
+    <linearGradient id="admin-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1C3A66"/>
+      <stop offset="1" stop-color="#081428"/>
+    </linearGradient>
+    <radialGradient id="admin-glow" cx="0.32" cy="0.26" r="0.6">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="108" height="108" fill="url(#admin-bg)"/>
+  <rect width="108" height="108" fill="url(#admin-glow)"/>
+  <circle cx="54" cy="54" r="40" fill="none" stroke="#D4A72C" stroke-opacity=".28" stroke-width=".8"/>
+</svg>

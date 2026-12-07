@@ -1,0 +1,13 @@
+{
+  "name": "fafin-brand-assets",
+  "version": "1.0.0",
+  "private": true,
+  "description": "أيقونات تطبيقات مدرسة فافين الثلاثة (أولياء الأمور، المعلمون، الإدارة) — توليد SVG وPNG وملفات Android",
+  "type": "module",
+  "scripts": {
+    "build": "node build-icons.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}

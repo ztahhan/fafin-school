@@ -55,20 +55,30 @@ export class AuthService {
    * (MOBILE_TOKEN_TTL، افتراضياً 30 يوماً) كي تعمل الإشعارات في الخلفية. يبقى الإبطال ممكناً
    * عبر tokenVersion (تغيير كلمة المرور أو "إنهاء الجلسات" من الإدارة).
    */
-  async mobileLogin(dto: LoginDto, ip?: string) {
+  mobileLogin(dto: LoginDto, ip?: string) {
+    return this.roleMobileLogin(dto, 'PARENT', 'هذا التطبيق مخصص لأولياء الأمور فقط. يرجى استخدام منصة الويب لحسابات الإدارة والأساتذة', ip);
+  }
+
+  /** دخول تطبيق المعلمين (Android): حسابات المعلمين فقط، بنفس قواعد الرمز أعلاه */
+  teacherMobileLogin(dto: LoginDto, ip?: string) {
+    return this.roleMobileLogin(dto, 'TEACHER', 'هذا التطبيق مخصص للمعلمين فقط. يستخدم أولياء الأمور تطبيقهم الخاص، وتستخدم الإدارة منصة الويب', ip);
+  }
+
+  private async roleMobileLogin(dto: LoginDto, role: 'PARENT' | 'TEACHER', denied: string, ip?: string) {
+    const client = role === 'PARENT' ? 'mobile' : 'mobile-teacher';
     const user = await this.prisma.user.findUnique({ where: { username: dto.username.trim().toLowerCase() } });
     const ok = user && (await bcrypt.compare(dto.password, user.passwordHash));
     if (!user || !ok) {
-      await this.audit.log({ userId: user?.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username, client: 'mobile' }, ip });
+      await this.audit.log({ userId: user?.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username, client }, ip });
       throw new UnauthorizedException('اسم المستخدم أو كلمة المرور غير صحيحة');
     }
-    if (user.role !== 'PARENT') {
-      await this.audit.log({ userId: user.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username, client: 'mobile', reason: 'not-parent' }, ip });
-      throw new ForbiddenException('هذا التطبيق مخصص لأولياء الأمور فقط. يرجى استخدام منصة الويب لحسابات الإدارة والأساتذة');
+    if (user.role !== role) {
+      await this.audit.log({ userId: user.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username, client, reason: role === 'PARENT' ? 'not-parent' : 'not-teacher' }, ip });
+      throw new ForbiddenException(denied);
     }
     if (!user.isActive) throw new UnauthorizedException('هذا الحساب موقوف. يرجى مراجعة إدارة المدرسة');
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-    await this.audit.log({ userId: user.id, action: 'LOGIN', entity: 'User', entityId: user.id, details: { client: 'mobile' }, ip });
+    await this.audit.log({ userId: user.id, action: 'LOGIN', entity: 'User', entityId: user.id, details: { client }, ip });
     const expiresIn = (process.env.MOBILE_TOKEN_TTL || '30d') as `${number}d`;
     const token = await this.jwt.signAsync({ sub: user.id, ver: user.tokenVersion }, { expiresIn });
     return { accessToken: token, user: { id: user.id, fullName: user.fullName, role: user.role, mustChangePassword: user.mustChangePassword } };
@@ -126,6 +136,15 @@ export class AuthController {
   @HttpCode(200)
   mobileLogin(@Body() dto: LoginDto, @Req() req: Request) {
     return this.auth.mobileLogin(dto, req.ip);
+  }
+
+  /** تطبيق المعلمين: يُرفض الإداريون وأولياء الأمور من الخادم، ولا يضع ملف تعريف ارتباط */
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('teacher-mobile-login')
+  @HttpCode(200)
+  teacherMobileLogin(@Body() dto: LoginDto, @Req() req: Request) {
+    return this.auth.teacherMobileLogin(dto, req.ip);
   }
 
   @Public()
