@@ -7,6 +7,7 @@
 import 'dotenv/config';
 import { AssessmentStatus, AssessmentType, AttendanceStatus, NoteCategory, PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { readDemoAdminPassword } from '../scripts/admin-password';
 
 if (process.env.DEMO_MODE !== 'true' || process.env.DATABASE_URL === undefined || !process.env.DATABASE_URL.includes('fafin_demo')) {
   console.error('✖ يجب تشغيل البيانات التجريبية على قاعدة fafin_demo فقط عبر: npm run demo:setup');
@@ -45,7 +46,7 @@ async function main() {
   console.log('… إنشاء البيانات التجريبية');
   const hash = await bcrypt.hash(DEMO_PASSWORD, 10);
   // عند النشر العام: كلمة مرور خاصة لحسابات الإدارة (admin و secretary) بدلاً من كلمة المرور التجريبية المعروفة
-  const adminPassword = process.env.DEMO_ADMIN_PASSWORD;
+  const adminPassword = readDemoAdminPassword().value;
   if (adminPassword !== undefined && adminPassword.length < 10) {
     console.error('✖ DEMO_ADMIN_PASSWORD يجب أن تكون 10 أحرف على الأقل');
     process.exit(1);
