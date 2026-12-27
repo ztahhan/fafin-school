@@ -1,0 +1,45 @@
+import Link from 'next/link';
+import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { SiteHeader } from '@/components/site/header';
+import { FooterVerse } from '@/components/site-footer';
+import { getSite } from '@/lib/site';
+
+export const dynamic = 'force-dynamic';
+
+export default async function SiteLayout({ children }: { children: React.ReactNode }) {
+  const d = await getSite();
+  const s = d?.school;
+  const wa = s?.whatsapp?.replace(/\D/g, '');
+  const contacts = [
+    s?.phone && { icon: Phone, text: s.phone, href: `tel:${s.phone.replace(/[^\d+]/g, '')}`, ltr: true },
+    wa && { icon: MessageCircle, text: 'واتساب', href: `https://wa.me/${wa}`, ltr: false },
+    s?.email && { icon: Mail, text: s.email, href: `mailto:${s.email}`, ltr: true },
+  ].filter((x) => !!x);
+  return (
+    <div className="flex min-h-screen flex-col bg-white text-ink">
+      <SiteHeader hasPrograms={!!d?.programs.length} />
+      <main className="flex-1">{children}</main>
+      <footer className="bg-ink text-white">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:grid-cols-[1.3fr_1fr_1fr]">
+          <div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/harf/logo-white.svg" alt="مدرسة حرف" width={640} height={366} className="h-20 w-auto" />
+            <p className="mt-4 text-slate-300">نقطة واحدة تغيّر الحرف.</p>
+          </div>
+          <nav className="flex flex-col gap-2.5" aria-label="روابط الموقع">
+            <Link href="/#grades" className="hover:underline">الصفوف والمواد</Link>
+            <Link href="/join" className="hover:underline">طلب تسجيل</Link>
+            <Link href="/login" className="hover:underline">دخول المنصة</Link>
+          </nav>
+          <div className="flex flex-col gap-2.5">
+            {contacts.map((c) => (
+              <a key={c.href} href={c.href} className="flex items-center gap-2 hover:underline"><c.icon className="h-4 w-4 text-sun" /> <span dir={c.ltr ? 'ltr' : undefined}>{c.text}</span></a>
+            ))}
+            {s?.address && <p className="flex items-start gap-2"><MapPin className="mt-1 h-4 w-4 shrink-0 text-sun" /> {s.address}</p>}
+          </div>
+        </div>
+        <FooterVerse className="border-t border-white/10 px-5 py-5 text-center text-white" />
+      </footer>
+    </div>
+  );
+}

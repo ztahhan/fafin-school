@@ -47,7 +47,7 @@ function PrintHeader({ title, sub }: { title: string; sub?: ReactNode }) {
   return (
     <div className="mb-4 flex items-center gap-4 border-b-2 border-brand-700 pb-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/symbol.svg" alt="شعار المدرسة" width={72} height={72} className="h-16 w-16 shrink-0 print:h-20 print:w-20" />
+      <img src="/brand/harf/logo.svg" alt="شعار المدرسة" width={640} height={366} className="h-16 w-auto shrink-0 print:h-20" />
       <div className="flex-1 text-center">
         <div className="text-lg font-bold text-brand-800">{me.school.name}</div>
         <div className="text-base font-semibold">{title}</div>

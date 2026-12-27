@@ -13,6 +13,7 @@ class SettingsDto {
   @IsOptional() @IsString() @MaxLength(150) schoolName?: string;
   @IsOptional() @IsString() @MaxLength(300) address?: string;
   @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @Matches(/^(\+?[\d\s-]{7,20})?$/, { message: 'اكتب رقم واتساب مع رمز الدولة' }) whatsapp?: string;
   @IsOptional() @IsEmail() email?: string;
   @IsOptional() @IsString() @MaxLength(150) principalName?: string;
   @IsOptional() @IsNumber() @Min(0) @Max(100) passMark?: number;

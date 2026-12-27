@@ -1,5 +1,6 @@
 'use client';
 import { FormEvent, Suspense, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LogIn } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
@@ -49,24 +50,24 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-gradient-to-br from-brand-50 via-white to-sky-50">
+    <div className="flex min-h-screen flex-col bg-sun">
       <div className="flex flex-1 items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="mb-6 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-vertical.png" alt="شعار مدرسة فافين — الحلقة الأولى والثانية" width={640} height={608} className="mx-auto -my-4 h-auto w-64 mix-blend-multiply" />
-          <h1 className="sr-only">مدرسة فافين</h1>
-          <p className="text-sm text-slate-500">منصة الإدارة المدرسية</p>
+          <img src="/brand/harf/logo.svg" alt="" width={640} height={366} className="mx-auto mb-4 h-auto w-52" />
+          <h1 className="font-display text-2xl font-bold text-ink">منصة مدرسة حرف</h1>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="rounded-3xl bg-white p-6">
           <Suspense>
             <LoginForm />
           </Suspense>
         </div>
-        <p className="mt-4 text-center text-xs text-slate-400">للحصول على حساب أو استعادة كلمة المرور يرجى مراجعة إدارة المدرسة</p>
+        <p className="mt-4 text-center text-sm text-ink">للحصول على حساب أو استعادة كلمة المرور يرجى مراجعة إدارة المدرسة</p>
+        <p className="mt-2 text-center text-sm"><Link href="/" className="font-semibold text-ink underline underline-offset-4">العودة إلى موقع المدرسة</Link></p>
       </div>
       </div>
-      <SiteFooter className="bg-white/50" />
+      <SiteFooter className="border-transparent bg-white" />
     </div>
   );
 }

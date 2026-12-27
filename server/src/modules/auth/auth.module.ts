@@ -171,7 +171,7 @@ export class AuthController {
       ...user,
       children,
       permissionLabels: Object.fromEntries(user.permissions.map((p) => [p, PERMISSIONS[p as keyof typeof PERMISSIONS]?.label])),
-      school: { name: settings?.schoolName ?? 'مدرسة فافين' },
+      school: { name: settings?.schoolName ?? 'مدرسة حرف' },
       demoMode: demo,
     };
   }

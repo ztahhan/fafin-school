@@ -508,4 +508,40 @@ describe('Fafin school platform (e2e)', () => {
       await admin.post(`/api/years/${f.year.id}/archive`).expect(400); // لا تُؤرشف السنة الحالية
     });
   });
+
+  // ------------------------------------------------------------------ الموقع التعريفي
+  describe('Public website', () => {
+    it('exposes only public school data and published programs', async () => {
+      const draft = await admin.post('/api/programs', { title: 'دورة مسودة', summary: 'وصف' }).expect(201);
+      const live = await admin.post('/api/programs', { title: 'دورة منشورة', summary: 'وصف', isPublished: true }).expect(201);
+      const r = await client(app).get('/api/public/site').expect(200);
+      expect(r.body.school.schoolName).toBe('مدرسة حرف');
+      expect(r.body.grades).toHaveLength(12);
+      expect(r.body.grades[0].subjects.length).toBeGreaterThan(0);
+      expect(r.body.programs.map((p: { id: string }) => p.id)).toEqual([live.body.id]);
+      expect(Object.keys(r.body.school).sort()).toEqual(['address', 'email', 'phone', 'schoolName', 'whatsapp']);
+      await client(app).post('/api/public/inquiries', { guardianName: 'و', phone: '0912345678', studentName: 'ط', programId: draft.body.id }).expect(404);
+    });
+
+    it('stores a registration request once, notifies the admins, and keeps it admin-only', async () => {
+      const body = { guardianName: 'أحمد', phone: '٠٩١٢ ٣٤٥-٦٧٨', studentName: 'ليلى' };
+      await client(app).post('/api/public/inquiries', { ...body, phone: 'abc' }).expect(400);
+      await client(app).post('/api/public/inquiries', { ...body, status: 'ENROLLED' }).expect(400);
+      await client(app).post('/api/public/inquiries', { ...body, website: 'http://spam' }).expect(200);
+      expect(await prisma.inquiry.count()).toBe(0);
+      await client(app).post('/api/public/inquiries', body).expect(200);
+      await client(app).post('/api/public/inquiries', body).expect(200);
+      const list = await admin.get('/api/inquiries').expect(200);
+      expect(list.body.items).toHaveLength(1);
+      expect(list.body.items[0]).toMatchObject({ phone: '0912345678', status: 'NEW' });
+      const n = await admin.get('/api/notifications').expect(200);
+      expect(JSON.stringify(n.body)).toContain('/admin/inquiries');
+      await client(app).get('/api/inquiries').expect(401);
+      await t1.get('/api/inquiries').expect(403);
+      await p1.get('/api/inquiries').expect(403);
+      await p1.post('/api/programs', { title: 'x', summary: 'y' }).expect(403);
+      const u = await admin.patch(`/api/inquiries/${list.body.items[0].id}`, { status: 'CONTACTED', adminNote: 'اتصلنا' }).expect(200);
+      expect(u.body.status).toBe('CONTACTED');
+    });
+  });
 });

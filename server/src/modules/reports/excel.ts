@@ -19,7 +19,7 @@ export interface Sheet {
 /** ينشئ ملف Excel باتجاه من اليمين إلى اليسار ويرسله للمستخدم */
 export async function sendExcel(res: Response, filename: string, sheets: Sheet[]) {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'منصة مدرسة فافين';
+  wb.creator = 'منصة مدرسة حرف';
   wb.created = new Date();
   for (const s of sheets) {
     const ws = wb.addWorksheet(s.name.slice(0, 31), { views: [{ rightToLeft: true, state: 'frozen', ySplit: s.title ? 3 : 1 }] });

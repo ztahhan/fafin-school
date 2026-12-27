@@ -2,7 +2,7 @@
   "name": "fafin-web",
   "version": "1.0.0",
   "private": true,
-  "description": "واجهة منصة مدرسة فافين (Next.js + TypeScript + Tailwind)",
+  "description": "واجهة منصة مدرسة حرف (Next.js + TypeScript + Tailwind)",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",

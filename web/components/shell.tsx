@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useCallback, useEffect, useState } from 'react';
 import {
   Bell, BookOpen, CalendarDays, ClipboardCheck, ClipboardList, FileBarChart, GraduationCap, History, Home, KeyRound, Layers, LogOut, Mail, Megaphone, Menu,
-  NotebookPen, Settings, ShieldCheck, UserCog, Users, UsersRound, X, Shuffle, Baby, School,
+  NotebookPen, Settings, ShieldCheck, UserCog, Users, UsersRound, X, Shuffle, Baby, School, Globe, UserPlus,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { homeFor, Me, Role, SessionProvider } from '@/lib/session';
@@ -33,6 +33,7 @@ const NAV: Record<Role, NavGroup[]> = {
       items: [
         { href: '/admin/students', label: 'الطلاب', icon: I(GraduationCap), perm: 'students.view' },
         { href: '/admin/parents', label: 'أولياء الأمور', icon: I(UsersRound), perm: 'guardians.view' },
+        { href: '/admin/inquiries', label: 'طلبات التسجيل', icon: I(UserPlus), perm: 'students.manage' },
       ],
     },
     {
@@ -65,6 +66,7 @@ const NAV: Record<Role, NavGroup[]> = {
         { href: '/admin/announcements', label: 'الإعلانات', icon: I(Megaphone), perm: 'announcements.view' },
         { href: '/admin/messages', label: 'الرسائل', icon: I(Mail), perm: 'messages.use' },
         { href: '/admin/notifications', label: 'الإشعارات', icon: I(Bell) },
+        { href: '/admin/programs', label: 'دورات الموقع', icon: I(Globe), perm: 'settings.manage' },
       ],
     },
     { title: 'التقارير', items: [{ href: '/admin/reports', label: 'التقارير وكشوف العلامات', icon: I(FileBarChart), perm: 'reports.view' }] },
@@ -194,7 +196,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
     <nav className="flex h-full flex-col">
       <div className="flex items-center gap-3 border-b border-brand-800/40 px-5 py-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/symbol.svg" alt="" width={44} height={44} className="h-11 w-11 shrink-0 drop-shadow" />
+        <img src="/brand/harf/symbol.svg" alt="" width={44} height={44} className="h-11 w-11 shrink-0" />
         <div className="min-w-0">
           <div className="truncate font-bold text-white">{me.school.name}</div>
           <div className="text-xs text-brand-100">{role === 'ADMIN' ? 'لوحة الإدارة' : role === 'TEACHER' ? 'لوحة الأستاذ' : 'بوابة ولي الأمر'}</div>

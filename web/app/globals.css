@@ -2,20 +2,24 @@
 
 @theme {
   --font-sans: var(--font-arabic), 'Segoe UI', Tahoma, sans-serif;
-  /* مستمدة من أخضر شعار المدرسة #048442 */
-  --color-brand-50: #eefbf3;
-  --color-brand-100: #d5f5e1;
-  --color-brand-200: #aeeac7;
-  --color-brand-300: #78d9a4;
-  --color-brand-400: #3fc07d;
-  --color-brand-500: #18a462;
-  --color-brand-600: #0a9150;
-  --color-brand-700: #048442;
-  --color-brand-800: #066b37;
-  --color-brand-900: #07572f;
-  --color-gold: #e0a526;
-  --color-ink: #1e293b;
-  --color-canvas: #f5f7f6;
+  /* هوية «حرف»: أزرق الحبر، أحمر التصحيح (النقطة)، أصفر القلم — المصدر brand-assets/harf */
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #dde5ff;
+  --color-brand-200: #c0ceff;
+  --color-brand-300: #97acff;
+  --color-brand-400: #6b86f7;
+  --color-brand-500: #4a68ea;
+  --color-brand-600: #3856e0;
+  --color-brand-700: #2b4bd8;
+  --color-brand-800: #223cb0;
+  --color-brand-900: #1d3389;
+  --color-gold: #ffc93c;
+  --color-sun: #ffc93c;
+  --color-dot: #f2503b;
+  --color-mint: #46c7a5;
+  --font-display: var(--font-baloo), var(--font-arabic), sans-serif;
+  --color-ink: #1b2350;
+  --color-canvas: #f6f7fc;
 }
 
 html,
@@ -27,6 +31,62 @@ body {
 body {
   font-feature-settings: 'ss01';
   -webkit-font-smoothing: antialiased;
+}
+
+/* ------------------------------ الموقع التعريفي */
+@layer components {
+  .site-h2 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(2.25rem, 5vw, 3.5rem);
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .site-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.25rem;
+    border-radius: 999px;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: background-color 0.15s, box-shadow 0.15s;
+  }
+  .site-btn:focus-visible {
+    outline: 3px solid var(--color-dot);
+    outline-offset: 3px;
+  }
+  .site-btn-lg {
+    min-height: 3.5rem;
+    padding-inline: 1.75rem;
+    font-size: 1.125rem;
+  }
+}
+.nuqta {
+  transition: transform 0.6s cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+.letter-body {
+  transition: opacity 0.25s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  .nuqta-eyes {
+    transform-origin: 0 -6px;
+    animation: blink 4.5s infinite;
+  }
+  @keyframes blink {
+    0%, 94%, 100% { transform: scaleY(1); }
+    97% { transform: scaleY(0.1); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nuqta,
+  .letter-body {
+    transition: none;
+  }
 }
 
 /* أرقام لاتينية موحدة داخل الجداول لسهولة القراءة */

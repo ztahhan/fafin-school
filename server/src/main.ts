@@ -9,7 +9,7 @@ async function bootstrap() {
   configureApp(app, { swagger: true });
   const port = Number(process.env.PORT) || 4000;
   await app.listen(port);
-  Logger.log(`خادم مدرسة فافين يعمل على http://localhost:${port}/api — التوثيق: /api/docs`, 'Bootstrap');
+  Logger.log(`خادم مدرسة حرف يعمل على http://localhost:${port}/api — التوثيق: /api/docs`, 'Bootstrap');
   if (process.env.DEMO_MODE === 'true') Logger.warn('يعمل الخادم على قاعدة البيانات التجريبية (DEMO)', 'Bootstrap');
 }
 bootstrap();

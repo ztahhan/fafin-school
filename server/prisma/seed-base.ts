@@ -43,7 +43,7 @@ function curriculumFor(grade: number): [string, number, number][] {
 }
 
 async function main() {
-  await prisma.schoolSettings.upsert({ where: { id: 1 }, update: {}, create: { id: 1, schoolName: 'مدرسة فافين' } });
+  await prisma.schoolSettings.upsert({ where: { id: 1 }, update: {}, create: { id: 1, schoolName: 'مدرسة حرف' } });
 
   for (let n = 1; n <= 12; n++) {
     await prisma.gradeLevel.upsert({

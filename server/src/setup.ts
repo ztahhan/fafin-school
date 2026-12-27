@@ -55,8 +55,8 @@ export function configureApp(app: NestExpressApplication, opts: { swagger?: bool
 
   if (opts.swagger) {
     const config = new DocumentBuilder()
-      .setTitle('واجهة برمجة منصة مدرسة فافين')
-      .setDescription('توثيق API لمنصة إدارة مدرسة فافين (الحلقة الأولى والثانية). جميع المسارات تتطلب تسجيل الدخول ما عدا /auth/login.')
+      .setTitle('واجهة برمجة منصة مدرسة حرف')
+      .setDescription('توثيق API لمنصة إدارة مدرسة حرف (الحلقة الأولى والثانية). جميع المسارات تتطلب تسجيل الدخول ما عدا /auth/login.')
       .setVersion('1.0')
       .addBearerAuth()
       .addCookieAuth('fafin_token')

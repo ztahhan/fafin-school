@@ -1,5 +1,5 @@
 // =============================================================
-// مخطط قاعدة بيانات منصة مدرسة فافين
+// مخطط قاعدة بيانات منصة مدرسة حرف
 // =============================================================
 
 generator client {
@@ -97,8 +97,9 @@ enum AbsentScorePolicy {
 
 model SchoolSettings {
   id                Int               @id @default(1)
-  schoolName        String            @default("مدرسة فافين")
+  schoolName        String            @default("مدرسة حرف")
   address           String?
+  whatsapp          String?
   phone             String?
   email             String?
   principalName     String?
@@ -170,6 +171,7 @@ model GradeLevel {
   sections      Section[]
   subjects      GradeSubject[]
   announcements Announcement[]
+  inquiries     Inquiry[]
 }
 
 model Subject {
@@ -619,6 +621,46 @@ model Message {
   attachments    Attachment[]
 
   @@index([conversationId, createdAt])
+}
+
+/// دورة تعرضها الإدارة في الموقع التعريفي
+model Program {
+  id          String    @id @default(uuid())
+  title       String
+  summary     String
+  audience    String?
+  schedule    String?
+  isPublished Boolean   @default(false)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  inquiries   Inquiry[]
+}
+
+enum InquiryStatus {
+  NEW
+  CONTACTED
+  ENROLLED
+  CLOSED
+}
+
+/// طلب تسجيل وارد من الموقع التعريفي (لا ينشئ حساباً ولا طالباً تلقائياً)
+model Inquiry {
+  id           String        @id @default(uuid())
+  guardianName String
+  phone        String
+  studentName  String
+  gradeLevelId String?
+  gradeLevel   GradeLevel?   @relation(fields: [gradeLevelId], references: [id], onDelete: SetNull)
+  programId    String?
+  program      Program?      @relation(fields: [programId], references: [id], onDelete: SetNull)
+  message      String?
+  status       InquiryStatus @default(NEW)
+  adminNote    String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([status, createdAt])
 }
 
 model Notification {

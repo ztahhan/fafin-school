@@ -107,7 +107,7 @@ export default function AdminDashboard() {
                         {g.sections} ش
                       </span>
                       <div className="h-3 flex-1 overflow-hidden rounded-full bg-slate-100">
-                        <div className={g.stage === 'CYCLE1' ? 'h-full bg-brand-500' : 'h-full bg-sky-500'} style={{ width: `${(g.students / max) * 100}%` }} />
+                        <div className={g.stage === 'CYCLE1' ? 'h-full bg-brand-500' : 'h-full bg-sun'} style={{ width: `${(g.students / max) * 100}%` }} />
                       </div>
                       <span className="w-8 text-left text-xs tabular">{g.students}</span>
                     </div>
@@ -117,7 +117,7 @@ export default function AdminDashboard() {
                       <span className="h-2 w-2 rounded-full bg-brand-500" /> {STAGE_LABELS.CYCLE1}
                     </span>
                     <span className="flex items-center gap-1">
-                      <span className="h-2 w-2 rounded-full bg-sky-500" /> {STAGE_LABELS.CYCLE2}
+                      <span className="h-2 w-2 rounded-full bg-sun" /> {STAGE_LABELS.CYCLE2}
                     </span>
                   </div>
                 </div>

@@ -12,6 +12,7 @@ interface Settings {
   schoolName: string;
   address: string | null;
   phone: string | null;
+  whatsapp: string | null;
   email: string | null;
   principalName: string | null;
   passMark: number;
@@ -57,6 +58,7 @@ function SchoolTab() {
         schoolName: f.schoolName,
         address: f.address ?? undefined,
         phone: f.phone ?? undefined,
+        whatsapp: f.whatsapp ?? undefined,
         email: f.email || undefined,
         principalName: f.principalName ?? undefined,
         passMark: Number(f.passMark),
@@ -87,6 +89,9 @@ function SchoolTab() {
                 </Field>
                 <Field label="العنوان">
                   <Input value={f.address ?? ''} onChange={(e) => setF({ ...f, address: e.target.value })} />
+                </Field>
+                <Field label="واتساب" hint="مع رمز الدولة. يظهر مع الهاتف والبريد والعنوان في موقع المدرسة">
+                  <Input value={f.whatsapp ?? ''} onChange={(e) => setF({ ...f, whatsapp: e.target.value })} dir="ltr" />
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="الهاتف">

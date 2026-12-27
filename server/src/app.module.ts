@@ -18,6 +18,7 @@ import { NotesModule } from './modules/notes/notes.module';
 import { CommunicationModule } from './modules/communication/communication.module';
 import { FilesModule } from './modules/files/files.module';
 import { ReportsModule } from './modules/reports/reports.module';
+import { SiteModule } from './modules/site/site.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 
 /**
@@ -44,6 +45,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     FilesModule,
     ReportsModule,
     DashboardModule,
+    SiteModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
