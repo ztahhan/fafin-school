@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, CheckCheck, Paperclip, Pin, Plus, Send, X } from 'lucide-react';
 import { api, openAttachment } from '../api';
-import { fmtDateTime, relTime, ROLE_LABELS } from '../format';
+import { fmtDateTime, relTime, ROLE_LABELS, sectionLabel } from '../format';
 import { Badge, Card, DataState, Empty, Loader, ErrorBox, PageTitle, Route, useApi, useApp } from '../ui';
 
 // ===================================================================== الإعلانات
@@ -32,7 +32,7 @@ export function AnnouncementsScreen() {
                   {a.pinned && <Pin size={16} className="gold" />}
                   <h3>{a.title}</h3>
                 </div>
-                <Badge color="brand">{a.audience === 'SECTION' && a.section ? `${a.section.gradeLevel.name} — ${a.section.name}` : a.audience === 'GRADE' && a.gradeLevel ? a.gradeLevel.name : a.audienceLabel}</Badge>
+                <Badge color="brand">{a.audience === 'SECTION' && a.section ? sectionLabel(a.section) : a.audience === 'GRADE' && a.gradeLevel ? a.gradeLevel.name : a.audienceLabel}</Badge>
                 <p className="body-text">{a.body}</p>
                 <div className="muted small">
                   {a.author?.fullName} · {fmtDateTime(a.createdAt)}

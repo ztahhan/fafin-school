@@ -8,7 +8,7 @@ import { NO_ACCESS, ScopeService } from '../../core/scope.service';
 import { CurrentUser, RequirePermissions, Roles } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { hasPermission } from '../../common/auth-user';
-import { round, toDateOnly } from '../../common/utils';
+import { round, toDateOnly, today as schoolToday } from '../../common/utils';
 import { AssessmentsModule } from '../assessments/assessments.module';
 import { GradingService } from '../assessments/grading.service';
 import { sendExcel } from './excel';
@@ -151,7 +151,7 @@ export class ReportsService {
     if (user.role === 'PARENT') throw new ForbiddenException(NO_ACCESS);
     const year = await this.scope.currentYear();
     const from = q.from ? toDateOnly(q.from) : year.startDate;
-    const to = q.to ? toDateOnly(q.to) : toDateOnly(new Date());
+    const to = q.to ? toDateOnly(q.to) : schoolToday();
     let sectionIds: string[];
     if (q.sectionId) {
       await this.scope.assertSectionAccess(user, q.sectionId);
@@ -282,7 +282,7 @@ export class ReportsService {
     if (user.role === 'TEACHER') where.sectionSubjectId = { in: await this.scope.teacherSectionSubjectIds(user.teacherId!, year.id) };
     const items = await this.prisma.homework.findMany({
       where,
-      include: { sectionSubject: { include: { subject: true, section: { include: { gradeLevel: true, _count: { select: { enrollments: true } } } } } }, teacher: { include: { user: { select: { fullName: true } } } }, statuses: { select: { status: true } } },
+      include: { sectionSubject: { include: { subject: true, section: { include: { gradeLevel: true, _count: { select: { enrollments: { where: { student: { status: 'ACTIVE' } } } } } } } } }, teacher: { include: { user: { select: { fullName: true } } } }, statuses: { select: { status: true } } },
       orderBy: { dueDate: 'desc' },
       take: 500,
     });
@@ -312,7 +312,7 @@ export class ReportsService {
     const [byStatus, byGender, sections, teachers, guardians, pending] = await Promise.all([
       this.prisma.student.groupBy({ by: ['status'], _count: true }),
       this.prisma.student.groupBy({ by: ['gender'], where: { status: 'ACTIVE' }, _count: true }),
-      this.prisma.section.findMany({ where: { yearId: year.id }, include: { gradeLevel: true, homeroomTeacher: { include: { user: { select: { fullName: true } } } }, _count: { select: { enrollments: true, subjects: true } } }, orderBy: [{ gradeLevel: { number: 'asc' } }, { name: 'asc' }] }),
+      this.prisma.section.findMany({ where: { yearId: year.id }, include: { gradeLevel: true, homeroomTeacher: { include: { user: { select: { fullName: true } } } }, _count: { select: { enrollments: { where: { student: { status: 'ACTIVE' } } }, subjects: true } } }, orderBy: [{ gradeLevel: { number: 'asc' } }, { name: 'asc' }] }),
       this.prisma.teacher.count({ where: { archivedAt: null } }),
       this.prisma.guardian.count(),
       this.prisma.assessment.count({ where: { status: 'SUBMITTED' } }),

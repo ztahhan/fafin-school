@@ -205,7 +205,7 @@ export function ProfileScreen({ onToken }: { onToken: (t: string) => void }) {
 export function MoreScreen() {
   const { go, counts } = useApp();
   const items = [
-    { icon: <Users size={19} />, title: 'أبنائي', sub: 'الصفوف والشعب وبيانات الأبناء', r: { name: 'children' } as const },
+    { icon: <Users size={19} />, title: 'أبنائي', sub: 'مستويات الأبناء وبياناتهم', r: { name: 'children' } as const },
     { icon: <CalendarX size={19} />, title: 'الحضور والغياب', sub: 'الغياب والتأخر حسب الحصص', r: { name: 'attendance' } as const },
     { icon: <BookOpen size={19} />, title: 'الواجبات المدرسية', sub: 'القادمة والسابقة وحالة التسليم', r: { name: 'homework' } as const },
     { icon: <NotebookPen size={19} />, title: 'ملاحظات المعلمين', sub: 'الملاحظات التربوية', r: { name: 'notes' } as const },

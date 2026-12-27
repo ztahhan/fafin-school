@@ -42,7 +42,7 @@ function SubjectsTab() {
     if (!form) return;
     try {
       const req = form.requiredTeachers;
-      const body = { name: form.name, code: form.code, description: form.description || undefined, requiredTeachers: req === undefined || req === null || Number.isNaN(req) ? null : req };
+      const body = { name: form.name, code: form.code, description: form.description || null, requiredTeachers: req === undefined || req === null || Number.isNaN(req) ? null : req };
       if (form.id) await api.patch(`/subjects/${form.id}`, { ...body, isActive: form.isActive });
       else await api.post('/subjects', body);
       fb.success(tx('تم حفظ المادة'));

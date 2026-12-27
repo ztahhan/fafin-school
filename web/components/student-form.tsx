@@ -44,8 +44,8 @@ export function StudentForm({ initial, onClose, onSaved }: { initial?: StudentFu
     if (!f.firstName || !f.fatherName || !f.lastName || !f.gender) return fb.error(new Error(tx('يرجى تعبئة الحقول الإلزامية')));
     setSaving(true);
     try {
-      const body: Record<string, string | undefined> = {};
-      for (const [k, v] of Object.entries(f)) body[k] = v === '' ? undefined : v;
+      const body: Record<string, string | null | undefined> = {};
+      for (const [k, v] of Object.entries(f)) body[k] = v === '' ? (initial && k !== 'studentNumber' ? null : undefined) : v;
       if (initial) {
         delete body.sectionId;
         await api.patch(`/students/${initial.id}`, body);

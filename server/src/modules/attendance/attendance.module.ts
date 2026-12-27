@@ -9,7 +9,7 @@ import { NotifyService } from '../../core/notify.service';
 import { NO_ACCESS, ScopeService } from '../../core/scope.service';
 import { CurrentUser, RequirePermissions, Roles } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
-import { toDateOnly } from '../../common/utils';
+import { toDateOnly, today } from '../../common/utils';
 
 class SheetQuery {
   @IsUUID() sectionId: string;
@@ -79,8 +79,8 @@ export class AttendanceService {
     const section = await this.assertCanRecord(user, dto.sectionId);
     await this.scope.assertYearWritable(section.yearId);
     const date = toDateOnly(dto.date);
-    const today = toDateOnly(new Date());
-    if (date > today) throw new BadRequestException('لا يمكن تسجيل الحضور لتاريخ مستقبلي');
+    // يوم سماح لمن يسجل من بلد يسبق توقيت المدرسة
+    if (dto.date.slice(0, 10) > new Date(Date.now() + 14 * 3600_000).toISOString().slice(0, 10)) throw new BadRequestException('لا يمكن تسجيل الحضور لتاريخ مستقبلي');
     const ids = dto.records.map((r) => r.studentId);
     if (new Set(ids).size !== ids.length) throw new BadRequestException('يوجد طالب مكرر في القائمة');
     const enrolled = new Set((await this.prisma.enrollment.findMany({ where: { sectionId: dto.sectionId } })).map((e) => e.studentId));
@@ -169,7 +169,7 @@ export class AttendanceService {
     } else if (user.role === 'TEACHER') {
       where.sectionId = { in: await this.scope.teacherSectionIds(user.teacherId!) };
     }
-    const to = q.to ? toDateOnly(q.to) : toDateOnly(new Date());
+    const to = q.to ? toDateOnly(q.to) : today();
     const from = q.from ? toDateOnly(q.from) : new Date(to.getTime() - 14 * 86400000);
     where.date = { gte: from, lte: to };
     const sessions = await this.prisma.attendanceSession.findMany({
@@ -191,7 +191,7 @@ export class AttendanceService {
 
   /** حصص الأستاذ اليوم وحالة تسجيل الحضور لكل منها */
   async myToday(user: AuthUser, dateStr?: string) {
-    const date = toDateOnly(dateStr ?? new Date());
+    const date = dateStr ? toDateOnly(dateStr) : today();
     const year = await this.scope.currentYear();
     const entries = await this.prisma.timetableEntry.findMany({
       where: { teacherId: user.teacherId, yearId: year.id, day: date.getUTCDay() },

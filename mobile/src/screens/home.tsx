@@ -1,5 +1,5 @@
 import { Bell, BookOpen, CalendarClock, CalendarX, ClipboardList, FileText, GraduationCap, Megaphone, MessageCircle, NotebookPen, Users } from 'lucide-react';
-import { fmtNum } from '../format';
+import { fmtNum, sectionLabel } from '../format';
 import { Card, DataState, Empty, useApi, useApp } from '../ui';
 
 interface ParentDash {
@@ -70,7 +70,7 @@ export function HomeScreen() {
                   title={
                     <div>
                       <div className="child-name">{c.fullName}</div>
-                      <div className="muted small">{c.section ? `${c.section.gradeLevel.name} — الشعبة ${c.section.name}` : 'غير مسجل في شعبة'} · {c.studentNumber}</div>
+                      <div className="muted small">{c.section ? sectionLabel(c.section) : 'غير مسجل في مستوى'} · {c.studentNumber}</div>
                     </div>
                   }
                   action={

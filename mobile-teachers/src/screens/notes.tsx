@@ -25,14 +25,14 @@ export function NotesScreen() {
   return (
     <div className="stack">
       <div className="title-row">
-        <PageTitle title="الملاحظات والتقييمات" sub="ملاحظات تربوية على طلاب شعبك، وتحديد ظهورها لولي الأمر" />
+        <PageTitle title="الملاحظات والتقييمات" sub="ملاحظات تربوية على طلاب مستوياتك، وتحديد ظهورها لولي الأمر" />
         {can('notes.manage') && (
           <button className="btn btn-sm" onClick={() => go({ name: 'noteForm' })}>
             <Plus size={15} /> ملاحظة
           </button>
         )}
       </div>
-      <SectionChips value={sectionId} onChange={setSectionId} all="كل شعبي" />
+      <SectionChips value={sectionId} onChange={setSectionId} all="كل مستوياتي" />
       <div className="chips">
         {[['', 'كل التصنيفات'], ...Object.entries(NOTE_CATEGORIES)].map(([v, l]) => (
           <button key={v} className={`chip ${category === v ? 'active' : ''}`} onClick={() => setCategory(v)}>
@@ -137,7 +137,7 @@ export function NoteFormScreen({ id, studentId }: { id?: string; studentId?: str
       <Card>
         {!studentId && (
           <>
-            <Field label="الشعبة">
+            <Field label="المستوى">
               <SectionChips value={sectionId} onChange={(v) => { setSectionId(v); setSid(''); }} />
             </Field>
             <Field label="الطالب">

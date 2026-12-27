@@ -105,7 +105,7 @@ export class ClassesService {
       include: {
         learningLevel: { select: { age: true, stage: { select: { name: true } } } },
         subjects: { include: { subject: true }, orderBy: { subject: { name: 'asc' } } },
-        sections: { where: yid ? { yearId: yid } : { id: '__none__' }, orderBy: { name: 'asc' }, include: { homeroomTeacher: { select: { user: { select: { fullName: true } } } }, _count: { select: { enrollments: true } } } },
+        sections: { where: yid ? { yearId: yid } : { id: '__none__' }, orderBy: { name: 'asc' }, include: { homeroomTeacher: { select: { user: { select: { fullName: true } } } }, _count: { select: { enrollments: { where: { student: { status: 'ACTIVE' } } } } } } },
       },
     });
     return levels.map(({ learningLevel, ...l }) => ({ ...l, age: learningLevel?.age ?? null, stageLabel: learningLevel?.stage.name ?? l.stage }));
@@ -250,7 +250,7 @@ export class ClassesService {
     const [grades, subjects, teachers] = await Promise.all([
       this.prisma.gradeLevel.findMany({
         orderBy: { number: 'asc' },
-        include: { sections: { where: { yearId: yid }, select: { id: true, name: true, _count: { select: { enrollments: true } } } } },
+        include: { sections: { where: { yearId: yid }, select: { id: true, name: true, _count: { select: { enrollments: { where: { student: { status: 'ACTIVE' } } } } } } } },
       }),
       this.subjects(false, yid),
       this.prisma.teacher.findMany({
@@ -335,7 +335,7 @@ export class ClassesService {
       include: {
         gradeLevel: true,
         homeroomTeacher: { include: { user: { select: { fullName: true } } } },
-        _count: { select: { enrollments: true, subjects: true } },
+        _count: { select: { enrollments: { where: { student: { status: 'ACTIVE' } } }, subjects: true } },
       },
     });
   }
@@ -355,7 +355,7 @@ export class ClassesService {
           },
           orderBy: { subject: { name: 'asc' } },
         },
-        _count: { select: { enrollments: true } },
+        _count: { select: { enrollments: { where: { student: { status: 'ACTIVE' } } } } },
       },
     });
     return s;
@@ -406,7 +406,14 @@ export class ClassesService {
     await this.prisma.gradeSubject.upsert({ where: { gradeLevelId_subjectId: key }, update: data, create: { ...key, ...data } });
   }
 
+  private async assertSubjectWritable(id: string) {
+    const x = await this.prisma.sectionSubject.findUnique({ where: { id }, include: { section: true } });
+    if (!x) throw new NotFoundException('المادة غير موجودة في المستوى');
+    await this.scope.assertYearWritable(x.section.yearId);
+  }
+
   async updateSectionSubject(actor: AuthUser, id: string, dto: UpdateSectionSubjectDto) {
+    await this.assertSubjectWritable(id);
     const r = await this.prisma.sectionSubject.update({ where: { id }, data: dto });
     await this.savePlanItem(id);
     await this.audit.log({ userId: actor.id, action: 'SECTION_SUBJECT_UPDATED', entity: 'SectionSubject', entityId: id, details: { ...dto } });
@@ -414,11 +421,13 @@ export class ClassesService {
   }
 
   async removeSectionSubject(actor: AuthUser, id: string) {
-    const [a, h] = await Promise.all([
+    await this.assertSubjectWritable(id);
+    const [a, h, t] = await Promise.all([
       this.prisma.assessment.count({ where: { sectionSubjectId: id } }),
       this.prisma.homework.count({ where: { sectionSubjectId: id } }),
+      this.prisma.attendanceSession.count({ where: { sectionSubjectId: id } }),
     ]);
-    if (a || h) throw new ConflictException('لا يمكن إزالة مادة لها تقييمات أو واجبات مسجلة');
+    if (a || h || t) throw new ConflictException('لا يمكن إزالة مادة لها تقييمات أو واجبات أو حضور مسجل');
     const removed = await this.prisma.sectionSubject.delete({ where: { id }, include: { section: { include: { year: true } } } });
     if (removed.section.year.isCurrent) await this.prisma.gradeSubject.deleteMany({ where: { gradeLevelId: removed.section.gradeLevelId, subjectId: removed.subjectId } });
     await this.audit.log({ userId: actor.id, action: 'SECTION_SUBJECT_REMOVED', entity: 'SectionSubject', entityId: id });
@@ -427,7 +436,8 @@ export class ClassesService {
 
   // ---------------------------------------------------- التسجيل في المستويات
   async enroll(actor: AuthUser, dto: EnrollDto) {
-    const section = await this.prisma.section.findUnique({ where: { id: dto.sectionId }, include: { _count: { select: { enrollments: true } } } });
+    dto.studentIds = [...new Set(dto.studentIds)];
+    const section = await this.prisma.section.findUnique({ where: { id: dto.sectionId }, include: { _count: { select: { enrollments: { where: { student: { status: 'ACTIVE' } } } } } } });
     if (!section) throw new NotFoundException('المستوى غير موجود');
     await this.scope.assertYearWritable(section.yearId);
     const students = await this.prisma.student.findMany({ where: { id: { in: dto.studentIds } }, select: { id: true, status: true } });

@@ -4,7 +4,7 @@ import { ATTENDANCE_LABELS, ASSESSMENT_STATUS, fmtDate, fmtNum, GENDER_LABELS, i
 import { Badge, Card, DataState, Empty, ListItem, mySections, NoTeaching, PageTitle, Row, SectionChips, sectionLabel, Stat, useApi, useApp } from '../ui';
 import { NotesList } from './notes';
 
-// ===================================================================== الصفوف والمواد والشعب
+// ===================================================================== المستويات والمواد
 export function ClassesScreen() {
   const { teaching, go } = useApp();
   const [view, setView] = useState<'subject' | 'grade'>('grade');
@@ -16,15 +16,14 @@ export function ClassesScreen() {
   const sections = mySections(teaching);
   return (
     <div className="stack">
-      <PageTitle title="صفوفي وموادي" sub="كل التكليفات المسندة إليك في السنة الحالية" />
+      <PageTitle title="مستوياتي وموادي" sub="كل التكليفات المسندة إليك في السنة الحالية" />
       <div className="stats">
-        <Stat label="الصفوف" value={grades.length} />
-        <Stat label="الشعب" value={sections.length} />
+        <Stat label="المستويات" value={grades.length} />
         <Stat label="المواد" value={subjects.length} />
         <Stat label="حصص/أسبوع" value={list.reduce((a, s) => a + s.weeklyPeriods, 0)} />
       </div>
       {teaching.homeroom.length > 0 && (
-        <Card title={<span className="row-gap"><Star size={16} className="gold" /> أنت مربي صف</span>}>
+        <Card title={<span className="row-gap"><Star size={16} className="gold" /> المستويات التي تشرف عليها</span>}>
           <div className="chips wrap">
             {teaching.homeroom.map((h) => (
               <button key={h.id} className="chip" onClick={() => go({ name: 'students' })}>
@@ -35,7 +34,7 @@ export function ClassesScreen() {
         </Card>
       )}
       <div className="seg">
-        <button className={view === 'grade' ? 'active' : ''} onClick={() => setView('grade')}>حسب الصف والشعبة</button>
+        <button className={view === 'grade' ? 'active' : ''} onClick={() => setView('grade')}>حسب المستوى</button>
         <button className={view === 'subject' ? 'active' : ''} onClick={() => setView('subject')}>حسب المادة</button>
       </div>
       {view === 'grade'
@@ -71,7 +70,7 @@ interface Gradebook {
   passMark: number;
 }
 
-/** مادة في شعبة: الإجراءات السريعة + الطلاب ومعدلاتهم + تقييمات المادة */
+/** مادة في مستوى: الإجراءات السريعة + الطلاب ومعدلاتهم + تقييمات المادة */
 export function ClassScreen({ id }: { id: string }) {
   const { teaching, go, can } = useApp();
   const ss = teaching?.sectionSubjects.find((s) => s.id === id);
@@ -125,7 +124,7 @@ export function ClassScreen({ id }: { id: string }) {
             </Card>
             <Card title="الطلاب ومعدلاتهم" className="flush">
               {d.students.length === 0 ? (
-                <Empty text="لا يوجد طلاب في هذه الشعبة" />
+                <Empty text="لا يوجد طلاب في هذا المستوى" />
               ) : (
                 d.students.map((s) => (
                   <ListItem
@@ -169,8 +168,8 @@ export function StudentsScreen() {
   if (teaching && !mySections(teaching).length) return <NoTeaching />;
   return (
     <div className="stack">
-      <PageTitle title="طلابي" sub="طلاب الشعب التي تدرّسها فقط" />
-      <SectionChips value={sectionId} onChange={setSectionId} all="كل شعبي" />
+      <PageTitle title="طلابي" sub="طلاب المستويات التي تدرّسها فقط" />
+      <SectionChips value={sectionId} onChange={setSectionId} all="كل مستوياتي" />
       <div className="search">
         <Search size={17} />
         <input className="input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث باسم الطالب أو رقمه…" />
@@ -234,7 +233,7 @@ export function StudentScreen({ id }: { id: string }) {
               <div className="avatar lg">{s.fullName.charAt(0)}</div>
               <div>
                 <h1>{s.fullName}</h1>
-                <p>{cur ? sectionLabel(cur.section) : 'غير مسجل في شعبة هذا العام'} · رقم {s.studentNumber}</p>
+                <p>{cur ? sectionLabel(cur.section) : 'غير مسجل في مستوى هذا العام'} · رقم {s.studentNumber}</p>
               </div>
             </div>
             <Card>

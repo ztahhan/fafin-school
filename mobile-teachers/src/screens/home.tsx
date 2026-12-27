@@ -1,6 +1,6 @@
 import { AlertTriangle, BookOpen, CalendarClock, CheckCircle2, ClipboardCheck, ClipboardList, GraduationCap, Layers, Megaphone, MessageCircle, NotebookPen, Users } from 'lucide-react';
 import { fmtDateTime, isoDate } from '../format';
-import { Badge, Card, DataState, Empty, ListItem, useApi, useApp } from '../ui';
+import { Badge, Card, DataState, Empty, ListItem, useApi, useApp, sectionLabel } from '../ui';
 
 interface TeacherDash {
   year: { name: string };
@@ -57,7 +57,7 @@ export function HomeScreen() {
               <Shortcut icon={<ClipboardCheck />} label="تسجيل الحضور" onClick={() => go({ name: 'attendance' })} badge={pending || undefined} />
               <Shortcut icon={<GraduationCap />} label="العلامات" onClick={() => go({ name: 'grades' })} badge={d.counts.drafts || undefined} />
               <Shortcut icon={<BookOpen />} label="الواجبات" onClick={() => go({ name: 'homework' })} />
-              <Shortcut icon={<Layers />} label="صفوفي وموادي" onClick={() => go({ name: 'classes' })} />
+              <Shortcut icon={<Layers />} label="مستوياتي وموادي" onClick={() => go({ name: 'classes' })} />
               <Shortcut icon={<Users />} label="طلابي" onClick={() => go({ name: 'students' })} />
               <Shortcut icon={<CalendarClock />} label="جدولي" onClick={() => go({ name: 'timetable' })} />
               <Shortcut icon={<NotebookPen />} label="الملاحظات" onClick={() => go({ name: 'notes' })} />
@@ -66,7 +66,7 @@ export function HomeScreen() {
             </div>
 
             <div className="stats">
-              <Stat2 label="المواد والشعب" value={d.counts.classes} onClick={() => go({ name: 'classes' })} />
+              <Stat2 label="المواد والمستويات" value={d.counts.classes} onClick={() => go({ name: 'classes' })} />
               <Stat2 label="طلابي" value={d.counts.students} onClick={() => go({ name: 'students' })} />
               <Stat2 label="تقييمات مسودة" value={d.counts.drafts} onClick={() => go({ name: 'grades' })} />
               <Stat2 label="ملاحظاتي" value={d.counts.notes} onClick={() => go({ name: 'notes' })} />
@@ -81,7 +81,7 @@ export function HomeScreen() {
                     key={e.id}
                     icon={<b className="period-badge">{e.periodNo}</b>}
                     title={e.sectionSubject.subject.name}
-                    sub={`${e.section.gradeLevel.name} — ${e.section.name}`}
+                    sub={sectionLabel(e.section)}
                     end={e.recorded ? <Badge color="green"><CheckCircle2 size={12} /> سُجّل</Badge> : <Badge color="amber">سجّل الآن</Badge>}
                     onClick={() => go({ name: 'sheet', sectionId: e.sectionId, date: isoDate(), periodNo: e.periodNo })}
                   />
@@ -106,19 +106,19 @@ export function HomeScreen() {
                     key={h.id}
                     icon={<BookOpen size={18} />}
                     title={h.title}
-                    sub={`${h.sectionSubject.subject.name} — ${h.sectionSubject.section.gradeLevel.name} ${h.sectionSubject.section.name} · التسليم ${fmtDateTime(h.dueDate)}`}
+                    sub={`${h.sectionSubject.subject.name} — ${sectionLabel(h.sectionSubject.section)} · التسليم ${fmtDateTime(h.dueDate)}`}
                     onClick={() => go({ name: 'homeworkDetail', id: h.id })}
                   />
                 ))
               )}
             </Card>
 
-            <Card title="موادي وشعبي" className="flush">
+            <Card title="موادي ومستوياتي" className="flush">
               {d.classes.length === 0 ? (
                 <Empty text="لم تُسند إليك أي مادة بعد" />
               ) : (
                 d.classes.map((c) => (
-                  <ListItem key={c.id} icon={<Layers size={18} />} title={c.subject.name} sub={`${c.section.gradeLevel.name} — ${c.section.name} · ${c.section._count.enrollments} طالب`} onClick={() => go({ name: 'class', id: c.id })} />
+                  <ListItem key={c.id} icon={<Layers size={18} />} title={c.subject.name} sub={`${sectionLabel(c.section)} · ${c.section._count.enrollments} طالب`} onClick={() => go({ name: 'class', id: c.id })} />
                 ))
               )}
             </Card>

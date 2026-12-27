@@ -2,7 +2,7 @@
   "name": "fafin-school",
   "version": "1.0.0",
   "private": true,
-  "description": "منصة مدرسة فافين — تشغيل الخادم والواجهة معاً للنشر",
+  "description": "منصة حرف التعليمية — تشغيل الخادم والواجهة معاً للنشر",
   "scripts": {
     "build:server": "cd server && npm ci && npx prisma generate && npm run build",
     "db:prepare": "cd server && npx prisma migrate deploy && npx tsx scripts/seed-if-empty.ts && npx tsx scripts/reset-admin-temp-password.ts && npx tsx scripts/trim-demo-data.ts --apply && npx tsx scripts/convert-to-levels.ts --apply",

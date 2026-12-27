@@ -43,7 +43,7 @@ export function HomeworkScreen() {
           </button>
         ))}
       </div>
-      <SectionChips value={sectionId} onChange={setSectionId} all="كل شعبي" />
+      <SectionChips value={sectionId} onChange={setSectionId} all="كل مستوياتي" />
       <DataState q={q} empty={(d) => d.length === 0} emptyText="لا توجد واجبات">
         {(rows) => (
           <Card className="flush">
@@ -69,7 +69,7 @@ const toLocalInput = (iso: string) => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 
-/** نشر واجب (يُشعر أولياء أمور الشعبة) أو تعديله */
+/** نشر واجب (يُشعر أولياء أمور المستوى) أو تعديله */
 export function HomeworkFormScreen({ id, ss }: { id?: string; ss?: string }) {
   const { teaching, back, go, toast } = useApp();
   const existing = useApi<HW>(id ? `/homework/${id}` : null);
@@ -101,7 +101,7 @@ export function HomeworkFormScreen({ id, ss }: { id?: string; ss?: string }) {
     }
   };
   const save = async () => {
-    if (!id && !f.sectionSubjectId) return toast('اختر المادة والشعبة', 'err');
+    if (!id && !f.sectionSubjectId) return toast('اختر المادة والمستوى', 'err');
     if (!f.title.trim()) return toast('اكتب عنوان الواجب', 'err');
     if (!f.dueDate) return toast('حدد موعد التسليم', 'err');
     setSaving(true);
@@ -125,10 +125,10 @@ export function HomeworkFormScreen({ id, ss }: { id?: string; ss?: string }) {
   };
   return (
     <div className="stack">
-      <PageTitle title={id ? 'تعديل الواجب' : 'واجب جديد'} sub={id ? undefined : 'سيصل إشعار لأولياء أمور طلاب الشعبة'} />
+      <PageTitle title={id ? 'تعديل الواجب' : 'واجب جديد'} sub={id ? undefined : 'سيصل إشعار لأولياء أمور طلاب المستوى'} />
       <Card>
         {!id && (
-          <Field label="المادة والشعبة">
+          <Field label="المادة والمستوى">
             <Select value={f.sectionSubjectId} onChange={(v) => setF({ ...f, sectionSubjectId: v })} placeholder="اختر" options={(teaching?.sectionSubjects ?? []).map((s) => ({ value: s.id, label: ssLabel(s) }))} />
           </Field>
         )}
@@ -230,7 +230,7 @@ export function HomeworkDetailScreen({ id }: { id: string }) {
             </Card>
             {h.students &&
               (h.students.length === 0 ? (
-                <Empty text="لا يوجد طلاب في هذه الشعبة" />
+                <Empty text="لا يوجد طلاب في هذا المستوى" />
               ) : (
                 <>
                   <div className="att-counts">

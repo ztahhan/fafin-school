@@ -15,7 +15,7 @@ export interface Me {
   demoMode: boolean;
 }
 
-/** المواد والشعب المسندة للمعلم في السنة الحالية (/my/teaching) */
+/** المواد والمستويات المسندة للمعلم في السنة الحالية (/my/teaching) */
 export interface SectionSubject {
   id: string;
   weeklyPeriods: number;
@@ -27,9 +27,9 @@ export interface MyTeaching {
   sectionSubjects: SectionSubject[];
   homeroom: { id: string; name: string; gradeLevel: { name: string } }[];
 }
-export const ssLabel = (s: SectionSubject) => `${s.subject.name} — ${s.section.gradeLevel.name} ${s.section.name}`;
-export const sectionLabel = (s: { name: string; gradeLevel: { name: string } }) => `${s.gradeLevel.name} — ${s.name}`;
-/** الشعب المميزة التي يدرّسها المعلم أو يربيها */
+export const ssLabel = (s: SectionSubject) => `${s.subject.name} — ${sectionLabel(s.section)}`;
+export const sectionLabel = (s: { name: string; gradeLevel: { name: string } }) => (s.name ? `${s.gradeLevel.name} — مجموعة ${s.name}` : s.gradeLevel.name);
+/** المستويات المميزة التي يدرّسها المعلم أو يشرف عليها */
 export function mySections(t: MyTeaching | null) {
   const map = new Map<string, { id: string; name: string; gradeLevel: { name: string } }>();
   for (const s of t?.sectionSubjects ?? []) map.set(s.section.id, s.section);
@@ -220,7 +220,7 @@ export function Select({ value, onChange, options, placeholder }: { value: strin
   );
 }
 
-/** اختيار مادة/شعبة من تكليفات المعلم (يظهر كأزرار قابلة للتمرير) */
+/** اختيار مادة/مستوى من تكليفات المعلم (يظهر كأزرار قابلة للتمرير) */
 export function SSChips({ value, onChange, all }: { value: string; onChange: (v: string) => void; all?: string }) {
   const { teaching } = useApp();
   const list = teaching?.sectionSubjects ?? [];
@@ -234,14 +234,14 @@ export function SSChips({ value, onChange, all }: { value: string; onChange: (v:
       )}
       {list.map((s) => (
         <button key={s.id} className={`chip ${value === s.id ? 'active' : ''}`} onClick={() => onChange(s.id)}>
-          {s.subject.name} · {s.section.gradeLevel.name} {s.section.name}
+          {s.subject.name} · {sectionLabel(s.section)}
         </button>
       ))}
     </div>
   );
 }
 
-/** اختيار شعبة من شعب المعلم */
+/** اختيار مستوى من مستويات المعلم */
 export function SectionChips({ value, onChange, all }: { value: string; onChange: (v: string) => void; all?: string }) {
   const { teaching } = useApp();
   const list = mySections(teaching);

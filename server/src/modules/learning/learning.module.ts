@@ -9,7 +9,7 @@ import { NotifyService } from '../../core/notify.service';
 import { NO_ACCESS, ScopeService } from '../../core/scope.service';
 import { CurrentUser, RequirePermissions, Roles } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
-import { toDateOnly } from '../../common/utils';
+import { toDateOnly, today as schoolToday } from '../../common/utils';
 import { QURAN_CODE } from './curriculum.module';
 
 const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
@@ -180,7 +180,7 @@ export class LearningService {
   }
 
   private async challenge(studentId: string, stageId: string | null) {
-    const today = toDateOnly(new Date());
+    const today = schoolToday();
     const c = await this.prisma.weeklyChallenge.findFirst({ where: { startsOn: { lte: today }, endsOn: { gte: today }, OR: [{ stageId: null }, ...(stageId ? [{ stageId }] : [])] }, orderBy: { startsOn: 'desc' } });
     if (!c) return null;
     const done = await this.prisma.lessonProgress.count({ where: { studentId, masteredAt: { gte: c.startsOn, lt: new Date(c.endsOn.getTime() + DAY) } } });
@@ -454,7 +454,7 @@ export class LearningService {
     return { id: a.id };
   }
 
-  /** أداء شعبة في مادة: كل طالب بمستواه الفعلي */
+  /** أداء مستوى في مادة: كل طالب بمستواه الفعلي */
   async group(u: AuthUser, q: GroupQuery) {
     await this.scope.assertSectionAccess(u, q.sectionId);
     if (u.role === 'PARENT') throw new ForbiddenException(NO_ACCESS);
@@ -502,7 +502,7 @@ export class LearningService {
 
   async weekly(u: AuthUser, studentId: string, fromStr?: string) {
     await this.scope.assertStudentAccess(u, studentId);
-    const from = fromStr ? toDateOnly(fromStr) : new Date(toDateOnly(new Date()).getTime() - 6 * DAY);
+    const from = fromStr ? toDateOnly(fromStr) : new Date(schoolToday().getTime() - 6 * DAY);
     const to = new Date(from.getTime() + 7 * DAY);
     const range = { gte: from, lt: to };
     const enr = await this.scope.studentEnrollment(studentId);
@@ -516,7 +516,7 @@ export class LearningService {
       this.prisma.skillAssessment.findMany({ where: { studentId, createdAt: range }, include: { subject: { select: { name: true } } } }),
       this.prisma.memorizationRecord.findMany({ where: { studentId, completedOn: range }, include: { surah: true } }),
       this.prisma.memorizationReview.findMany({ where: { record: { studentId }, reviewedOn: range }, include: { record: { include: { surah: true } } } }),
-      this.prisma.memorizationRecord.findMany({ where: { studentId, nextReviewOn: { gte: toDateOnly(new Date()) } }, orderBy: { nextReviewOn: 'asc' }, take: 5, include: { surah: true } }),
+      this.prisma.memorizationRecord.findMany({ where: { studentId, nextReviewOn: { gte: schoolToday() } }, orderBy: { nextReviewOn: 'asc' }, take: 5, include: { surah: true } }),
     ]);
     const att = (s: string) => attendance.find((a) => a.status === s)?._count ?? 0;
     return {

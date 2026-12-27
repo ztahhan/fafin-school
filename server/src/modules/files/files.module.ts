@@ -2,7 +2,7 @@ import { BadRequestException, Controller, ForbiddenException, Get, Injectable, M
 import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { randomUUID } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import type { Request, Response } from 'express';
 import { memoryStorage } from 'multer';
@@ -76,10 +76,9 @@ export class FilesService {
     const allowedExt = ALLOWED[file.mimetype];
     if (!allowedExt || !allowedExt.includes(ext)) throw new BadRequestException('نوع الملف غير مسموح. الأنواع المسموحة: PDF، صور، Word، Excel، PowerPoint، نص، ZIP');
     if (!magicOk(file.buffer, file.mimetype)) throw new BadRequestException('محتوى الملف لا يطابق نوعه');
-    const storedName = `${randomUUID()}${ext}`;
-    writeFileSync(join(uploadDir(), storedName), file.buffer);
+    // قرص الاستضافة يُمسح مع كل نشر، لذلك يُحفظ المحتوى في قاعدة البيانات
     return this.prisma.attachment.create({
-      data: { originalName: originalName.slice(0, 200), storedName, mimeType: file.mimetype, size: file.size, uploadedById: user.id },
+      data: { originalName: originalName.slice(0, 200), storedName: `${randomUUID()}${ext}`, mimeType: file.mimetype, size: file.size, uploadedById: user.id, blob: { create: { data: new Uint8Array(file.buffer) } } },
       select: { id: true, originalName: true, mimeType: true, size: true, createdAt: true },
     });
   }
@@ -161,15 +160,17 @@ export class FilesController {
   async download(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const a = await this.s.assertAccess(u, id);
     const blob = await this.s.blob(id);
-    if (blob) return this.media(req, res, a.mimeType, blob);
+    const isMedia = !a.homeworkId && !a.messageId && /^(audio|image)\//.test(a.mimeType);
+    if (blob && isMedia) return this.media(req, res, a.mimeType, blob);
+    // المرفقات الأقدم محفوظة على القرص
     const path = join(uploadDir(), a.storedName);
-    if (!existsSync(path)) throw new NotFoundException('الملف غير موجود على الخادم');
+    if (!blob && !existsSync(path)) throw new NotFoundException('الملف غير موجود على الخادم');
     res.set({
       'Content-Type': a.mimeType,
       'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(a.originalName)}`,
       'X-Content-Type-Options': 'nosniff',
     });
-    return new StreamableFile(createReadStream(path));
+    return blob ? new StreamableFile(blob) : new StreamableFile(createReadStream(path));
   }
 }
 

@@ -9,6 +9,11 @@ export function toDateOnly(input: string | Date): Date {
   return d;
 }
 
+/** تاريخ اليوم بتوقيت المدرسة: الخادم يعمل بتوقيت UTC فيتأخر يوماً بعد منتصف الليل المحلي */
+export function today(now = new Date()): Date {
+  return toDateOnly(new Intl.DateTimeFormat('en-CA', { timeZone: process.env.SCHOOL_TZ || 'Asia/Damascus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now));
+}
+
 export function round(n: number, decimals = 2) {
   const f = Math.pow(10, decimals);
   return Math.round(n * f) / f;

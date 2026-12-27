@@ -166,9 +166,9 @@ export function ProfileScreen({ onToken }: { onToken: (t: string) => void }) {
       </div>
       <Card title="بيانات الحساب">
         <Row label="اسم المستخدم" value={<span dir="ltr">{me.username}</span>} />
-        <Row label="المواد والشعب المسندة" value={teaching ? teaching.sectionSubjects.length : '…'} />
-        <Row label="الشعب" value={teaching ? mySections(teaching).map(sectionLabel).join('، ') || 'لا يوجد' : '…'} />
-        {teaching && teaching.homeroom.length > 0 && <Row label="مربي صف" value={teaching.homeroom.map(sectionLabel).join('، ')} />}
+        <Row label="المواد والمستويات المسندة" value={teaching ? teaching.sectionSubjects.length : '…'} />
+        <Row label="المستويات" value={teaching ? mySections(teaching).map(sectionLabel).join('، ') || 'لا يوجد' : '…'} />
+        {teaching && teaching.homeroom.length > 0 && <Row label="مشرف على" value={teaching.homeroom.map(sectionLabel).join('، ')} />}
       </Card>
       <Card title="الإشعارات">
         <div className="switch-row">
@@ -208,11 +208,11 @@ export function ProfileScreen({ onToken }: { onToken: (t: string) => void }) {
 export function MoreScreen() {
   const { go, counts } = useApp();
   const items: { icon: React.ReactNode; title: string; sub: string; r: Route }[] = [
-    { icon: <Layers size={19} />, title: 'صفوفي وموادي', sub: 'الصفوف والشعب والمواد المسندة إليك', r: { name: 'classes' } },
-    { icon: <Users size={19} />, title: 'طلابي', sub: 'الطلاب حسب الصف والشعبة', r: { name: 'students' } },
+    { icon: <Layers size={19} />, title: 'مستوياتي وموادي', sub: 'المستويات والمواد المسندة إليك', r: { name: 'classes' } },
+    { icon: <Users size={19} />, title: 'طلابي', sub: 'الطلاب حسب المستوى', r: { name: 'students' } },
     { icon: <CalendarClock size={19} />, title: 'جدولي الأسبوعي', sub: 'الحصص حسب الأيام', r: { name: 'timetable' } },
     { icon: <NotebookPen size={19} />, title: 'الملاحظات والتقييمات', sub: 'ملاحظات تربوية على الطلاب', r: { name: 'notes' } },
-    { icon: <Megaphone size={19} />, title: 'الإعلانات والتعاميم', sub: 'تعاميم الإدارة وإعلانات الشعب', r: { name: 'announcements' } },
+    { icon: <Megaphone size={19} />, title: 'الإعلانات والتعاميم', sub: 'تعاميم الإدارة وإعلانات المستويات', r: { name: 'announcements' } },
     { icon: <MessageCircle size={19} />, title: 'الرسائل', sub: counts.messages ? `${counts.messages} غير مقروءة` : 'التواصل مع الإدارة وأولياء الأمور', r: { name: 'messages' } },
     { icon: <Bell size={19} />, title: 'التنبيهات', sub: counts.notifications ? `${counts.notifications} غير مقروء` : 'كل التنبيهات', r: { name: 'notifications' } },
     { icon: <History size={19} />, title: 'سجل أنشطتي', sub: 'العمليات التي قمت بها في النظام', r: { name: 'activity' } },
@@ -227,7 +227,7 @@ export function MoreScreen() {
         ))}
       </Card>
       <div className="secure-note">
-        <ShieldCheck size={16} /> تعرض بيانات الشعب والمواد المسندة إليك فقط
+        <ShieldCheck size={16} /> تعرض بيانات المستويات والمواد المسندة إليك فقط
       </div>
     </div>
   );

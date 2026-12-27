@@ -222,6 +222,8 @@ export class CommunicationService {
   }
 
   async startConversation(user: AuthUser, dto: NewConversationDto) {
+    dto.recipientIds = [...new Set(dto.recipientIds)].filter((id) => id !== user.id);
+    if (!dto.recipientIds.length) throw new BadRequestException('اختر مستلماً واحداً على الأقل');
     const allowed = new Set((await this.contacts(user)).map((c) => c.userId));
     if (user.role === 'ADMIN') {
       const n = await this.prisma.user.count({ where: { id: { in: dto.recipientIds }, isActive: true } });
@@ -235,7 +237,7 @@ export class CommunicationService {
         data: {
           subject: dto.subject,
           studentId: dto.studentId,
-          participants: { create: [{ userId: user.id, lastReadAt: new Date() }, ...[...new Set(dto.recipientIds)].filter((id) => id !== user.id).map((userId) => ({ userId }))] },
+          participants: { create: [{ userId: user.id, lastReadAt: new Date() }, ...dto.recipientIds.map((userId) => ({ userId }))] },
         },
       });
       const m = await tx.message.create({ data: { conversationId: c.id, senderId: user.id, body: dto.body } });

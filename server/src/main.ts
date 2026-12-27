@@ -6,7 +6,7 @@ import { configureApp } from './setup';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>((await import('./app.module')).AppModule);
-  configureApp(app, { swagger: true });
+  configureApp(app, { swagger: !process.env.RENDER });
   const port = Number(process.env.PORT) || 4000;
   await app.listen(port);
   Logger.log(`خادم منصة حرف التعليمية يعمل على http://localhost:${port}/api — التوثيق: /api/docs`, 'Bootstrap');

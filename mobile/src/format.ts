@@ -31,3 +31,6 @@ export function relTime(v: string) {
   if (diff < 7 * 86400) return `قبل ${Math.floor(diff / 86400)} يوم`;
   return fmtDate(v);
 }
+
+/** المستوى، ومعه رقم المجموعة إن وُجدت أكثر من مجموعة قديمة */
+export const sectionLabel = (s: { name: string; gradeLevel: { name: string } }) => (s.name ? `${s.gradeLevel.name} — مجموعة ${s.name}` : s.gradeLevel.name);

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, CheckCheck, Paperclip, Pin, Plus, Send, X } from 'lucide-react';
 import { api, openAttachment } from '../api';
 import { fmtDateTime, relTime, ROLE_LABELS } from '../format';
-import { Badge, Card, DataState, Empty, Field, Loader, ErrorBox, PageTitle, Route, SectionChips, useApi, useApp } from '../ui';
+import { Badge, Card, DataState, Empty, Field, Loader, ErrorBox, PageTitle, Route, SectionChips, useApi, useApp, sectionLabel } from '../ui';
 
 // ===================================================================== الإعلانات
 interface Announcement {
@@ -24,10 +24,10 @@ export function AnnouncementsScreen() {
   return (
     <div className="stack">
       <div className="title-row">
-        <PageTitle title="الإعلانات والتعاميم" sub="تعاميم الإدارة للمعلمين والإعلانات الخاصة بشعبك" />
+        <PageTitle title="الإعلانات والتعاميم" sub="تعاميم الإدارة للمعلمين والإعلانات الخاصة بمستوياتك" />
         {can('announcements.manage') && (
           <button className="btn btn-sm" onClick={() => go({ name: 'newAnnouncement' })}>
-            <Plus size={15} /> إعلان لشعبة
+            <Plus size={15} /> إعلان لمستوى
           </button>
         )}
       </div>
@@ -40,7 +40,7 @@ export function AnnouncementsScreen() {
                   {a.pinned && <Pin size={16} className="gold" />}
                   <h3>{a.title}</h3>
                 </div>
-                <Badge color="brand">{a.audience === 'SECTION' && a.section ? `${a.section.gradeLevel.name} — ${a.section.name}` : a.audience === 'GRADE' && a.gradeLevel ? a.gradeLevel.name : a.audienceLabel}</Badge>
+                <Badge color="brand">{a.audience === 'SECTION' && a.section ? sectionLabel(a.section) : a.audience === 'GRADE' && a.gradeLevel ? a.gradeLevel.name : a.audienceLabel}</Badge>
                 <p className="body-text">{a.body}</p>
                 <div className="muted small">
                   {a.author?.fullName} · {fmtDateTime(a.createdAt)}
@@ -278,7 +278,7 @@ export function ComposeScreen() {
   const shown = (contacts.data ?? []).filter((c) => !to.some((t) => t.userId === c.userId) && (!search || c.fullName.includes(search) || c.hint?.includes(search)));
   return (
     <div className="stack">
-      <PageTitle title="رسالة جديدة" sub="يمكنك مراسلة إدارة المدرسة وأولياء أمور طلاب شعبك فقط" />
+      <PageTitle title="رسالة جديدة" sub="يمكنك مراسلة إدارة المدرسة وأولياء أمور طلاب مستوياتك فقط" />
       <Card>
         <label className="field-label">إلى</label>
         <div className="chips wrap">
@@ -320,7 +320,7 @@ export function ComposeScreen() {
   );
 }
 
-/** إعلان من المعلم لإحدى شعبه (الخادم يمنع نشره لغير شعبه ويُشعر أولياء الأمور والمعلمين فيها) */
+/** إعلان من المعلم لأحد مستوياته (الخادم يمنع نشره لغير مستوياته ويُشعر أولياء الأمور والمعلمين فيه) */
 export function NewAnnouncementScreen() {
   const { back, toast } = useApp();
   const [sectionId, setSectionId] = useState('');
@@ -328,12 +328,12 @@ export function NewAnnouncementScreen() {
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
   const save = async () => {
-    if (!sectionId) return toast('اختر الشعبة', 'err');
+    if (!sectionId) return toast('اختر المستوى', 'err');
     if (!title.trim() || !body.trim()) return toast('اكتب العنوان والنص', 'err');
     setSaving(true);
     try {
       await api.post('/announcements', { audience: 'SECTION', sectionId, title: title.trim(), body: body.trim() });
-      toast('تم نشر الإعلان وإشعار أولياء أمور الشعبة');
+      toast('تم نشر الإعلان وإشعار أولياء أمور المستوى');
       back();
     } catch (e) {
       toast((e as Error).message, 'err');
@@ -343,9 +343,9 @@ export function NewAnnouncementScreen() {
   };
   return (
     <div className="stack">
-      <PageTitle title="إعلان لشعبة" sub="يصل الإعلان لأولياء أمور طلاب الشعبة ومعلميها" />
+      <PageTitle title="إعلان لمستوى" sub="يصل الإعلان لأولياء أمور طلاب المستوى ومعلميه" />
       <Card>
-        <Field label="الشعبة">
+        <Field label="المستوى">
           <SectionChips value={sectionId} onChange={setSectionId} />
         </Field>
         <Field label="العنوان">

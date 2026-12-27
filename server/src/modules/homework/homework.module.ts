@@ -148,19 +148,21 @@ export class HomeworkService {
   }
 
   async remove(user: AuthUser, id: string) {
-    const h = await this.prisma.homework.findUnique({ where: { id } });
+    const h = await this.prisma.homework.findUnique({ where: { id }, include: { sectionSubject: { include: { section: true } } } });
     if (!h) throw new NotFoundException('الواجب غير موجود');
     await this.scope.assertSectionSubjectAccess(user, h.sectionSubjectId, 'write');
+    await this.scope.assertYearWritable(h.sectionSubject.section.yearId);
     await this.prisma.homework.delete({ where: { id } });
     await this.audit.log({ userId: user.id, action: 'HOMEWORK_DELETED', entity: 'Homework', entityId: id, details: { title: h.title } });
     return { message: 'تم حذف الواجب' };
   }
 
   async setStatuses(user: AuthUser, id: string, dto: StatusesDto) {
-    const h = await this.prisma.homework.findUnique({ where: { id }, include: { sectionSubject: true } });
+    const h = await this.prisma.homework.findUnique({ where: { id }, include: { sectionSubject: { include: { section: true } }, statuses: true } });
     if (!h) throw new NotFoundException('الواجب غير موجود');
     if (user.role === 'PARENT') throw new ForbiddenException(NO_ACCESS);
     await this.scope.assertSectionSubjectAccess(user, h.sectionSubjectId, 'write');
+    await this.scope.assertYearWritable(h.sectionSubject.section.yearId);
     const enrolled = new Set((await this.prisma.enrollment.findMany({ where: { sectionId: h.sectionSubject.sectionId } })).map((e) => e.studentId));
     if (dto.items.some((i) => !enrolled.has(i.studentId))) throw new BadRequestException('أحد الطلاب غير مسجل في المستوى');
     await this.prisma.$transaction(
@@ -172,7 +174,8 @@ export class HomeworkService {
         }),
       ),
     );
-    const missing = dto.items.filter((i) => i.status === 'MISSING').map((i) => i.studentId);
+    // إعادة الحفظ لا تكرر إشعار من أُشعر أهله سابقاً
+    const missing = dto.items.filter((i) => i.status === 'MISSING' && h.statuses.find((s) => s.studentId === i.studentId)?.status !== 'MISSING').map((i) => i.studentId);
     if (missing.length) {
       await this.notify.notify(await this.notify.guardianUserIds(missing), { type: 'HOMEWORK_MISSING', title: 'واجب غير مسلّم', body: h.title, link: '/parent/homework' });
     }

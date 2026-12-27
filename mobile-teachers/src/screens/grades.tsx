@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { GraduationCap, History, Lock, Pencil, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { ACTIVITY_LABELS, ASSESSMENT_STATUS, ASSESSMENT_TYPES, fmtDate, fmtDateTime, fmtNum, isoDate } from '../format';
-import { Badge, Card, confirmAction, DataState, Empty, Field, ListItem, Loader, ErrorBox, NoTeaching, PageTitle, Select, SSChips, ssLabel, Stat, useApi, useApp } from '../ui';
+import { Badge, Card, confirmAction, DataState, Empty, Field, ListItem, Loader, ErrorBox, NoTeaching, PageTitle, Select, SSChips, ssLabel, Stat, useApi, useApp, sectionLabel } from '../ui';
 
 const statusColor = (s: string) => (s === 'APPROVED' ? 'green' : s === 'SUBMITTED' ? 'amber' : 'gray') as 'green' | 'amber' | 'gray';
 
@@ -53,7 +53,7 @@ export function AssessmentsScreen() {
                 key={a.id}
                 icon={<GraduationCap size={18} />}
                 title={a.title}
-                sub={`${a.sectionSubject.subject.name} — ${a.sectionSubject.section.gradeLevel.name} ${a.sectionSubject.section.name} · ${a.term.name} · ${fmtDate(a.date)} · أُدخلت ${a._count.scores}`}
+                sub={`${a.sectionSubject.subject.name} — ${sectionLabel(a.sectionSubject.section)} · ${a.term.name} · ${fmtDate(a.date)} · أُدخلت ${a._count.scores}`}
                 end={<Badge color={statusColor(a.status)}>{ASSESSMENT_STATUS[a.status]}</Badge>}
                 onClick={() => go({ name: 'assessment', id: a.id })}
               />
@@ -109,7 +109,7 @@ export function AssessmentFormScreen({ id, ss }: { id?: string; ss?: string }) {
   if (id && existing.loading && !existing.data) return <Loader />;
   const save = async () => {
     if (!f.title.trim()) return toast('اكتب عنوان التقييم', 'err');
-    if (!id && !f.sectionSubjectId) return toast('اختر المادة والشعبة', 'err');
+    if (!id && !f.sectionSubjectId) return toast('اختر المادة والمستوى', 'err');
     setSaving(true);
     try {
       const body = { title: f.title.trim(), type: f.type, maxScore: Number(f.maxScore), weight: Number(f.weight), date: f.date };
@@ -134,7 +134,7 @@ export function AssessmentFormScreen({ id, ss }: { id?: string; ss?: string }) {
       <PageTitle title={id ? 'تعديل بيانات التقييم' : 'تقييم / اختبار جديد'} />
       <Card>
         {!id && (
-          <Field label="المادة والشعبة">
+          <Field label="المادة والمستوى">
             <Select value={f.sectionSubjectId} onChange={(v) => setF({ ...f, sectionSubjectId: v })} placeholder="اختر" options={(teaching?.sectionSubjects ?? []).map((s) => ({ value: s.id, label: ssLabel(s) }))} />
           </Field>
         )}
@@ -259,7 +259,7 @@ export function AssessmentScreen({ id }: { id: string }) {
           <div>
             <div className="strong">{a.title}</div>
             <div className="muted small">
-              {a.sectionSubject.subject.name} — {a.sectionSubject.section.gradeLevel.name} {a.sectionSubject.section.name} · {a.term.name} · {fmtDate(a.date)}
+              {a.sectionSubject.subject.name} — {sectionLabel(a.sectionSubject.section)} · {a.term.name} · {fmtDate(a.date)}
             </div>
           </div>
           <Badge color={statusColor(a.status)}>{ASSESSMENT_STATUS[a.status]}</Badge>
@@ -295,7 +295,7 @@ export function AssessmentScreen({ id }: { id: string }) {
       </Card>
       {history && <HistoryList id={id} />}
       {a.students.length === 0 ? (
-        <Empty text="لا يوجد طلاب في هذه الشعبة" />
+        <Empty text="لا يوجد طلاب في هذا المستوى" />
       ) : (
         <Card className="flush">
           {a.students.map((s, i) => {

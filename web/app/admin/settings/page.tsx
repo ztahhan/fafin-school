@@ -61,7 +61,7 @@ function SchoolTab() {
         address: f.address ?? undefined,
         phone: f.phone ?? undefined,
         whatsapp: f.whatsapp ?? undefined,
-        email: f.email || undefined,
+        email: f.email || null,
         principalName: f.principalName ?? undefined,
         passMark: Number(f.passMark),
         roundingDecimals: Number(f.roundingDecimals),

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, CalendarClock, CalendarX, ChevronDown, ChevronUp, FileText, GraduationCap, NotebookPen, Paperclip } from 'lucide-react';
 import { openAttachment } from '../api';
-import { ATTENDANCE_LABELS, fmtDate, fmtDateTime, fmtNum, GENDER_LABELS, HOMEWORK_STATUS, ROLE_LABELS, scoreClass, STUDENT_STATUS } from '../format';
+import { ATTENDANCE_LABELS, fmtDate, fmtDateTime, fmtNum, GENDER_LABELS, HOMEWORK_STATUS, ROLE_LABELS, scoreClass, STUDENT_STATUS, sectionLabel } from '../format';
 import { Badge, Card, ChildPicker, DataState, Empty, NoChildren, PageTitle, Row, Stat, useApi, useApp } from '../ui';
 
 // ===================================================================== الأبناء
@@ -21,7 +21,7 @@ export function ChildrenScreen() {
   const q = useApi<MyChild[]>('/my/children');
   return (
     <div className="stack">
-      <PageTitle title="أبنائي" sub="الأبناء المرتبطون بحسابك وصفوفهم وشعبهم" />
+      <PageTitle title="أبنائي" sub="الأبناء المرتبطون بحسابك ومستوياتهم" />
       <DataState q={q} empty={(d) => d.length === 0} emptyText="لا يوجد أبناء مرتبطون بحسابك. تواصل مع إدارة المدرسة.">
         {(kids) => (
           <>
@@ -32,12 +32,12 @@ export function ChildrenScreen() {
                   <div className="grow">
                     <div className="child-name">{k.fullName}</div>
                     <div className="muted small">
-                      {k.section ? `${k.section.gradeLevel.name} — الشعبة ${k.section.name}` : 'غير مسجل في شعبة هذا العام'}
+                      {k.section ? sectionLabel(k.section) : 'غير مسجل في مستوى هذا العام'}
                     </div>
                     <div className="muted small">
                       رقم الطالب {k.studentNumber} · صلة القرابة: {k.relation}
                     </div>
-                    {k.section?.homeroomTeacher && <div className="muted small">مربي الصف: {k.section.homeroomTeacher.user.fullName}</div>}
+                    {k.section?.homeroomTeacher && <div className="muted small">مشرف المستوى: {k.section.homeroomTeacher.user.fullName}</div>}
                   </div>
                   <Badge color={k.status === 'ACTIVE' ? 'green' : 'gray'}>{STUDENT_STATUS[k.status] ?? k.status}</Badge>
                 </div>
@@ -84,7 +84,7 @@ export function ChildScreen({ id }: { id: string }) {
               <div className="avatar lg">{s.fullName.charAt(0)}</div>
               <div>
                 <h1>{s.fullName}</h1>
-                <p>{cur ? `${cur.section.gradeLevel.name} — الشعبة ${cur.section.name}` : 'غير مسجل في شعبة هذا العام'}</p>
+                <p>{cur ? sectionLabel(cur.section) : 'غير مسجل في مستوى هذا العام'}</p>
               </div>
             </div>
             <div className="shortcuts compact">
@@ -108,9 +108,9 @@ export function ChildScreen({ id }: { id: string }) {
               {s.healthNotes && <div className="note-box amber">ملاحظات صحية: {s.healthNotes}</div>}
             </Card>
             <Card title="السجل الدراسي">
-              {s.enrollments.length === 0 && <p className="muted small">غير مسجل في أي شعبة</p>}
+              {s.enrollments.length === 0 && <p className="muted small">غير مسجل في أي مستوى</p>}
               {s.enrollments.map((e) => (
-                <Row key={e.id} label={e.year.name} value={<>{e.section.gradeLevel.name} — {e.section.name} {e.year.isCurrent && <Badge color="brand">الحالية</Badge>}</>} />
+                <Row key={e.id} label={e.year.name} value={<>{sectionLabel(e.section)} {e.year.isCurrent && <Badge color="brand">الحالية</Badge>}</>} />
               ))}
             </Card>
           </div>
@@ -140,9 +140,9 @@ export function TimetableScreen() {
   if (!me.children.length) return <NoChildren />;
   return (
     <div className="stack">
-      <PageTitle title="الجدول المدرسي" sub="الحصص الأسبوعية لشعبة ابنك" />
+      <PageTitle title="الجدول المدرسي" sub="الحصص الأسبوعية لمستوى ابنك" />
       <ChildPicker />
-      <DataState q={q} empty={(d) => d.entries.length === 0} emptyText="لم يُنشر جدول لهذه الشعبة بعد">
+      <DataState q={q} empty={(d) => d.entries.length === 0} emptyText="لم يُنشر جدول لهذا المستوى بعد">
         {(d) => (
           <>
             <div className="day-tabs">
@@ -204,7 +204,7 @@ export function GradesScreen() {
       <ChildPicker />
       <DataState q={q}>
         {(d) => {
-          if (!d.enrollment) return <Empty text="الطالب غير مسجل في شعبة خلال السنة الحالية" />;
+          if (!d.enrollment) return <Empty text="الطالب غير مسجل في مستوى خلال السنة الحالية" />;
           const r = d.result;
           return (
             <>
@@ -213,7 +213,7 @@ export function GradesScreen() {
                 {d.terms.map((t) => (
                   <Stat key={t.id} label={`معدل ${t.name}`} value={<span className={scoreClass(r?.termOverall[t.id], d.passMark)}>{fmtNum(r?.termOverall[t.id])}</span>} />
                 ))}
-                {d.rank && <Stat label="الترتيب في الشعبة" value={d.rank.rank ? `${d.rank.rank} / ${d.rank.of}` : '—'} />}
+                {d.rank && <Stat label="الترتيب في المستوى" value={d.rank.rank ? `${d.rank.rank} / ${d.rank.of}` : '—'} />}
               </div>
               {(r?.subjects ?? []).length === 0 && <Empty text="لا توجد علامات معتمدة بعد" />}
               {(r?.subjects ?? []).map((s) => {
@@ -436,7 +436,7 @@ export function ReportsScreen() {
             <Card title={<>كشف علامات — {t.year?.name}</>}>
               <Row label="الطالب" value={t.student.fullName} />
               <Row label="رقم الطالب" value={t.student.studentNumber} />
-              <Row label="الصف والشعبة" value={`${t.enrollment.section.gradeLevel.name} — ${t.enrollment.section.name}`} />
+              <Row label="المستوى" value={sectionLabel(t.enrollment.section)} />
               <div className="table-wrap">
                 <table className="report-table">
                   <thead>
@@ -468,7 +468,7 @@ export function ReportsScreen() {
                   </tbody>
                 </table>
               </div>
-              <Row label="الترتيب في الشعبة" value={t.result?.rank ? `${t.result.rank} من ${t.classSize}` : '—'} />
+              <Row label="الترتيب في المستوى" value={t.result?.rank ? `${t.result.rank} من ${t.classSize}` : '—'} />
               <Row label="النتيجة" value={t.result?.passed == null ? '—' : t.result.passed ? <Badge color="green">ناجح</Badge> : <Badge color="red">دون الحد المطلوب</Badge>} />
               <Row label="الغياب / التأخر / المبرر" value={`${t.attendance.ABSENT ?? 0} / ${t.attendance.LATE ?? 0} / ${t.attendance.EXCUSED ?? 0}`} />
               <p className="muted small">علامة النجاح: {t.passMark}.</p>

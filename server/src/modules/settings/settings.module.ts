@@ -84,7 +84,7 @@ export class SettingsService {
     if (await this.prisma.academicYear.findUnique({ where: { name: dto.name } })) throw new ConflictException('توجد سنة دراسية بهذا الاسم');
     const start = toDateOnly(dto.startDate);
     const end = toDateOnly(dto.endDate);
-    if (end <= start) throw new BadRequestException('تاريخ النهاية يجب أن يكون بعد تاريخ البداية');
+    this.assertRange(start, end);
     const count = await this.prisma.academicYear.count();
     const y = await this.prisma.$transaction(async (tx) => {
       const year = await tx.academicYear.create({ data: { name: dto.name, startDate: start, endDate: end, isCurrent: count === 0 } });
@@ -95,7 +95,14 @@ export class SettingsService {
     return y;
   }
 
+  private assertRange(start: Date, end: Date) {
+    if (end <= start) throw new BadRequestException('تاريخ النهاية يجب أن يكون بعد تاريخ البداية');
+  }
+
   async updateYear(actor: AuthUser, id: string, dto: UpdateYearDto) {
+    const old = await this.prisma.academicYear.findUnique({ where: { id } });
+    if (!old) throw new NotFoundException('السنة غير موجودة');
+    this.assertRange(dto.startDate ? toDateOnly(dto.startDate) : old.startDate, dto.endDate ? toDateOnly(dto.endDate) : old.endDate);
     const y = await this.prisma.academicYear.update({
       where: { id },
       data: {
@@ -133,6 +140,7 @@ export class SettingsService {
   async createTerm(actor: AuthUser, yearId: string, dto: TermDto) {
     const y = await this.prisma.academicYear.findUnique({ where: { id: yearId } });
     if (!y) throw new NotFoundException('السنة غير موجودة');
+    this.assertRange(toDateOnly(dto.startDate), toDateOnly(dto.endDate));
     if (await this.prisma.term.findUnique({ where: { yearId_order: { yearId, order: dto.order } } })) throw new ConflictException('يوجد فصل بنفس الترتيب في هذه السنة');
     const count = await this.prisma.term.count({ where: { yearId } });
     const t = await this.prisma.term.create({
@@ -143,6 +151,9 @@ export class SettingsService {
   }
 
   async updateTerm(actor: AuthUser, id: string, dto: UpdateTermDto) {
+    const old = await this.prisma.term.findUnique({ where: { id } });
+    if (!old) throw new NotFoundException('الفصل غير موجود');
+    this.assertRange(dto.startDate ? toDateOnly(dto.startDate) : old.startDate, dto.endDate ? toDateOnly(dto.endDate) : old.endDate);
     const t = await this.prisma.term.update({
       where: { id },
       data: {
@@ -183,6 +194,8 @@ export class SettingsService {
     const nums = dto.periods.map((p) => p.number);
     if (new Set(nums).size !== nums.length) throw new BadRequestException('أرقام الحصص مكررة');
     for (const p of dto.periods) if (p.endTime <= p.startTime) throw new BadRequestException(`وقت نهاية الحصة ${p.number} يجب أن يكون بعد بدايتها`);
+    const used = await this.prisma.timetableEntry.findFirst({ where: { periodNo: { notIn: nums }, year: { status: { not: 'ARCHIVED' } } }, orderBy: { periodNo: 'asc' } });
+    if (used) throw new ConflictException(`الحصة ${used.periodNo} مستخدمة في الجدول الدراسي. احذف حصصها من الجدول أولاً`);
     await this.prisma.$transaction([
       this.prisma.periodSlot.deleteMany({ where: { number: { notIn: nums } } }),
       ...dto.periods.map((p) => this.prisma.periodSlot.upsert({ where: { number: p.number }, update: p, create: p })),

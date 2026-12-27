@@ -137,8 +137,9 @@ export class StudentsService {
 
   private async nextStudentNumber(tx: Prisma.TransactionClient) {
     const year = new Date().getFullYear();
-    const last = await tx.student.findFirst({ where: { studentNumber: { startsWith: `${year}` } }, orderBy: { studentNumber: 'desc' } });
-    const seq = last ? Number(last.studentNumber.slice(4)) + 1 : 1;
+    // رقم كُتب يدوياً مثل 2026-A لا يدخل في التسلسل
+    const used = await tx.student.findMany({ where: { studentNumber: { startsWith: `${year}` } }, select: { studentNumber: true } });
+    const seq = Math.max(0, ...used.map((s) => s.studentNumber.slice(4)).filter((n) => /^\d{4,6}$/.test(n)).map(Number)) + 1;
     return `${year}${String(seq).padStart(4, '0')}`;
   }
 
@@ -157,7 +158,7 @@ export class StudentsService {
         },
       });
       if (sectionId) {
-        const section = await tx.section.findUnique({ where: { id: sectionId }, include: { year: true, _count: { select: { enrollments: true } } } });
+        const section = await tx.section.findUnique({ where: { id: sectionId }, include: { year: true, _count: { select: { enrollments: { where: { student: { status: 'ACTIVE' } } } } } } });
         if (!section) throw new BadRequestException('المستوى غير موجود');
         if (section.year.status === 'ARCHIVED') throw new BadRequestException('لا يمكن التسجيل في سنة مؤرشفة');
         if (section._count.enrollments >= section.capacity) throw new BadRequestException(`المستوى ممتلئ (${section.capacity} طالباً)`);
@@ -179,7 +180,7 @@ export class StudentsService {
     const last = dto.lastName ?? s.lastName;
     const updated = await this.prisma.student.update({
       where: { id },
-      data: { ...dto, birthDate: dto.birthDate ? toDateOnly(dto.birthDate) : undefined, fullName: `${first} ${father} ${last}`.replace(/\s+/g, ' ').trim() },
+      data: { ...dto, birthDate: dto.birthDate ? toDateOnly(dto.birthDate) : dto.birthDate, fullName: `${first} ${father} ${last}`.replace(/\s+/g, ' ').trim() },
     });
     await this.audit.log({ userId: actor.id, action: 'STUDENT_UPDATED', entity: 'Student', entityId: id, details: { ...dto } });
     return updated;

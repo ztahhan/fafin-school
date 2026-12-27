@@ -4,7 +4,8 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import type { Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import { isIP } from 'node:net';
 
 /** يحوّل أخطاء قاعدة البيانات الشائعة إلى رسائل عربية واضحة */
 @Catch()
@@ -38,6 +39,15 @@ export function configureApp(app: NestExpressApplication, opts: { swagger?: bool
   app.setGlobalPrefix('api');
   app.useBodyParser('json', { limit: '400kb' }); // درس كامل بأسئلته أكبر من الحد الافتراضي
   app.set('trust proxy', 'loopback');
+  // على Render تمر الطلبات عبر Cloudflare، فيبدو كل الزوار بعنوان واحد ويتشاركون حد المحاولات.
+  // Cloudflare تكتب هذه الترويسة بنفسها ولا تقبلها من الزائر، ولا نثق بها خارج Render
+  if (process.env.RENDER) {
+    app.use((req: Request, _res: Response, next: NextFunction) => {
+      const ip = req.headers['cf-connecting-ip'];
+      if (typeof ip === 'string' && isIP(ip)) Object.defineProperty(req, 'ip', { value: ip, configurable: true });
+      next();
+    });
+  }
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
   app.use(cookieParser());
   app.enableCors({ origin: (process.env.WEB_ORIGIN || 'http://localhost:3000').split(','), credentials: true });

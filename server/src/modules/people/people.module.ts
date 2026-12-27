@@ -124,10 +124,10 @@ export class PeopleService {
       throw new ConflictException('الرقم الوظيفي مستخدم مسبقاً');
     }
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: t.userId }, data: { fullName: dto.fullName, phone: dto.phone, email: dto.email } }),
+      this.prisma.user.update({ where: { id: t.userId }, data: { fullName: dto.fullName?.trim() || undefined, phone: dto.phone, email: dto.email } }),
       this.prisma.teacher.update({
         where: { id },
-        data: { employeeNumber: dto.employeeNumber, specialization: dto.specialization, qualification: dto.qualification, hireDate: dto.hireDate ? toDateOnly(dto.hireDate) : undefined },
+        data: { employeeNumber: dto.employeeNumber, specialization: dto.specialization, qualification: dto.qualification, hireDate: dto.hireDate ? toDateOnly(dto.hireDate) : dto.hireDate },
       }),
     ]);
     await this.audit.log({ userId: actor.id, action: 'TEACHER_UPDATED', entity: 'Teacher', entityId: id, details: { ...dto } });
@@ -150,7 +150,7 @@ export class PeopleService {
     const yearId = await this.scope.resolveYearId();
     const ss = await this.prisma.sectionSubject.findMany({
       where: { assignments: { some: { teacherId: user.teacherId } }, section: { yearId } },
-      include: { subject: true, section: { include: { gradeLevel: true, _count: { select: { enrollments: true } } } } },
+      include: { subject: true, section: { include: { gradeLevel: true, _count: { select: { enrollments: { where: { student: { status: 'ACTIVE' } } } } } } } },
       orderBy: [{ section: { gradeLevel: { number: 'asc' } } }, { section: { name: 'asc' } }],
     });
     const homeroom = await this.prisma.section.findMany({ where: { homeroomTeacherId: user.teacherId, yearId }, include: { gradeLevel: true } });
@@ -214,7 +214,7 @@ export class PeopleService {
     const g = await this.prisma.guardian.findUnique({ where: { id } });
     if (!g) throw new NotFoundException('ولي الأمر غير موجود');
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: g.userId }, data: { fullName: dto.fullName, phone: dto.phone, email: dto.email } }),
+      this.prisma.user.update({ where: { id: g.userId }, data: { fullName: dto.fullName?.trim() || undefined, phone: dto.phone, email: dto.email } }),
       this.prisma.guardian.update({ where: { id }, data: { nationalId: dto.nationalId, occupation: dto.occupation, address: dto.address } }),
     ]);
     await this.audit.log({ userId: actor.id, action: 'GUARDIAN_UPDATED', entity: 'Guardian', entityId: id, details: { ...dto } });

@@ -10,7 +10,7 @@ import { NotifyService } from '../../core/notify.service';
 import { ScopeService } from '../../core/scope.service';
 import { CurrentUser, RequirePermissions, Roles } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
-import { toDateOnly } from '../../common/utils';
+import { toDateOnly, today as schoolToday } from '../../common/utils';
 import { FilesModule, FilesService, MEDIA_LIMIT } from '../files/files.module';
 import { LearningModule, LearningService } from './learning.module';
 
@@ -299,7 +299,7 @@ export class QuranService {
       quranStaff ? this.prisma.recitationSubmission.findMany({ where: { studentId: id }, orderBy: { createdAt: 'desc' }, take: 50, include: { surah: true, narration: { select: { name: true } } } }) : [],
       this.activeConsent(id),
     ]);
-    const today = toDateOnly(new Date());
+    const today = schoolToday();
     return {
       track: { narrationId: t.narrationId, narration: t.narration.name, narrationStatus: t.narration.status, tajweedTier: t.tajweedTier, plan: t.plan },
       canAssess: u.role === 'ADMIN' || (u.role === 'TEACHER' && quranStaff),
@@ -425,12 +425,12 @@ export class QuranService {
     const r = await this.prisma.recitationSubmission.create({ data: { ...d, studentId, narrationId: t.narrationId, attachmentId: a.id }, include: { surah: true, narration: { select: { name: true } }, student: { select: { fullName: true } } } });
     await this.audit.log({ userId: u.id, action: 'RECITATION_SUBMIT', entity: 'Student', entityId: studentId, details: { surah: r.surah.name } });
     const teachers = await this.quranTeacherUserIds(studentId);
-    // إن لم يُعيَّن معلم قرآن للشعبة بعد تصل التلاوة إلى الإدارة
+    // إن لم يُعيَّن معلم قرآن للمستوى بعد تصل التلاوة إلى الإدارة
     await this.notify.notify(teachers.length ? teachers : await this.notify.adminUserIds(), { type: 'QURAN', title: 'تلاوة جديدة بانتظار التقييم', body: `${r.student.fullName} · ${r.surah.name}`, link: teachers.length ? '/teacher/quran' : '/admin/quran' });
     return this.recitationView(r);
   }
 
-  /** معلمو القرآن في شعبة الطالب */
+  /** معلمو القرآن في مستوى الطالب */
   private async quranTeacherUserIds(studentId: string) {
     const enr = await this.scope.studentEnrollment(studentId);
     if (!enr) return [];

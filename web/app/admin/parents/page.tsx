@@ -30,9 +30,10 @@ function GuardianForm({ initial, onClose, onSaved }: { initial?: Guardian | null
   const [saving, setSaving] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const save = async () => {
+    if (!f.fullName.trim()) return fb.error(new Error(tx('يرجى تعبئة الحقول الإلزامية')));
     setSaving(true);
     try {
-      const body: Record<string, unknown> = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ''));
+      const body: Record<string, unknown> = Object.fromEntries(Object.entries(f).filter(([, v]) => initial || v !== '').map(([k, v]) => [k, v || null]));
       if (initial) {
         delete body.username;
         await api.patch(`/guardians/${initial.id}`, body);

@@ -117,7 +117,7 @@ export function HomeworkForm({ options, initial, onClose, onSaved }: { options: 
     if (!f.dueDate) return fb.error(new Error(tx('حدد موعد التسليم')));
     setSaving(true);
     try {
-      const body = { title: f.title, description: f.description || undefined, dueDate: new Date(f.dueDate).toISOString(), attachmentIds: up.files.map((x) => x.id) };
+      const body = { title: f.title, description: f.description || null, dueDate: new Date(f.dueDate).toISOString(), attachmentIds: up.files.map((x) => x.id) };
       if (initial) await api.patch(`/homework/${initial.id}`, body);
       else await api.post('/homework', { ...body, sectionSubjectId: f.sectionSubjectId });
       fb.success(initial ? tx('تم تعديل الواجب') : tx('تم نشر الواجب وإشعار أولياء الأمور'));

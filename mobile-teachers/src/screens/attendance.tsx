@@ -34,7 +34,7 @@ function currentPeriod(periods: Period[]) {
   return periods.find((p) => p.startTime <= hm && hm <= p.endTime)?.number ?? periods.filter((p) => p.startTime <= hm).pop()?.number ?? periods[0]?.number ?? 1;
 }
 
-/** الحضور: حصص اليوم أولاً، ثم اختيار أي شعبة وتاريخ وحصة، ثم السجلات السابقة */
+/** الحضور: حصص اليوم أولاً، ثم اختيار أي مستوى وتاريخ وحصة، ثم السجلات السابقة */
 export function AttendanceScreen() {
   const { go, teaching, can } = useApp();
   const today = useApi<TodayEntry[]>('/attendance/my-today');
@@ -84,7 +84,7 @@ export function AttendanceScreen() {
             </DataState>
           </Card>
           <Card title="تسجيل حصة أخرى">
-            <Field label="الشعبة">
+            <Field label="المستوى">
               <SectionChips value={sectionId} onChange={setSectionId} />
             </Field>
             <Field label="التاريخ">
@@ -111,7 +111,7 @@ function SessionsList() {
   const q = useApi<SessionRow[]>(`/attendance/sessions${sectionId ? `?sectionId=${sectionId}` : ''}`);
   return (
     <>
-      <SectionChips value={sectionId} onChange={setSectionId} all="كل شعبي" />
+      <SectionChips value={sectionId} onChange={setSectionId} all="كل مستوياتي" />
       <DataState q={q} empty={(d) => d.length === 0} emptyText="لا توجد جلسات حضور مسجلة خلال آخر أسبوعين">
         {(rows) => (
           <Card title="آخر أسبوعين" className="flush">
@@ -201,7 +201,7 @@ export function SheetScreen({ sectionId, date, periodNo }: { sectionId: string; 
             </div>
           </Card>
           {d.students.length === 0 ? (
-            <Empty text="لا يوجد طلاب في هذه الشعبة" />
+            <Empty text="لا يوجد طلاب في هذا المستوى" />
           ) : (
             <>
               <button className="btn btn-soft block" onClick={() => setRows(Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, { ...v, status: 'PRESENT' }])))}>

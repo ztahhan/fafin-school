@@ -180,14 +180,15 @@ export class AssessmentsService {
     await this.scope.assertYearWritable(a.sectionSubject.section.yearId);
     this.assertEditable(a);
     const enrolled = await this.prisma.enrollment.findMany({ where: { sectionId: a.sectionSubject.sectionId }, select: { studentId: true } });
-    const allowed = new Set(enrolled.map((e) => e.studentId));
+    const existing = await this.prisma.score.findMany({ where: { assessmentId: id } });
+    // من غادر المستوى وله علامة سابقة يبقى في القائمة ويُحفظ معها
+    const allowed = new Set([...enrolled, ...existing].map((e) => e.studentId));
     for (const s of dto.scores) {
       if (!allowed.has(s.studentId)) throw new BadRequestException('أحد الطلاب غير مسجل في هذا المستوى');
       if (s.value !== null && s.value !== undefined && (s.value < 0 || s.value > a.maxScore)) {
         throw new BadRequestException(`العلامة يجب أن تكون بين 0 و ${a.maxScore}`);
       }
     }
-    const existing = await this.prisma.score.findMany({ where: { assessmentId: id } });
     const changes: { studentId: string; from: unknown; to: unknown }[] = [];
     await this.prisma.$transaction(async (tx) => {
       for (const s of dto.scores) {
@@ -213,10 +214,12 @@ export class AssessmentsService {
   async submit(user: AuthUser, id: string) {
     const a = await this.load(id);
     await this.scope.assertSectionSubjectAccess(user, a.sectionSubjectId, 'write');
+    await this.scope.assertYearWritable(a.sectionSubject.section.yearId);
     if (a.status !== 'DRAFT') throw new BadRequestException('يمكن إرسال المسودات فقط للاعتماد');
+    const inLevel = { status: 'ACTIVE' as const, enrollments: { some: { sectionId: a.sectionSubject.sectionId } } };
     const [students, scored] = await Promise.all([
       this.prisma.enrollment.count({ where: { sectionId: a.sectionSubject.sectionId, student: { status: 'ACTIVE' } } }),
-      this.prisma.score.count({ where: { assessmentId: id, OR: [{ value: { not: null } }, { absent: true }] } }),
+      this.prisma.score.count({ where: { assessmentId: id, student: inLevel, OR: [{ value: { not: null } }, { absent: true }] } }),
     ]);
     if (scored < students) throw new BadRequestException(`لم تُدخل علامات ${students - scored} طالب. أدخل العلامة أو حدد "غائب" لكل طالب`);
     await this.prisma.assessment.update({ where: { id }, data: { status: 'SUBMITTED', submittedAt: new Date(), reviewNote: null } });
@@ -232,6 +235,7 @@ export class AssessmentsService {
 
   async approve(user: AuthUser, id: string) {
     const a = await this.load(id);
+    await this.scope.assertYearWritable(a.sectionSubject.section.yearId);
     if (a.status !== 'SUBMITTED') throw new BadRequestException('يمكن اعتماد التقييمات المرسلة فقط');
     await this.prisma.$transaction(async (tx) => {
       await tx.assessment.update({ where: { id }, data: { status: 'APPROVED', approvedAt: new Date(), approvedById: user.id } });
