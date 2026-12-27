@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { PhoneText } from '@/components/phone';
 import { Phone, StickyNote, Trash2 } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
@@ -55,7 +56,7 @@ export default function ApplicationsPage() {
                     <Td className="font-medium">{r.fullName}</Td>
                     <Td>
                                             {r.email && <a href={`mailto:${r.email}`} className="block text-xs text-brand-700 hover:underline" dir="ltr">{r.email}</a>}
-                      <a href={`tel:${r.phone}`} className="mt-0.5 flex items-center gap-1 text-xs text-brand-700 hover:underline"><Phone className="h-3 w-3" /> <span dir="ltr">{r.phone}</span></a>
+                      <a href={`tel:${r.phone}`} className="mt-0.5 flex items-center gap-1 text-xs text-brand-700 hover:underline"><Phone className="h-3 w-3" /> <PhoneText value={r.phone} /></a>
                     </Td>
                     <Td>{r.specialty}</Td>
                     <Td>{r.experienceYears === null ? '—' : `${r.experienceYears} سنة`}</Td>

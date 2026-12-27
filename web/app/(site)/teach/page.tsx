@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PhoneInput } from '@/components/phone';
 import { input, Row } from '@/components/site/field';
 import { PublicForm } from '@/components/site/public-form';
 
@@ -16,7 +17,7 @@ export default function TeachPage() {
       <PublicForm path="/public/applications">
         <div className="grid gap-5 sm:grid-cols-2">
           <Row label="الاسم الكامل"><input name="fullName" className={input} required maxLength={100} autoComplete="name" /></Row>
-          <Row label="رقم الهاتف"><input name="phone" className={`${input} text-right`} required maxLength={25} type="tel" autoComplete="tel" dir="ltr" /></Row>
+          <Row label="رقم الهاتف"><PhoneInput name="phone" required className={input} /></Row>
           <Row label="الاختصاص"><input name="specialty" className={input} required maxLength={120} placeholder="مثال: رياضيات" /></Row>
           <Row label="سنوات الخبرة" hint="اختياري"><input name="experienceYears" className={input} type="number" min={0} max={60} inputMode="numeric" /></Row>
         </div>

@@ -5,6 +5,7 @@ import { Type } from 'class-transformer';
 import { IsArray, IsBoolean, IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min, ValidateNested } from 'class-validator';
 import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
+import { IsPhone } from '../../common/phone';
 import { UsersService } from './users.service';
 
 class ListUsersQuery {
@@ -19,14 +20,14 @@ class CreateAdminDto {
   @IsString() @IsNotEmpty({ message: 'الاسم مطلوب' }) @MaxLength(150) fullName: string;
   @IsOptional() @IsString() @MaxLength(40) username?: string;
   @IsOptional() @IsString() @MaxLength(200) password?: string;
-  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @IsPhone() phone?: string;
   @IsOptional() @IsEmail({}, { message: 'البريد الإلكتروني غير صالح' }) email?: string;
 }
 
 class UpdateUserDto {
   @IsOptional() @IsString() @MaxLength(150) fullName?: string;
   @IsOptional() @IsString() @MaxLength(40) username?: string;
-  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @IsPhone() phone?: string;
   @IsOptional() @IsEmail({}, { message: 'البريد الإلكتروني غير صالح' }) email?: string;
   @IsOptional() @IsBoolean() isActive?: boolean;
 }

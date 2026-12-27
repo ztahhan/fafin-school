@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { formatPhone } from '@/lib/phone';
 import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { SiteHeader } from '@/components/site/header';
 import { FooterVerse } from '@/components/site-footer';
@@ -12,7 +13,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const wa = s?.whatsapp?.replace(/\D/g, '').replace(/^00/, '');
   const waHref = wa && `https://wa.me/${wa}?text=${encodeURIComponent('مرحباً، أريد الاستفسار عن مدرسة حرف')}`;
   const contacts = [
-    s?.phone && { icon: Phone, text: s.phone, href: `tel:${s.phone.replace(/[^\d+]/g, '')}`, ltr: true },
+    s?.phone && { icon: Phone, text: formatPhone(s.phone), href: `tel:${s.phone.replace(/[^\d+]/g, '')}`, ltr: true },
     waHref && { icon: MessageCircle, text: 'واتساب', href: waHref, ltr: false },
     s?.email && { icon: Mail, text: s.email, href: `mailto:${s.email}`, ltr: true },
   ].filter((x) => !!x);

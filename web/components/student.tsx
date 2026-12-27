@@ -6,6 +6,7 @@ import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { ASSESSMENT_STATUS, ATTENDANCE_LABELS, fmtDate, fmtDateTime, fmtNum, GENDER_LABELS, HOMEWORK_STATUS, NOTE_CATEGORIES, ROLE_LABELS, scoreColor, STUDENT_STATUS } from '@/lib/format';
 import { useFeedback } from './feedback';
+import { PhoneText } from './phone';
 import { Badge, Button, Card, Checkbox, DataState, Empty, Field, Modal, Select, StatCard, Table, Td, Textarea, Th } from './ui';
 
 // ===================================================================== العلامات
@@ -419,7 +420,7 @@ export function StudentInfo({ s }: { s: StudentFull }) {
     ['الجنسية', s.nationality],
     ...(s.nationalId !== undefined ? ([['الرقم الوطني', s.nationalId]] as [string, React.ReactNode][]) : []),
     ['العنوان', s.address],
-    ['الهاتف', s.phone],
+    ['الهاتف', s.phone && <PhoneText key="p" value={s.phone} />],
     ['تاريخ التسجيل', fmtDate(s.enrollmentDate)],
     ['الحالة', <Badge key="s" color={s.status === 'ACTIVE' ? 'green' : 'gray'}>{STUDENT_STATUS[s.status]}</Badge>],
   ];
@@ -462,8 +463,8 @@ export function StudentInfo({ s }: { s: StudentFull }) {
                   {g.guardian.user.fullName} <span className="text-xs text-slate-500">({g.relation})</span> {g.isPrimary && <Badge color="brand">أساسي</Badge>}
                 </div>
                 {g.guardian.user.phone && (
-                  <div className="text-xs text-slate-500" dir="ltr">
-                    {g.guardian.user.phone}
+                  <div className="text-xs text-slate-500">
+                    <PhoneText value={g.guardian.user.phone} />
                   </div>
                 )}
               </li>

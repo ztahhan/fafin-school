@@ -8,6 +8,7 @@ import { MessageLink } from './communication';
 import { NotesList, ParentHomeworkList, StudentAttendance, StudentFull, StudentGrades, StudentInfo } from './student';
 import { TranscriptReport } from './reports';
 import { TimetableGrid, TTData } from './timetable';
+import { PhoneText } from './phone';
 import { Button, Card, DataState, PageHeader, Tabs } from './ui';
 
 /** ملف الطالب للأستاذ (ضمن نطاقه) ولولي الأمر (لأبنائه فقط) — الخادم يفرض النطاق */
@@ -45,7 +46,7 @@ export function StudentProfile({ id, back }: { id: string; back: string }) {
                         <li key={g.guardian.id} className="flex items-center justify-between gap-2">
                           <div>
                             <div className="font-medium">{g.guardian.user.fullName}</div>
-                            <div className="text-xs text-slate-500">{g.relation}{g.guardian.user.phone && <span dir="ltr"> · {g.guardian.user.phone}</span>}</div>
+                            <div className="text-xs text-slate-500">{g.relation}{g.guardian.user.phone && <> · <PhoneText value={g.guardian.user.phone} /></>}</div>
                           </div>
                           {can('messages.use') && (
                             <MessageLink userId={g.guardian.user.id} studentId={s.id}>

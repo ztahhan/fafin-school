@@ -8,7 +8,8 @@ import { fmtDateTime, ROLE_LABELS } from '@/lib/format';
 import { useFeedback } from '@/components/feedback';
 import { CredentialsModal } from '@/components/credentials';
 import { UserPermissionsModal } from '@/components/permissions';
-import { Badge, Button, Card, DataState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Table, Td, Th } from '@/components/ui';
+import { PhoneInput } from '@/components/phone';
+import { inputCls, Badge, Button, Card, DataState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Table, Td, Th } from '@/components/ui';
 
 interface UserRow {
   id: string;
@@ -181,7 +182,7 @@ function CreateAdmin({ onClose, onCreated }: { onClose: () => void; onCreated: (
           <Input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} dir="ltr" />
         </Field>
         <Field label="الهاتف">
-          <Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} dir="ltr" />
+          <PhoneInput value={f.phone} onChange={(phone) => setF({ ...f, phone })} className={inputCls} />
         </Field>
         <Field label="البريد الإلكتروني">
           <Input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} dir="ltr" />

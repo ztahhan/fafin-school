@@ -11,6 +11,7 @@ import { CredentialsModal } from '@/components/credentials';
 import { TimetableGrid, TTData } from '@/components/timetable';
 import { TeacherForm, TeacherRow } from '@/components/teacher-form';
 import { TeacherSubjectsModal } from '@/components/staffing';
+import { PhoneText } from '@/components/phone';
 import { Badge, Button, Card, DataState, PageHeader, StatCard, Table, Td, Th } from '@/components/ui';
 
 interface TeacherFull extends TeacherRow {
@@ -94,7 +95,7 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
                 <div className="flex justify-between"><dt className="text-slate-500">الرقم الوظيفي</dt><dd>{t.employeeNumber ?? '—'}</dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">المؤهل</dt><dd>{t.qualification ?? '—'}</dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">تاريخ التعيين</dt><dd>{fmtDate(t.hireDate)}</dd></div>
-                <div className="flex justify-between"><dt className="text-slate-500">الهاتف</dt><dd dir="ltr">{t.user.phone ?? '—'}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">الهاتف</dt><dd><PhoneText value={t.user.phone} /></dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">البريد</dt><dd dir="ltr">{t.user.email ?? '—'}</dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">الحساب</dt><dd>{t.archivedAt ? <Badge>مؤرشف</Badge> : t.user.isActive ? <Badge color="green">فعّال</Badge> : <Badge color="red">موقوف</Badge>}</dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">مربي صف</dt><dd>{t.homeroomSections.map((s) => `${s.gradeLevel.name} ${s.name} (${s.year.name})`).join('، ') || '—'}</dd></div>

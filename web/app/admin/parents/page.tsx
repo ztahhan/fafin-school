@@ -9,7 +9,8 @@ import { fmtDateTime, STUDENT_STATUS } from '@/lib/format';
 import { useFeedback } from '@/components/feedback';
 import { CredentialsModal } from '@/components/credentials';
 import { StudentPicker } from '@/components/pickers';
-import { Badge, Button, Card, DataState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Table, Td, Th } from '@/components/ui';
+import { PhoneInput, PhoneText } from '@/components/phone';
+import { inputCls, Badge, Button, Card, DataState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Table, Td, Th } from '@/components/ui';
 
 interface Guardian {
   id: string;
@@ -63,7 +64,7 @@ function GuardianForm({ initial, onClose, onSaved }: { initial?: Guardian | null
           </Field>
         )}
         <Field label="الهاتف">
-          <Input value={f.phone} onChange={set('phone')} dir="ltr" />
+          <PhoneInput value={f.phone} onChange={(phone) => setF({ ...f, phone })} className={inputCls} />
         </Field>
         <Field label="البريد الإلكتروني">
           <Input value={f.email} onChange={set('email')} dir="ltr" />
@@ -152,7 +153,7 @@ export default function ParentsPage() {
                       {g.user.fullName} {!g.user.isActive && <Badge color="red">موقوف</Badge>}
                     </Td>
                     <Td className="text-slate-500"><span dir="ltr">{g.user.username}</span></Td>
-                    <Td><span dir="ltr">{g.user.phone ?? '—'}</span></Td>
+                    <Td><PhoneText value={g.user.phone} /></Td>
                     <Td>
                       <div className="flex flex-wrap gap-1">
                         {g.students.map((s) => (

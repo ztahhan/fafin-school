@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { PhoneText } from '@/components/phone';
 import { Phone, StickyNote, Trash2 } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
@@ -56,7 +57,7 @@ export default function InquiriesPage() {
                     <Td className="font-medium">{r.studentName}</Td>
                     <Td>
                       {r.guardianName}
-                      <a href={`tel:${r.phone}`} className="mt-0.5 flex items-center gap-1 text-xs text-brand-700 hover:underline"><Phone className="h-3 w-3" /> <span dir="ltr">{r.phone}</span></a>
+                      <a href={`tel:${r.phone}`} className="mt-0.5 flex items-center gap-1 text-xs text-brand-700 hover:underline"><Phone className="h-3 w-3" /> <PhoneText value={r.phone} /></a>
                     </Td>
                     <Td>{[r.gradeLevel?.name, r.program?.title].filter(Boolean).join(' — ') || '—'}</Td>
                     <Td className="max-w-xs whitespace-pre-line">{r.message ?? '—'}{r.adminNote && <div className="mt-1 text-xs text-slate-500">ملاحظة الإدارة: {r.adminNote}</div>}</Td>

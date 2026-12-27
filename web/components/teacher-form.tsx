@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useFeedback } from './feedback';
 import { CredentialsModal } from './credentials';
-import { Button, Field, Input, Modal } from './ui';
+import { PhoneInput } from './phone';
+import { inputCls, Button, Field, Input, Modal } from './ui';
 
 export interface TeacherRow {
   id: string;
@@ -78,7 +79,7 @@ export function TeacherForm({ initial, onClose, onSaved }: { initial?: TeacherRo
           <Input type="date" value={f.hireDate} onChange={set('hireDate')} />
         </Field>
         <Field label="الهاتف">
-          <Input value={f.phone} onChange={set('phone')} dir="ltr" />
+          <PhoneInput value={f.phone} onChange={(phone) => setF({ ...f, phone })} className={inputCls} />
         </Field>
         <Field label="البريد الإلكتروني">
           <Input type="email" value={f.email} onChange={set('email')} dir="ltr" />

@@ -520,11 +520,21 @@ describe('Fafin school platform (e2e)', () => {
       expect(r.body.grades[0].subjects.length).toBeGreaterThan(0);
       expect(r.body.programs.map((p: { id: string }) => p.id)).toEqual([live.body.id]);
       expect(Object.keys(r.body.school).sort()).toEqual(['address', 'email', 'phone', 'schoolName', 'whatsapp']);
-      await client(app).post('/api/public/inquiries', { guardianName: 'و', phone: '0912345678', studentName: 'ط', programId: draft.body.id }).expect(404);
+      await client(app).post('/api/public/inquiries', { guardianName: 'و', phone: '+963912345678', studentName: 'ط', programId: draft.body.id }).expect(404);
+    });
+
+    it('requires a country code on phones and finds them by local number', async () => {
+      await admin.post('/api/guardians', { fullName: 'ولي هاتف', phone: '0944111222' }).expect(400);
+      const g = await admin.post('/api/guardians', { fullName: 'ولي هاتف', phone: '00963 944 111 222' }).expect(201);
+      expect(g.body.credentials).toBeDefined();
+      const found = await admin.get('/api/guardians?search=0944111222').expect(200);
+      expect(found.body.items.map((x: { user: { phone: string } }) => x.user.phone)).toEqual(['+963944111222']);
+      const none = await admin.get('/api/guardians?search=0').expect(200);
+      expect(none.body.items).toHaveLength(0);
     });
 
     it('stores a teacher application once and keeps it admin-only', async () => {
-      const body = { fullName: 'سامر', phone: '0912345678', specialty: 'رياضيات', experienceYears: '5' };
+      const body = { fullName: 'سامر', phone: '+963912345678', specialty: 'رياضيات', experienceYears: '5' };
       await client(app).post('/api/public/applications', { ...body, email: 'bad' }).expect(400);
       await client(app).post('/api/public/applications', body).expect(200);
       await client(app).post('/api/public/applications', body).expect(200);
@@ -539,8 +549,9 @@ describe('Fafin school platform (e2e)', () => {
     });
 
     it('stores a registration request once, notifies the admins, and keeps it admin-only', async () => {
-      const body = { guardianName: 'أحمد', phone: '٠٩١٢ ٣٤٥-٦٧٨', studentName: 'ليلى' };
+      const body = { guardianName: 'أحمد', phone: '٠٠٩٦٣ ٩١٢ ٣٤٥-٦٧٨', studentName: 'ليلى' };
       await client(app).post('/api/public/inquiries', { ...body, phone: 'abc' }).expect(400);
+      await client(app).post('/api/public/inquiries', { ...body, phone: '0912345678' }).expect(400);
       await client(app).post('/api/public/inquiries', { ...body, status: 'ENROLLED' }).expect(400);
       await client(app).post('/api/public/inquiries', { ...body, website: 'http://spam' }).expect(200);
       expect(await prisma.inquiry.count()).toBe(0);
@@ -548,7 +559,7 @@ describe('Fafin school platform (e2e)', () => {
       await client(app).post('/api/public/inquiries', body).expect(200);
       const list = await admin.get('/api/inquiries').expect(200);
       expect(list.body.items).toHaveLength(1);
-      expect(list.body.items[0]).toMatchObject({ phone: '0912345678', status: 'NEW' });
+      expect(list.body.items[0]).toMatchObject({ phone: '+963912345678', status: 'NEW' });
       const n = await admin.get('/api/notifications').expect(200);
       expect(JSON.stringify(n.body)).toContain('/admin/inquiries');
       await client(app).get('/api/inquiries').expect(401);

@@ -6,7 +6,8 @@ import { useApi } from '@/lib/hooks';
 import { DAY_NAMES, fmtDate } from '@/lib/format';
 import { useFeedback } from '@/components/feedback';
 import { Year, useYears } from '@/components/pickers';
-import { Badge, Button, Card, Checkbox, DataState, Field, Input, Modal, PageHeader, Select, Table, Tabs, Td, Textarea, Th } from '@/components/ui';
+import { PhoneInput } from '@/components/phone';
+import { inputCls, Badge, Button, Card, Checkbox, DataState, Field, Input, Modal, PageHeader, Select, Table, Tabs, Td, Textarea, Th } from '@/components/ui';
 
 interface Settings {
   schoolName: string;
@@ -90,12 +91,12 @@ function SchoolTab() {
                 <Field label="العناوين" hint="كل عنوان في سطر">
                   <Textarea value={f.address ?? ''} onChange={(e) => setF({ ...f, address: e.target.value })} />
                 </Field>
-                <Field label="واتساب" hint="مع رمز الدولة. يظهر مع الهاتف والبريد والعنوان في موقع المدرسة">
-                  <Input value={f.whatsapp ?? ''} onChange={(e) => setF({ ...f, whatsapp: e.target.value })} dir="ltr" />
+                <Field label="واتساب" hint="يظهر مع الهاتف والبريد والعنوان في موقع المدرسة">
+                  <PhoneInput value={f.whatsapp ?? ''} onChange={(whatsapp) => setF({ ...f, whatsapp })} className={inputCls} />
                 </Field>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="الهاتف">
-                    <Input value={f.phone ?? ''} onChange={(e) => setF({ ...f, phone: e.target.value })} dir="ltr" />
+                    <PhoneInput value={f.phone ?? ''} onChange={(phone) => setF({ ...f, phone })} className={inputCls} />
                   </Field>
                   <Field label="البريد">
                     <Input value={f.email ?? ''} onChange={(e) => setF({ ...f, email: e.target.value })} dir="ltr" />

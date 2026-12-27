@@ -1,4 +1,5 @@
 import type { SiteGrade, SiteProgram } from '@/lib/site';
+import { PhoneInput } from '@/components/phone';
 import { input, Row } from './field';
 import { PublicForm } from './public-form';
 
@@ -7,7 +8,7 @@ export function JoinForm({ grades, programs, grade, program }: { grades: SiteGra
     <PublicForm path="/public/inquiries">
       <div className="grid gap-5 sm:grid-cols-2">
         <Row label="اسم ولي الأمر"><input name="guardianName" className={input} required maxLength={100} autoComplete="name" /></Row>
-        <Row label="رقم الهاتف"><input name="phone" className={`${input} text-right`} required maxLength={25} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" /></Row>
+        <Row label="رقم الهاتف"><PhoneInput name="phone" required className={input} /></Row>
       </div>
       <Row label="اسم الطالب"><input name="studentName" className={input} required maxLength={100} /></Row>
       {!!grades.length && (

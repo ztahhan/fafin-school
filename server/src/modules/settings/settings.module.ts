@@ -7,13 +7,14 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
 import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
+import { IsPhone } from '../../common/phone';
 import { toDateOnly } from '../../common/utils';
 
 class SettingsDto {
   @IsOptional() @IsString() @MaxLength(150) schoolName?: string;
   @IsOptional() @IsString() @MaxLength(300) address?: string;
-  @IsOptional() @IsString() @MaxLength(30) phone?: string;
-  @IsOptional() @Matches(/^(\+?[\d\s-]{7,20})?$/, { message: 'اكتب رقم واتساب مع رمز الدولة' }) whatsapp?: string;
+  @IsOptional() @IsPhone() phone?: string;
+  @IsOptional() @IsPhone() whatsapp?: string;
   @IsOptional() @IsEmail() email?: string;
   @IsOptional() @IsString() @MaxLength(150) principalName?: string;
   @IsOptional() @IsNumber() @Min(0) @Max(100) passMark?: number;

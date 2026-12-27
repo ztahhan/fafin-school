@@ -78,7 +78,7 @@ async function main() {
     for (let i = 0; i < count; i++) {
       const female = rand() < 0.5;
       const name = `${female ? 'أ. ' + pick(FEMALE) : 'أ. ' + pick(MALE)} ${pick(FAMILY)}`;
-      const u = await prisma.user.create({ data: { username: `teacher${tn}`, fullName: name, role: 'TEACHER', passwordHash: hash, phone: `09${between(30000000, 99999999)}` } });
+      const u = await prisma.user.create({ data: { username: `teacher${tn}`, fullName: name, role: 'TEACHER', passwordHash: hash, phone: `+9639${between(30000000, 99999999)}` } });
       const t = await prisma.teacher.create({ data: { userId: u.id, employeeNumber: `T-${String(tn).padStart(3, '0')}`, specialization: SPEC[code], qualification: pick(['إجازة جامعية', 'دبلوم تأهيل تربوي', 'ماجستير']), hireDate: d(`20${between(10, 24)}-09-01`) } });
       teachers.push({ id: t.id, userId: u.id, code, load: 0 });
       // المواد المعتمدة للمعلم (أستاذ التربية الفنية يدرّس الموسيقى أيضاً)
@@ -205,12 +205,12 @@ async function main() {
     const fatherName = pick(MALE);
     const motherName = `${pick(FEMALE)} ${pick(FAMILY)}`;
     const kids = pn === 1 ? 2 : rand() < 0.5 ? 1 : rand() < 0.7 ? 2 : 3;
-    const fatherUser = await prisma.user.create({ data: { username: `parent${pn}`, fullName: `${fatherName} ${family}`, role: 'PARENT', passwordHash: hash, phone: `09${between(30000000, 99999999)}` } });
+    const fatherUser = await prisma.user.create({ data: { username: `parent${pn}`, fullName: `${fatherName} ${family}`, role: 'PARENT', passwordHash: hash, phone: `+9639${between(30000000, 99999999)}` } });
     const father = await prisma.guardian.create({ data: { userId: fatherUser.id, occupation: pick(['مهندس', 'طبيب', 'تاجر', 'موظف', 'معلم', 'محامي', 'صيدلاني', 'أعمال حرة']), address: pick(['المزة', 'كفرسوسة', 'المالكي', 'أبو رمانة', 'الميدان', 'باب توما', 'دمر']) } });
     pn++;
     let mother: { id: string } | null = null;
     if (rand() < 0.25) {
-      const mu = await prisma.user.create({ data: { username: `parent${pn}`, fullName: motherName, role: 'PARENT', passwordHash: hash, phone: `09${between(30000000, 99999999)}` } });
+      const mu = await prisma.user.create({ data: { username: `parent${pn}`, fullName: motherName, role: 'PARENT', passwordHash: hash, phone: `+9639${between(30000000, 99999999)}` } });
       mother = await prisma.guardian.create({ data: { userId: mu.id } });
       pn++;
     }

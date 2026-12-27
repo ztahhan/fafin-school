@@ -8,6 +8,7 @@ import { AuditService } from '../../core/audit.service';
 import { ScopeService } from '../../core/scope.service';
 import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
+import { IsPhone } from '../../common/phone';
 import { paginate, toDateOnly } from '../../common/utils';
 
 class StudentDto {
@@ -22,7 +23,7 @@ class StudentDto {
   @IsOptional() @IsString() @MaxLength(50) nationality?: string;
   @IsOptional() @IsString() @MaxLength(30) nationalId?: string;
   @IsOptional() @IsString() @MaxLength(300) address?: string;
-  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @IsPhone() phone?: string;
   @IsOptional() @IsString() @MaxLength(1000) healthNotes?: string;
   @IsOptional() @IsDateString() enrollmentDate?: string;
   /** الشعبة في السنة الحالية */
@@ -40,7 +41,7 @@ class UpdateStudentDto {
   @IsOptional() @IsString() @MaxLength(50) nationality?: string;
   @IsOptional() @IsString() @MaxLength(30) nationalId?: string;
   @IsOptional() @IsString() @MaxLength(300) address?: string;
-  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @IsPhone() phone?: string;
   @IsOptional() @IsString() @MaxLength(1000) healthNotes?: string;
 }
 class ArchiveDto {

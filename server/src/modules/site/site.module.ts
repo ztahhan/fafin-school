@@ -3,23 +3,19 @@ import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InquiryStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
 import { NotifyService } from '../../core/notify.service';
 import { CurrentUser, Public, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
+import { IsPhone } from '../../common/phone';
 
 const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
-/** يقبل الأرقام العربية والمسافات والشرطات ويحفظ الرقم بصيغة موحدة */
-const Phone = () =>
-  Transform(({ value }) =>
-    typeof value === 'string' ? value.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[\s()-]/g, '') : value,
-  );
 
 class CreateInquiryDto {
   @Trim() @IsString() @IsNotEmpty({ message: 'اكتب اسم ولي الأمر' }) @MaxLength(100) guardianName: string;
-  @Phone() @IsString() @Matches(/^\+?\d{7,15}$/, { message: 'اكتب رقم هاتف صحيحاً (7 أرقام على الأقل)' }) phone: string;
+  @IsPhone() phone: string;
   @Trim() @IsString() @IsNotEmpty({ message: 'اكتب اسم الطالب' }) @MaxLength(100) studentName: string;
   @IsOptional() @IsUUID() gradeLevelId?: string;
   @IsOptional() @IsUUID() programId?: string;
@@ -29,7 +25,7 @@ class CreateInquiryDto {
 }
 class CreateApplicationDto {
   @Trim() @IsString() @IsNotEmpty({ message: 'اكتب اسمك' }) @MaxLength(100) fullName: string;
-  @Phone() @IsString() @Matches(/^\+?\d{7,15}$/, { message: 'اكتب رقم هاتف صحيحاً (7 أرقام على الأقل)' }) phone: string;
+  @IsPhone() phone: string;
   @IsOptional() @Trim() @IsEmail({}, { message: 'اكتب بريداً إلكترونياً صحيحاً' }) @MaxLength(150) email?: string;
   @Trim() @IsString() @IsNotEmpty({ message: 'اكتب اختصاصك' }) @MaxLength(120) specialty: string;
   @IsOptional() @Type(() => Number) @IsInt({ message: 'سنوات الخبرة رقم صحيح' }) @Min(0) @Max(60) experienceYears?: number;

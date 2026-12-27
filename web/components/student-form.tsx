@@ -5,7 +5,8 @@ import { GENDER_LABELS } from '@/lib/format';
 import { useFeedback } from './feedback';
 import { SectionSelect } from './pickers';
 import type { StudentFull } from './student';
-import { Button, Field, Input, Modal, Select, Textarea } from './ui';
+import { PhoneInput } from './phone';
+import { inputCls, Button, Field, Input, Modal, Select, Textarea } from './ui';
 
 export function StudentForm({ initial, onClose, onSaved }: { initial?: StudentFull | null; onClose: () => void; onSaved: (id: string) => void }) {
   const fb = useFeedback();
@@ -98,7 +99,7 @@ export function StudentForm({ initial, onClose, onSaved }: { initial?: StudentFu
           <Input value={f.nationalId} onChange={set('nationalId')} dir="ltr" />
         </Field>
         <Field label="الهاتف">
-          <Input value={f.phone} onChange={set('phone')} dir="ltr" />
+          <PhoneInput value={f.phone} onChange={(phone) => setF({ ...f, phone })} className={inputCls} />
         </Field>
         <Field label="العنوان" className="sm:col-span-2">
           <Input value={f.address} onChange={set('address')} />

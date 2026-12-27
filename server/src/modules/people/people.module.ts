@@ -8,6 +8,7 @@ import { AuditService } from '../../core/audit.service';
 import { ScopeService } from '../../core/scope.service';
 import { CurrentUser, RequirePermissions, Roles } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
+import { IsPhone, phoneSearch } from '../../common/phone';
 import { paginate, toDateOnly } from '../../common/utils';
 import { UsersService } from '../users/users.service';
 
@@ -16,7 +17,7 @@ class TeacherDto {
   @IsString() @IsNotEmpty({ message: 'اسم الأستاذ مطلوب' }) @MaxLength(150) fullName: string;
   @IsOptional() @IsString() @MaxLength(40) username?: string;
   @IsOptional() @IsString() @MaxLength(200) password?: string;
-  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @IsPhone() phone?: string;
   @IsOptional() @IsEmail({}, { message: 'البريد الإلكتروني غير صالح' }) email?: string;
   @IsOptional() @IsString() @MaxLength(30) employeeNumber?: string;
   @IsOptional() @IsString() @MaxLength(100) specialization?: string;
@@ -25,7 +26,7 @@ class TeacherDto {
 }
 class UpdateTeacherDto {
   @IsOptional() @IsString() @MaxLength(150) fullName?: string;
-  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @IsPhone() phone?: string;
   @IsOptional() @IsEmail() email?: string;
   @IsOptional() @IsString() @MaxLength(30) employeeNumber?: string;
   @IsOptional() @IsString() @MaxLength(100) specialization?: string;
@@ -41,7 +42,7 @@ class GuardianDto {
   @IsString() @IsNotEmpty({ message: 'اسم ولي الأمر مطلوب' }) @MaxLength(150) fullName: string;
   @IsOptional() @IsString() @MaxLength(40) username?: string;
   @IsOptional() @IsString() @MaxLength(200) password?: string;
-  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @IsPhone() phone?: string;
   @IsOptional() @IsEmail({}, { message: 'البريد الإلكتروني غير صالح' }) email?: string;
   @IsOptional() @IsString() @MaxLength(30) nationalId?: string;
   @IsOptional() @IsString() @MaxLength(100) occupation?: string;
@@ -50,7 +51,7 @@ class GuardianDto {
 }
 class UpdateGuardianDto {
   @IsOptional() @IsString() @MaxLength(150) fullName?: string;
-  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @IsPhone() phone?: string;
   @IsOptional() @IsEmail() email?: string;
   @IsOptional() @IsString() @MaxLength(30) nationalId?: string;
   @IsOptional() @IsString() @MaxLength(100) occupation?: string;
@@ -163,7 +164,7 @@ export class PeopleService {
       ? {
           OR: [
             { user: { fullName: { contains: q.search, mode: 'insensitive' } } },
-            { user: { phone: { contains: q.search } } },
+            ...(phoneSearch(q.search) ? [{ user: { phone: { contains: phoneSearch(q.search) } } }] : []),
             { students: { some: { student: { fullName: { contains: q.search, mode: 'insensitive' } } } } },
           ],
         }

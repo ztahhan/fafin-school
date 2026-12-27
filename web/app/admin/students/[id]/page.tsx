@@ -9,6 +9,7 @@ import { SectionSelect } from '@/components/pickers';
 import { NotesList, StudentAttendance, StudentFull, StudentGrades, StudentInfo } from '@/components/student';
 import { StudentForm } from '@/components/student-form';
 import { TranscriptReport } from '@/components/reports';
+import { PhoneText } from '@/components/phone';
 import { Badge, Button, Card, DataState, Field, Input, Modal, PageHeader, SearchInput, Select, Tabs, Textarea } from '@/components/ui';
 
 export default function StudentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -185,7 +186,7 @@ function LinkGuardianModal({ studentId, onClose, onDone }: { studentId: string; 
           {(list.data?.items ?? []).map((g) => (
             <label key={g.id} className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm hover:bg-slate-50">
               <input type="radio" name="g" checked={picked === g.id} onChange={() => setPicked(g.id)} />
-              {g.user.fullName} <span className="text-xs text-slate-400" dir="ltr">{g.user.phone}</span>
+              {g.user.fullName} {g.user.phone && <span className="text-xs text-slate-400"><PhoneText value={g.user.phone} /></span>}
             </label>
           ))}
           {ds.length < 2 && <p className="p-3 text-sm text-slate-400">اكتب حرفين على الأقل للبحث. لإضافة ولي أمر جديد استخدم صفحة أولياء الأمور.</p>}
