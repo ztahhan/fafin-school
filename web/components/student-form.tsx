@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { GENDER_LABELS } from '@/lib/format';
@@ -30,7 +31,7 @@ export function StudentForm({ initial, onClose, onSaved }: { initial?: StudentFu
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
   const save = async () => {
-    if (!f.firstName || !f.fatherName || !f.lastName || !f.gender) return fb.error(new Error('يرجى تعبئة الحقول الإلزامية'));
+    if (!f.firstName || !f.fatherName || !f.lastName || !f.gender) return fb.error(new Error(tx('يرجى تعبئة الحقول الإلزامية')));
     setSaving(true);
     try {
       const body: Record<string, string | undefined> = {};
@@ -38,11 +39,11 @@ export function StudentForm({ initial, onClose, onSaved }: { initial?: StudentFu
       if (initial) {
         delete body.sectionId;
         await api.patch(`/students/${initial.id}`, body);
-        fb.success('تم حفظ تعديلات الطالب');
+        fb.success(tx('تم حفظ تعديلات الطالب'));
         onSaved(initial.id);
       } else {
         const r = await api.post<{ id: string; studentNumber: string }>('/students', body);
-        fb.success(`تمت إضافة الطالب برقم ${r.studentNumber}`);
+        fb.success(tx('تمت إضافة الطالب برقم {0}', r.studentNumber));
         onSaved(r.id);
       }
       onClose();
@@ -57,62 +58,62 @@ export function StudentForm({ initial, onClose, onSaved }: { initial?: StudentFu
     <Modal
       open
       onClose={onClose}
-      title={initial ? 'تعديل بيانات الطالب' : 'إضافة طالب جديد'}
+      title={initial ? tx('تعديل بيانات الطالب') : tx('إضافة طالب جديد')}
       size="lg"
       footer={
         <>
           <Button onClick={save} loading={saving}>
-            حفظ
+            {tx('حفظ')}
           </Button>
           <Button variant="secondary" onClick={onClose}>
-            إلغاء
+            {tx('إلغاء')}
           </Button>
         </>
       }
     >
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="الاسم الأول" required>
+        <Field label={tx('الاسم الأول')} required>
           <Input value={f.firstName} onChange={set('firstName')} />
         </Field>
-        <Field label="اسم الأب" required>
+        <Field label={tx('اسم الأب')} required>
           <Input value={f.fatherName} onChange={set('fatherName')} />
         </Field>
-        <Field label="الكنية" required>
+        <Field label={tx('الكنية')} required>
           <Input value={f.lastName} onChange={set('lastName')} />
         </Field>
-        <Field label="اسم الأم">
+        <Field label={tx('اسم الأم')}>
           <Input value={f.motherName} onChange={set('motherName')} />
         </Field>
-        <Field label="الجنس" required>
-          <Select value={f.gender} onChange={set('gender')} placeholder="اختر" options={Object.entries(GENDER_LABELS).map(([value, label]) => ({ value, label }))} />
+        <Field label={tx('الجنس')} required>
+          <Select value={f.gender} onChange={set('gender')} placeholder={tx('اختر')} options={Object.entries(GENDER_LABELS).map(([value, label]) => ({ value, label }))} />
         </Field>
-        <Field label="تاريخ الميلاد">
+        <Field label={tx('تاريخ الميلاد')}>
           <Input type="date" value={f.birthDate} onChange={set('birthDate')} />
         </Field>
-        <Field label="مكان الميلاد">
+        <Field label={tx('مكان الميلاد')}>
           <Input value={f.birthPlace} onChange={set('birthPlace')} />
         </Field>
-        <Field label="الجنسية">
+        <Field label={tx('الجنسية')}>
           <Input value={f.nationality} onChange={set('nationality')} />
         </Field>
-        <Field label="الرقم الوطني">
+        <Field label={tx('الرقم الوطني')}>
           <Input value={f.nationalId} onChange={set('nationalId')} dir="ltr" />
         </Field>
-        <Field label="الهاتف">
+        <Field label={tx('الهاتف')}>
           <PhoneInput value={f.phone} onChange={(phone) => setF({ ...f, phone })} className={inputCls} />
         </Field>
-        <Field label="العنوان" className="sm:col-span-2">
+        <Field label={tx('العنوان')} className="sm:col-span-2">
           <Input value={f.address} onChange={set('address')} />
         </Field>
-        <Field label="رقم الطالب" hint={initial ? undefined : 'يُولّد تلقائياً إن تُرك فارغاً'}>
+        <Field label={tx('رقم الطالب')} hint={initial ? undefined : tx('يُولّد تلقائياً إن تُرك فارغاً')}>
           <Input value={f.studentNumber} onChange={set('studentNumber')} dir="ltr" />
         </Field>
         {!initial && (
-          <Field label="الشعبة (السنة الحالية)" className="sm:col-span-2">
-            <SectionSelect value={f.sectionId} onChange={(v) => setF({ ...f, sectionId: v })} placeholder="بدون — يمكن التسجيل لاحقاً" />
+          <Field label={tx('الشعبة (السنة الحالية)')} className="sm:col-span-2">
+            <SectionSelect value={f.sectionId} onChange={(v) => setF({ ...f, sectionId: v })} placeholder={tx('بدون — يمكن التسجيل لاحقاً')} />
           </Field>
         )}
-        <Field label="ملاحظات صحية" className="sm:col-span-3">
+        <Field label={tx('ملاحظات صحية')} className="sm:col-span-3">
           <Textarea rows={2} value={f.healthNotes} onChange={set('healthNotes')} />
         </Field>
       </div>

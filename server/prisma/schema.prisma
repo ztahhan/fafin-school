@@ -1,5 +1,5 @@
 // =============================================================
-// مخطط قاعدة بيانات منصة مدرسة حرف
+// مخطط قاعدة بيانات منصة حرف التعليمية
 // =============================================================
 
 generator client {
@@ -97,7 +97,7 @@ enum AbsentScorePolicy {
 
 model SchoolSettings {
   id                Int               @id @default(1)
-  schoolName        String            @default("مدرسة حرف")
+  schoolName        String            @default("منصة حرف التعليمية")
   address           String?
   whatsapp          String?
   phone             String?

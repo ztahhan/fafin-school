@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
@@ -36,9 +37,9 @@ export function useSubjectTeacherMap() {
 
 /** شارة نقص/اكتمال عدد المعلمين المطلوب */
 export function StaffingBadge({ required, linked }: { required: number | null; linked: number }) {
-  if (required == null) return <span className="text-xs text-slate-400">غير محدد</span>;
-  if (linked < required) return <Badge color="red">ينقص {required - linked}</Badge>;
-  return <Badge color="green">مكتمل</Badge>;
+  if (required == null) return <span className="text-xs text-slate-400">{tx('غير محدد')}</span>;
+  if (linked < required) return <Badge color="red">{tx('ينقص {0}', required - linked)}</Badge>;
+  return <Badge color="green">{tx('مكتمل')}</Badge>;
 }
 
 /** تحديد معلمي مادة (معلم أو أكثر) */
@@ -70,24 +71,24 @@ export function SubjectTeachersModal({ subject, onClose, onSaved }: { subject: S
     <Modal
       open
       onClose={onClose}
-      title={`معلمو مادة ${subject.name}`}
+      title={tx('معلمو مادة {0}', subject.name)}
       size="lg"
       footer={
         <>
-          <Button onClick={save} loading={saving}>حفظ ({picked.size} معلم)</Button>
-          <Button variant="secondary" onClick={onClose}>إلغاء</Button>
+          <Button onClick={save} loading={saving}>{tx('حفظ ({0} معلم)', picked.size)}</Button>
+          <Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button>
         </>
       }
     >
       <p className="mb-3 text-sm text-slate-500">
-        حدّد المعلمين المعتمدين لتدريس هذه المادة. لا يمكن إسناد المادة في أي شعبة إلا لمعلم معتمد لها، ولا يُلغى اعتماد معلم ما دام مسنداً للمادة في السنة الحالية.
-        {subject.requiredTeachers != null && <> العدد المطلوب: <b>{subject.requiredTeachers}</b>.</>}
+        {tx('حدّد المعلمين المعتمدين لتدريس هذه المادة. لا يمكن إسناد المادة في أي شعبة إلا لمعلم معتمد لها، ولا يُلغى اعتماد معلم ما دام مسنداً للمادة في السنة الحالية.')}
+        {subject.requiredTeachers != null && <> {tx('العدد المطلوب:')} <b>{subject.requiredTeachers}</b>.</>}
       </p>
-      <SearchInput value={search} onChange={setSearch} placeholder="بحث بالاسم أو الاختصاص…" className="mb-3" />
+      <SearchInput value={search} onChange={setSearch} placeholder={tx('بحث بالاسم أو الاختصاص…')} className="mb-3" />
       {teachers.loading ? (
         <Loading />
       ) : list.length === 0 ? (
-        <Empty text="لا يوجد معلمون" />
+        <Empty text={tx('لا يوجد معلمون')} />
       ) : (
         <div className="grid max-h-96 gap-1 overflow-y-auto sm:grid-cols-2">
           {list.map((t) => (
@@ -109,7 +110,7 @@ export function SubjectTeachersModal({ subject, onClose, onSaved }: { subject: S
         </div>
       )}
       {archivedLinked.length > 0 && (
-        <p className="mt-3 text-xs text-slate-500">معلمون مؤرشفون مرتبطون بالمادة: {archivedLinked.map((t) => t.teacher.user.fullName).join('، ')}</p>
+        <p className="mt-3 text-xs text-slate-500">{tx('معلمون مؤرشفون مرتبطون بالمادة: {0}', archivedLinked.map((t) => t.teacher.user.fullName).join(tx('، ')))}</p>
       )}
     </Modal>
   );
@@ -131,7 +132,7 @@ export function TeacherSubjectsModal({ teacherId, teacherName, onClose, onSaved 
     setSaving(true);
     try {
       await api.put(`/teachers/${teacherId}/subjects`, { subjectIds: [...picked] });
-      fb.success('تم تحديث مواد المعلم');
+      fb.success(tx('تم تحديث مواد المعلم'));
       onSaved();
       onClose();
     } catch (e) {
@@ -145,15 +146,15 @@ export function TeacherSubjectsModal({ teacherId, teacherName, onClose, onSaved 
     <Modal
       open
       onClose={onClose}
-      title={`مواد ${teacherName}`}
+      title={tx('مواد {0}', teacherName)}
       footer={
         <>
-          <Button onClick={save} loading={saving} disabled={!picked}>حفظ</Button>
-          <Button variant="secondary" onClick={onClose}>إلغاء</Button>
+          <Button onClick={save} loading={saving} disabled={!picked}>{tx('حفظ')}</Button>
+          <Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button>
         </>
       }
     >
-      <p className="mb-3 text-sm text-slate-500">المواد التي يمكن إسنادها لهذا المعلم في الشعب.</p>
+      <p className="mb-3 text-sm text-slate-500">{tx('المواد التي يمكن إسنادها لهذا المعلم في الشعب.')}</p>
       {!picked || subjects.loading ? (
         <Loading />
       ) : (
@@ -171,7 +172,7 @@ export function TeacherSubjectsModal({ teacherId, teacherName, onClose, onSaved 
                 }}
               />
               <span className="flex-1">{s.name}</span>
-              <span className="text-xs text-slate-400">{s.stats.linkedTeachers} معلم</span>
+              <span className="text-xs text-slate-400">{tx('{0} معلم', s.stats.linkedTeachers)}</span>
             </label>
           ))}
         </div>

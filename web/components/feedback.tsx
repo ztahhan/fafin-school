@@ -1,4 +1,5 @@
 'use client';
+import { tr, tx } from '@/lib/i18n';
 import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
 import { createContext, ReactNode, useCallback, useContext, useRef, useState } from 'react';
 import { Button, Field, Modal, Textarea } from './ui';
@@ -37,11 +38,11 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback((text: string, kind: ToastKind = 'info') => {
     const id = nextId.current++;
-    setToasts((t) => [...t, { id, kind, text }]);
+    setToasts((t) => [...t, { id, kind, text: tr(text) }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 6000 : 3500);
   }, []);
   const success = useCallback((text: string) => toast(text, 'success'), [toast]);
-  const error = useCallback((e: unknown) => toast(e instanceof ApiError || e instanceof Error ? e.message : 'حدث خطأ غير متوقع', 'error'), [toast]);
+  const error = useCallback((e: unknown) => toast(e instanceof ApiError || e instanceof Error ? e.message : tx('حدث خطأ غير متوقع'), 'error'), [toast]);
   const confirm = useCallback((o: ConfirmOpts) => {
     setReason('');
     setConfirmState(o);
@@ -58,7 +59,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={{ toast, success, error, confirm }}>
       {children}
-      <div className="no-print fixed bottom-4 left-4 z-[60] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2" aria-live="polite">
+      <div className="no-print fixed bottom-4 end-4 z-[60] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-lg">
             {icons[t.kind]}
@@ -74,10 +75,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         footer={
           <>
             <Button variant={confirmState?.danger ? 'danger' : 'primary'} disabled={reason.trim().length < minLen} onClick={() => close({ reason: reason.trim() || undefined })}>
-              {confirmState?.confirmText ?? 'تأكيد'}
+              {confirmState?.confirmText ?? tx('تأكيد')}
             </Button>
             <Button variant="secondary" onClick={() => close(false)}>
-              إلغاء
+              {tx('إلغاء')}
             </Button>
           </>
         }
@@ -87,7 +88,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           <div className="flex-1 text-sm text-slate-600">{confirmState?.message}</div>
         </div>
         {confirmState?.reason && (
-          <Field label={confirmState.reason.label} required className="mt-4" hint={minLen ? `${minLen} أحرف على الأقل` : undefined}>
+          <Field label={confirmState.reason.label} required className="mt-4" hint={minLen ? tx('{0} أحرف على الأقل', minLen) : undefined}>
             <Textarea value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
           </Field>
         )}
@@ -98,6 +99,6 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 
 export function useFeedback() {
   const c = useContext(Ctx);
-  if (!c) throw new Error('FeedbackProvider مفقود');
+  if (!c) throw new Error(tx('FeedbackProvider مفقود'));
   return c;
 }

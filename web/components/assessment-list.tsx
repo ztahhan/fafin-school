@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -39,17 +40,17 @@ export function AssessmentList({ base, defaultStatus = '', options }: { base: st
   return (
     <Card padded={false}>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
-        <Select className="w-44" value={status} onChange={(e) => setStatus(e.target.value)} placeholder="كل الحالات" options={Object.entries(ASSESSMENT_STATUS).map(([value, label]) => ({ value, label }))} />
-        <TermSelect className="w-40" value={termId} onChange={setTermId} placeholder="كل الفصول" />
+        <Select className="w-44" value={status} onChange={(e) => setStatus(e.target.value)} placeholder={tx('كل الحالات')} options={Object.entries(ASSESSMENT_STATUS).map(([value, label]) => ({ value, label }))} />
+        <TermSelect className="w-40" value={termId} onChange={setTermId} placeholder={tx('كل الفصول')} />
         {me.role === 'ADMIN' ? (
-          <SectionSelect className="w-52" value={sectionId} onChange={setSectionId} placeholder="كل الشعب" />
+          <SectionSelect className="w-52" value={sectionId} onChange={setSectionId} placeholder={tx('كل الشعب')} />
         ) : (
-          options && <Select className="w-64" value={ssId} onChange={(e) => setSsId(e.target.value)} placeholder="كل المواد والشعب" options={options.map((o) => ({ value: o.id, label: o.label }))} />
+          options && <Select className="w-64" value={ssId} onChange={(e) => setSsId(e.target.value)} placeholder={tx('كل المواد والشعب')} options={options.map((o) => ({ value: o.id, label: o.label }))} />
         )}
         <div className="flex-1" />
         {canCreate && (
           <Button onClick={() => setCreating(true)}>
-            <Plus className="h-4 w-4" /> تقييم جديد
+            <Plus className="h-4 w-4" /> {tx('تقييم جديد')}
           </Button>
         )}
       </div>
@@ -58,15 +59,15 @@ export function AssessmentList({ base, defaultStatus = '', options }: { base: st
           <Table>
             <thead>
               <tr>
-                <Th>التقييم</Th>
-                <Th>المادة</Th>
-                <Th>الشعبة</Th>
-                <Th>الفصل</Th>
-                <Th>التاريخ</Th>
-                <Th>العلامة / الوزن</Th>
-                {me.role === 'ADMIN' && <Th>الأستاذ</Th>}
-                <Th>المدخلة</Th>
-                <Th>الحالة</Th>
+                <Th>{tx('التقييم')}</Th>
+                <Th>{tx('المادة')}</Th>
+                <Th>{tx('الشعبة')}</Th>
+                <Th>{tx('الفصل')}</Th>
+                <Th>{tx('التاريخ')}</Th>
+                <Th>{tx('العلامة / الوزن')}</Th>
+                {me.role === 'ADMIN' && <Th>{tx('الأستاذ')}</Th>}
+                <Th>{tx('المدخلة')}</Th>
+                <Th>{tx('الحالة')}</Th>
               </tr>
             </thead>
             <tbody>

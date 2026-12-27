@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -33,10 +34,10 @@ function Students() {
   const q = useApi<{ items: Row[]; total: number; page: number; pageSize: number }>(`/students${qs({ sectionId, search: ds, page, pageSize: 50 })}`);
   return (
     <div>
-      <PageHeader title="طلابي" subtitle="طلاب الشعب التي تدرّسها فقط" />
+      <PageHeader title={tx('طلابي')} subtitle={tx('طلاب الشعب التي تدرّسها فقط')} />
       <Card padded={false}>
         <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
-          <SectionSelect className="w-56" value={sectionId} onChange={(v) => { setSectionId(v); setPage(1); }} placeholder="كل شعبي" />
+          <SectionSelect className="w-56" value={sectionId} onChange={(v) => { setSectionId(v); setPage(1); }} placeholder={tx('كل شعبي')} />
           <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} className="w-64" />
         </div>
         <DataState {...q} empty={(d) => d.items.length === 0}>
@@ -45,10 +46,10 @@ function Students() {
               <Table>
                 <thead>
                   <tr>
-                    <Th>الطالب</Th>
-                    <Th>الرقم</Th>
-                    <Th>الجنس</Th>
-                    <Th>الشعبة</Th>
+                    <Th>{tx('الطالب')}</Th>
+                    <Th>{tx('الرقم')}</Th>
+                    <Th>{tx('الجنس')}</Th>
+                    <Th>{tx('الشعبة')}</Th>
                   </tr>
                 </thead>
                 <tbody>

@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCheck, Save } from 'lucide-react';
 import { api, qs } from '@/lib/api';
@@ -55,7 +56,7 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
         sectionSubjectId: q.data?.timetableEntry?.sectionSubjectId,
         records: Object.entries(rows).map(([studentId, r]) => ({ studentId, status: r.status, note: r.note || undefined })),
       });
-      fb.success('تم حفظ الحضور والغياب وإشعار أولياء أمور الغائبين');
+      fb.success(tx('تم حفظ الحضور والغياب وإشعار أولياء أمور الغائبين'));
       q.reload();
     } catch (e) {
       fb.error(e);
@@ -68,20 +69,20 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
     <div className="space-y-4">
       <Card>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="الشعبة">
+          <Field label={tx('الشعبة')}>
             <SectionSelect value={sectionId} onChange={setSectionId} />
           </Field>
-          <Field label="التاريخ">
+          <Field label={tx('التاريخ')}>
             <Input type="date" value={date} max={isoDate()} onChange={(e) => setDate(e.target.value)} />
           </Field>
-          <Field label="الحصة">
-            <Select value={periodNo} onChange={(e) => setPeriodNo(e.target.value)} options={(periods.data ?? []).map((p) => ({ value: String(p.number), label: `الحصة ${p.number} (${p.startTime} - ${p.endTime})` }))} />
+          <Field label={tx('الحصة')}>
+            <Select value={periodNo} onChange={(e) => setPeriodNo(e.target.value)} options={(periods.data ?? []).map((p) => ({ value: String(p.number), label: tx('الحصة {0} ({1} - {2})', p.number, p.startTime, p.endTime) }))} />
           </Field>
         </div>
       </Card>
       {!path ? (
         <Card>
-          <Empty text="اختر الشعبة والتاريخ والحصة لعرض قائمة الطلاب" />
+          <Empty text={tx('اختر الشعبة والتاريخ والحصة لعرض قائمة الطلاب')} />
         </Card>
       ) : (
         <DataState {...q}>
@@ -90,17 +91,17 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
               padded={false}
               title={
                 <span>
-                  {sectionLabel(d.section)} — {fmtDate(date)} — الحصة {periodNo}
-                  {d.timetableEntry && <span className="mr-2 text-sm font-normal text-slate-500">({d.timetableEntry.sectionSubject.subject.name} · {d.timetableEntry.teacher.user.fullName})</span>}
+                  {tx('{0} — {1} — الحصة {2}', sectionLabel(d.section), fmtDate(date), periodNo)}
+                  {d.timetableEntry && <span className="ms-2 text-sm font-normal text-slate-500">({d.timetableEntry.sectionSubject.subject.name} · {d.timetableEntry.teacher.user.fullName})</span>}
                 </span>
               }
               actions={
                 <>
                   <Button variant="secondary" size="sm" onClick={() => setRows(Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, { ...v, status: 'PRESENT' }])))}>
-                    <CheckCheck className="h-4 w-4" /> الكل حاضر
+                    <CheckCheck className="h-4 w-4" /> {tx('الكل حاضر')}
                   </Button>
                   <Button onClick={save} loading={saving} disabled={!d.students.length}>
-                    <Save className="h-4 w-4" /> حفظ الحضور
+                    <Save className="h-4 w-4" /> {tx('حفظ الحضور')}
                   </Button>
                 </>
               }
@@ -108,10 +109,10 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
               <div className="flex flex-wrap gap-2 border-b border-slate-100 px-4 py-2 text-xs">
                 {d.session ? (
                   <Badge color="green">
-                    مسجل مسبقاً بواسطة {d.session.takenBy?.fullName} — {fmtDateTime(d.session.updatedAt)} (الحفظ يحدّث السجل نفسه دون تكرار)
+                    {tx('مسجل مسبقاً بواسطة {0} — {1} (الحفظ يحدّث السجل نفسه دون تكرار)', d.session.takenBy?.fullName, fmtDateTime(d.session.updatedAt))}
                   </Badge>
                 ) : (
-                  <Badge color="amber">لم يُسجل الحضور لهذه الحصة بعد</Badge>
+                  <Badge color="amber">{tx('لم يُسجل الحضور لهذه الحصة بعد')}</Badge>
                 )}
                 {Object.entries(counts).map(([k, v]) => (
                   <Badge key={k}>
@@ -120,15 +121,15 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
                 ))}
               </div>
               {d.students.length === 0 ? (
-                <Empty text="لا يوجد طلاب في هذه الشعبة" />
+                <Empty text={tx('لا يوجد طلاب في هذه الشعبة')} />
               ) : (
                 <Table>
                   <thead>
                     <tr>
                       <Th className="w-10">#</Th>
-                      <Th>الطالب</Th>
-                      <Th>الحالة</Th>
-                      <Th>ملاحظة</Th>
+                      <Th>{tx('الطالب')}</Th>
+                      <Th>{tx('الحالة')}</Th>
+                      <Th>{tx('ملاحظة')}</Th>
                     </tr>
                   </thead>
                   <tbody>
@@ -153,7 +154,7 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
                             </div>
                           </Td>
                           <Td>
-                            <Input value={r.note} onChange={(e) => setRows({ ...rows, [s.id]: { ...r, note: e.target.value } })} placeholder="اختياري" className="min-w-[140px]" />
+                            <Input value={r.note} onChange={(e) => setRows({ ...rows, [s.id]: { ...r, note: e.target.value } })} placeholder={tx('اختياري')} className="min-w-[140px]" />
                           </Td>
                         </tr>
                       );
@@ -182,20 +183,20 @@ export function AttendanceSessions({ onOpen }: { onOpen: (s: SessionRow) => void
   const [sectionId, setSectionId] = useState('');
   const q = useApi<SessionRow[]>(`/attendance/sessions${qs({ sectionId })}`);
   return (
-    <Card padded={false} title="جلسات الحضور المسجلة (آخر أسبوعين)" actions={<SectionSelect value={sectionId} onChange={setSectionId} placeholder="كل الشعب" className="w-56" />}>
+    <Card padded={false} title={tx('جلسات الحضور المسجلة (آخر أسبوعين)')} actions={<SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل الشعب')} className="w-56" />}>
       <DataState {...q} empty={(d) => d.length === 0}>
         {(rows) => (
           <Table>
             <thead>
               <tr>
-                <Th>التاريخ</Th>
-                <Th>الحصة</Th>
-                <Th>الشعبة</Th>
-                <Th>المادة</Th>
-                <Th>سجّلها</Th>
-                <Th>الطلاب</Th>
-                <Th>غياب</Th>
-                <Th>تأخر</Th>
+                <Th>{tx('التاريخ')}</Th>
+                <Th>{tx('الحصة')}</Th>
+                <Th>{tx('الشعبة')}</Th>
+                <Th>{tx('المادة')}</Th>
+                <Th>{tx('سجّلها')}</Th>
+                <Th>{tx('الطلاب')}</Th>
+                <Th>{tx('غياب')}</Th>
+                <Th>{tx('تأخر')}</Th>
                 <Th />
               </tr>
             </thead>
@@ -212,7 +213,7 @@ export function AttendanceSessions({ onOpen }: { onOpen: (s: SessionRow) => void
                   <Td className="tabular text-amber-600">{s.counts.late}</Td>
                   <Td>
                     <Button size="sm" variant="secondary" onClick={() => onOpen(s)}>
-                      فتح / تعديل
+                      {tx('فتح / تعديل')}
                     </Button>
                   </Td>
                 </tr>

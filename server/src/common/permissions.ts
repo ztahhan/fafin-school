@@ -21,7 +21,7 @@ export const PERMISSIONS = {
   'classes.manage': { group: 'الصفوف والمواد', label: 'إدارة الصفوف والشعب' },
   'subjects.manage': { group: 'الصفوف والمواد', label: 'إدارة المواد' },
   'assignments.manage': { group: 'الصفوف والمواد', label: 'توزيع الأساتذة' },
-  'timetable.view': { group: 'الجدول', label: 'عرض الجدول المدرسي' },
+  'timetable.view': { group: 'الجدول', label: 'عرض الجدول الدراسي' },
   'timetable.manage': { group: 'الجدول', label: 'إنشاء وتعديل الجدول' },
   'assessments.view': { group: 'العلامات', label: 'عرض التقييمات والعلامات' },
   'assessments.manage': { group: 'العلامات', label: 'إنشاء التقييمات' },
@@ -41,7 +41,7 @@ export const PERMISSIONS = {
   'reports.export': { group: 'التقارير', label: 'تصدير التقارير' },
   'users.manage': { group: 'النظام', label: 'إدارة الحسابات' },
   'permissions.manage': { group: 'النظام', label: 'إدارة الصلاحيات' },
-  'settings.manage': { group: 'النظام', label: 'إعدادات المدرسة والسنوات' },
+  'settings.manage': { group: 'النظام', label: 'إعدادات المنصة والسنوات' },
   'audit.view': { group: 'النظام', label: 'عرض سجل العمليات' },
 } as const;
 

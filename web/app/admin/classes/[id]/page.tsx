@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { use, useState } from 'react';
 import { CalendarDays, Pencil, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
@@ -70,34 +71,34 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
           <div className="space-y-4">
             <PageHeader
               back="/admin/classes"
-              title={`${s.gradeLevel.name} — الشعبة ${s.name}`}
-              subtitle={`السنة ${s.year.name} · مربي الصف: ${s.homeroomTeacher?.user.fullName ?? 'غير محدد'}${s.room ? ` · القاعة ${s.room}` : ''}`}
+              title={tx('{0} — الشعبة {1}', s.gradeLevel.name, s.name)}
+              subtitle={tx('السنة {0} · مربي الصف: {1}{2}', s.year.name, s.homeroomTeacher?.user.fullName ?? tx('غير محدد'), s.room ? tx(' · القاعة {0}', s.room) : '')}
               actions={
                 <>
                   <LinkButton href={`/admin/timetable?section=${s.id}`}>
-                    <CalendarDays className="h-4 w-4" /> جدول الشعبة
+                    <CalendarDays className="h-4 w-4" /> {tx('جدول الشعبة')}
                   </LinkButton>
                   {manage && (
                     <Button variant="secondary" onClick={() => setEditing(true)}>
-                      <Pencil className="h-4 w-4" /> تعديل
+                      <Pencil className="h-4 w-4" /> {tx('تعديل')}
                     </Button>
                   )}
                 </>
               }
             />
-            {!writable && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">السنة مؤرشفة: للعرض فقط.</div>}
+            {!writable && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{tx('السنة مؤرشفة: للعرض فقط.')}</div>}
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <StatCard label="الطلاب" value={`${s._count.enrollments} / ${s.capacity}`} />
-              <StatCard label="المواد" value={s.subjects.length} color="blue" />
-              <StatCard label="الحصص الأسبوعية" value={s.subjects.reduce((a, x) => a + x.weeklyPeriods, 0)} color="purple" />
-              <StatCard label="مواد بلا أستاذ" value={s.subjects.filter((x) => x.assignments.length === 0).length} color="amber" />
+              <StatCard label={tx('الطلاب')} value={`${s._count.enrollments} / ${s.capacity}`} />
+              <StatCard label={tx('المواد')} value={s.subjects.length} color="blue" />
+              <StatCard label={tx('الحصص الأسبوعية')} value={s.subjects.reduce((a, x) => a + x.weeklyPeriods, 0)} color="purple" />
+              <StatCard label={tx('مواد بلا أستاذ')} value={s.subjects.filter((x) => x.assignments.length === 0).length} color="amber" />
             </div>
             <Tabs
               value={tab}
               onChange={setTab}
               tabs={[
-                { value: 'subjects', label: 'المواد والأساتذة' },
-                { value: 'students', label: `الطلاب (${s._count.enrollments})` },
+                { value: 'subjects', label: tx('المواد والأساتذة') },
+                { value: 'students', label: tx('الطلاب ({0})', s._count.enrollments) },
               ]}
             />
             {tab === 'subjects' && (
@@ -106,24 +107,24 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
                 actions={
                   manage && (
                     <div className="flex gap-2">
-                      <Button size="sm" variant="secondary" onClick={() => run(() => api.post(`/sections/${s.id}/sync-subjects`), 'تمت المزامنة')}>
-                        <RefreshCw className="h-3.5 w-3.5" /> مزامنة مع منهاج الصف
+                      <Button size="sm" variant="secondary" onClick={() => run(() => api.post(`/sections/${s.id}/sync-subjects`), tx('تمت المزامنة'))}>
+                        <RefreshCw className="h-3.5 w-3.5" /> {tx('مزامنة مع منهاج الصف')}
                       </Button>
                       <Button size="sm" onClick={() => setAddSubject(true)}>
-                        <Plus className="h-3.5 w-3.5" /> إضافة مادة
+                        <Plus className="h-3.5 w-3.5" /> {tx('إضافة مادة')}
                       </Button>
                     </div>
                   )
                 }
-                title="مواد الشعبة"
+                title={tx('مواد الشعبة')}
               >
                 <Table>
                   <thead>
                     <tr>
-                      <Th>المادة</Th>
-                      <Th>الحصص الأسبوعية</Th>
-                      <Th>المعامل</Th>
-                      <Th>الأستاذ</Th>
+                      <Th>{tx('المادة')}</Th>
+                      <Th>{tx('الحصص الأسبوعية')}</Th>
+                      <Th>{tx('المعامل')}</Th>
+                      <Th>{tx('الأستاذ')}</Th>
                       <Th />
                     </tr>
                   </thead>
@@ -151,12 +152,12 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
                         <Td>
                           {ss.assignments.length ? (
                             ss.assignments.map((a) => (
-                              <Link key={a.id} href={`/admin/teachers/${a.teacher.id}`} className="ml-2 text-brand-700 hover:underline">
+                              <Link key={a.id} href={`/admin/teachers/${a.teacher.id}`} className="me-2 text-brand-700 hover:underline">
                                 {a.teacher.user.fullName}
                               </Link>
                             ))
                           ) : (
-                            <Badge color="amber">غير مسندة</Badge>
+                            <Badge color="amber">{tx('غير مسندة')}</Badge>
                           )}
                         </Td>
                         <Td>
@@ -164,26 +165,26 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
                             <div className="flex gap-1">
                               {rowEdit?.id === ss.id ? (
                                 <>
-                                  <Button size="sm" onClick={() => run(() => api.patch(`/section-subjects/${ss.id}`, { weeklyPeriods: rowEdit.weeklyPeriods, coefficient: rowEdit.coefficient }), 'تم الحفظ').then(() => setRowEdit(null))} aria-label="حفظ">
+                                  <Button size="sm" onClick={() => run(() => api.patch(`/section-subjects/${ss.id}`, { weeklyPeriods: rowEdit.weeklyPeriods, coefficient: rowEdit.coefficient }), tx('تم الحفظ')).then(() => setRowEdit(null))} aria-label={tx('حفظ')}>
                                     <Save className="h-3.5 w-3.5" />
                                   </Button>
-                                  <Button size="sm" variant="ghost" onClick={() => setRowEdit(null)} aria-label="إلغاء">
+                                  <Button size="sm" variant="ghost" onClick={() => setRowEdit(null)} aria-label={tx('إلغاء')}>
                                     <X className="h-3.5 w-3.5" />
                                   </Button>
                                 </>
                               ) : (
                                 <>
-                                  <Button size="sm" variant="ghost" onClick={() => setRowEdit({ id: ss.id, weeklyPeriods: ss.weeklyPeriods, coefficient: ss.coefficient })} aria-label="تعديل">
+                                  <Button size="sm" variant="ghost" onClick={() => setRowEdit({ id: ss.id, weeklyPeriods: ss.weeklyPeriods, coefficient: ss.coefficient })} aria-label={tx('تعديل')}>
                                     <Pencil className="h-3.5 w-3.5" />
                                   </Button>
                                   <Button
                                     size="sm"
                                     variant="ghost"
                                     className="text-red-600"
-                                    aria-label="إزالة"
+                                    aria-label={tx('إزالة')}
                                     onClick={async () => {
-                                      if (!(await fb.confirm({ title: 'إزالة المادة', message: `إزالة ${ss.subject.name} من الشعبة؟ لا يمكن إزالة مادة لها تقييمات أو واجبات.`, danger: true, confirmText: 'إزالة' }))) return;
-                                      run(() => api.del(`/section-subjects/${ss.id}`), 'تمت الإزالة');
+                                      if (!(await fb.confirm({ title: tx('إزالة المادة'), message: tx('إزالة {0} من الشعبة؟ لا يمكن إزالة مادة لها تقييمات أو واجبات.', ss.subject.name), danger: true, confirmText: tx('إزالة') }))) return;
+                                      run(() => api.del(`/section-subjects/${ss.id}`), tx('تمت الإزالة'));
                                     }}
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
@@ -199,23 +200,23 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
                 </Table>
                 {can('assignments.manage') && (
                   <div className="border-t border-slate-100 p-3 text-sm">
-                    لإسناد الأساتذة إلى المواد استخدم صفحة <Link href={`/admin/assignments?section=${s.id}`} className="font-medium text-brand-700 hover:underline">توزيع المعلمين والمهام</Link>.
+                    {tx('لإسناد الأساتذة إلى المواد استخدم صفحة')} <Link href={`/admin/assignments?section=${s.id}`} className="font-medium text-brand-700 hover:underline">{tx('توزيع المعلمين والمهام')}</Link>.
                   </div>
                 )}
               </Card>
             )}
             {tab === 'students' && (
-              <Card padded={false} title="طلاب الشعبة" actions={can('students.manage') && writable && <Button size="sm" onClick={() => setEnrollOpen(true)}><Plus className="h-3.5 w-3.5" /> تسجيل طلاب</Button>}>
+              <Card padded={false} title={tx('طلاب الشعبة')} actions={can('students.manage') && writable && <Button size="sm" onClick={() => setEnrollOpen(true)}><Plus className="h-3.5 w-3.5" /> {tx('تسجيل طلاب')}</Button>}>
                 <DataState {...students} empty={(d) => d.length === 0}>
                   {(rows) => (
                     <Table>
                       <thead>
                         <tr>
                           <Th>#</Th>
-                          <Th>الطالب</Th>
-                          <Th>الرقم</Th>
-                          <Th>الجنس</Th>
-                          <Th>الحالة</Th>
+                          <Th>{tx('الطالب')}</Th>
+                          <Th>{tx('الرقم')}</Th>
+                          <Th>{tx('الجنس')}</Th>
+                          <Th>{tx('الحالة')}</Th>
                         </tr>
                       </thead>
                       <tbody>
@@ -269,7 +270,7 @@ function AddSubject({ sectionId, options, onClose, onSaved }: { sectionId: strin
   const save = async () => {
     try {
       await api.post(`/sections/${sectionId}/subjects`, f);
-      fb.success('تمت إضافة المادة للشعبة');
+      fb.success(tx('تمت إضافة المادة للشعبة'));
       onSaved();
       onClose();
     } catch (e) {
@@ -277,15 +278,15 @@ function AddSubject({ sectionId, options, onClose, onSaved }: { sectionId: strin
     }
   };
   return (
-    <Modal open onClose={onClose} title="إضافة مادة للشعبة" footer={<><Button onClick={save} disabled={!f.subjectId}>إضافة</Button><Button variant="secondary" onClick={onClose}>إلغاء</Button></>}>
+    <Modal open onClose={onClose} title={tx('إضافة مادة للشعبة')} footer={<><Button onClick={save} disabled={!f.subjectId}>{tx('إضافة')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="المادة" required className="sm:col-span-3">
-          <Select value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })} placeholder="اختر المادة" options={options.map((o) => ({ value: o.id, label: o.name }))} />
+        <Field label={tx('المادة')} required className="sm:col-span-3">
+          <Select value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })} placeholder={tx('اختر المادة')} options={options.map((o) => ({ value: o.id, label: o.name }))} />
         </Field>
-        <Field label="الحصص الأسبوعية">
+        <Field label={tx('الحصص الأسبوعية')}>
           <Input type="number" min={0} max={20} value={f.weeklyPeriods} onChange={(e) => setF({ ...f, weeklyPeriods: Number(e.target.value) })} />
         </Field>
-        <Field label="المعامل">
+        <Field label={tx('المعامل')}>
           <Input type="number" step="0.5" min={0} max={10} value={f.coefficient} onChange={(e) => setF({ ...f, coefficient: Number(e.target.value) })} />
         </Field>
       </div>
@@ -311,22 +312,22 @@ function EnrollModal({ sectionId, yearName, onClose, onSaved }: { sectionId: str
     }
   };
   return (
-    <Modal open onClose={onClose} title="تسجيل طلاب في الشعبة" size="lg" footer={<><Button onClick={save} loading={saving} disabled={!picked.length}>تسجيل ({picked.length})</Button><Button variant="secondary" onClick={onClose}>إلغاء</Button></>}>
+    <Modal open onClose={onClose} title={tx('تسجيل طلاب في الشعبة')} size="lg" footer={<><Button onClick={save} loading={saving} disabled={!picked.length}>{tx('تسجيل ({0})', picked.length)}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="space-y-3">
-        <p className="text-sm text-slate-500">ابحث عن الطلاب وأضفهم. الطالب المسجل في شعبة أخرى في سنة {yearName} سيُنقل إلى هذه الشعبة.</p>
+        <p className="text-sm text-slate-500">{tx('ابحث عن الطلاب وأضفهم. الطالب المسجل في شعبة أخرى في سنة {0} سيُنقل إلى هذه الشعبة.', yearName)}</p>
         <StudentPicker exclude={picked.map((p) => p.id)} onPick={(s) => setPicked([...picked, s])} />
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {picked.map((p) => (
             <li key={p.id} className="flex items-center justify-between px-3 py-2 text-sm">
               <span>
-                {p.fullName} {p.section && <span className="text-xs text-amber-700">(حالياً: {p.section.gradeLevel.name} {p.section.name})</span>}
+                {p.fullName} {p.section && <span className="text-xs text-amber-700">{tx('(حالياً: {0} {1})', p.section.gradeLevel.name, p.section.name)}</span>}
               </span>
-              <button onClick={() => setPicked(picked.filter((x) => x.id !== p.id))} className="text-red-500" aria-label="إزالة">
+              <button onClick={() => setPicked(picked.filter((x) => x.id !== p.id))} className="text-red-500" aria-label={tx('إزالة')}>
                 <X className="h-4 w-4" />
               </button>
             </li>
           ))}
-          {!picked.length && <li className="px-3 py-4 text-center text-sm text-slate-400">لم يُختر أي طالب</li>}
+          {!picked.length && <li className="px-3 py-4 text-center text-sm text-slate-400">{tx('لم يُختر أي طالب')}</li>}
         </ul>
       </div>
     </Modal>

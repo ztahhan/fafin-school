@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { use, useState } from 'react';
 import { Archive, KeyRound, ListChecks, Pencil, RotateCcw } from 'lucide-react';
 import { TeacherAssignModal, TeacherAssignments } from '@/components/teacher-assign';
@@ -40,18 +41,18 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
           <PageHeader
             back="/admin/teachers"
             title={t.user.fullName}
-            subtitle={`${t.specialization ?? ''} · اسم المستخدم: ${t.user.username}`}
+            subtitle={tx('{0} · اسم المستخدم: {1}', t.specialization ?? '', t.user.username)}
             actions={
               can('teachers.manage') && (
                 <>
                   <Button variant="secondary" onClick={() => setEditing(true)}>
-                    <Pencil className="h-4 w-4" /> تعديل
+                    <Pencil className="h-4 w-4" /> {tx('تعديل')}
                   </Button>
                   {can('users.manage') && (
                     <Button
                       variant="secondary"
                       onClick={async () => {
-                        if (!(await fb.confirm({ title: 'إعادة تعيين كلمة المرور', message: 'ستُنشأ كلمة مرور مؤقتة وتُنهى جميع جلسات الأستاذ الحالية.' }))) return;
+                        if (!(await fb.confirm({ title: tx('إعادة تعيين كلمة المرور'), message: tx('ستُنشأ كلمة مرور مؤقتة وتُنهى جميع جلسات الأستاذ الحالية.') }))) return;
                         try {
                           setCreds(await api.post<{ username: string; tempPassword: string }>(`/users/${t.user.id}/reset-password`));
                         } catch (e) {
@@ -59,7 +60,7 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
                         }
                       }}
                     >
-                      <KeyRound className="h-4 w-4" /> إعادة تعيين كلمة المرور
+                      <KeyRound className="h-4 w-4" /> {tx('إعادة تعيين كلمة المرور')}
                     </Button>
                   )}
                   <Button
@@ -67,7 +68,7 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
                     className={t.archivedAt ? '' : 'text-red-600'}
                     onClick={async () => {
                       const archive = !t.archivedAt;
-                      if (!(await fb.confirm({ title: archive ? 'أرشفة الأستاذ' : 'استعادة الأستاذ', message: archive ? 'سيُوقف حساب الأستاذ مع الاحتفاظ بجميع بياناته وعلاماته.' : 'سيُعاد تفعيل حساب الأستاذ.', danger: archive }))) return;
+                      if (!(await fb.confirm({ title: archive ? tx('أرشفة الأستاذ') : tx('استعادة الأستاذ'), message: archive ? tx('سيُوقف حساب الأستاذ مع الاحتفاظ بجميع بياناته وعلاماته.') : tx('سيُعاد تفعيل حساب الأستاذ.'), danger: archive }))) return;
                       try {
                         const r = await api.post<{ message: string }>(`/teachers/${id}/${archive ? 'archive' : 'restore'}`);
                         fb.success(r.message);
@@ -77,35 +78,35 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
                       }
                     }}
                   >
-                    {t.archivedAt ? <RotateCcw className="h-4 w-4" /> : <Archive className="h-4 w-4" />} {t.archivedAt ? 'استعادة' : 'أرشفة'}
+                    {t.archivedAt ? <RotateCcw className="h-4 w-4" /> : <Archive className="h-4 w-4" />} {t.archivedAt ? tx('استعادة') : tx('أرشفة')}
                   </Button>
                 </>
               )
             }
           />
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <StatCard label="إسنادات" value={t.assignments.length} />
-            <StatCard label="حصص أسبوعية" value={t._count.timetable} color="blue" />
-            <StatCard label="تقييمات" value={t._count.assessments} color="purple" />
-            <StatCard label="واجبات" value={t._count.homework} color="amber" />
+            <StatCard label={tx('إسنادات')} value={t.assignments.length} />
+            <StatCard label={tx('حصص أسبوعية')} value={t._count.timetable} color="blue" />
+            <StatCard label={tx('تقييمات')} value={t._count.assessments} color="purple" />
+            <StatCard label={tx('واجبات')} value={t._count.homework} color="amber" />
           </div>
           <div className="grid gap-4 lg:grid-cols-3">
-            <Card title="البيانات">
+            <Card title={tx('البيانات')}>
               <dl className="space-y-2 text-sm">
-                <div className="flex justify-between"><dt className="text-slate-500">الرقم الوظيفي</dt><dd>{t.employeeNumber ?? '—'}</dd></div>
-                <div className="flex justify-between"><dt className="text-slate-500">المؤهل</dt><dd>{t.qualification ?? '—'}</dd></div>
-                <div className="flex justify-between"><dt className="text-slate-500">تاريخ التعيين</dt><dd>{fmtDate(t.hireDate)}</dd></div>
-                <div className="flex justify-between"><dt className="text-slate-500">الهاتف</dt><dd><PhoneText value={t.user.phone} /></dd></div>
-                <div className="flex justify-between"><dt className="text-slate-500">البريد</dt><dd dir="ltr">{t.user.email ?? '—'}</dd></div>
-                <div className="flex justify-between"><dt className="text-slate-500">الحساب</dt><dd>{t.archivedAt ? <Badge>مؤرشف</Badge> : t.user.isActive ? <Badge color="green">فعّال</Badge> : <Badge color="red">موقوف</Badge>}</dd></div>
-                <div className="flex justify-between"><dt className="text-slate-500">مربي صف</dt><dd>{t.homeroomSections.map((s) => `${s.gradeLevel.name} ${s.name} (${s.year.name})`).join('، ') || '—'}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">{tx('الرقم الوظيفي')}</dt><dd>{t.employeeNumber ?? '—'}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">{tx('المؤهل')}</dt><dd>{t.qualification ?? '—'}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">{tx('تاريخ التعيين')}</dt><dd>{fmtDate(t.hireDate)}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">{tx('الهاتف')}</dt><dd><PhoneText value={t.user.phone} /></dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">{tx('البريد')}</dt><dd dir="ltr">{t.user.email ?? '—'}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">{tx('الحساب')}</dt><dd>{t.archivedAt ? <Badge>{tx('مؤرشف')}</Badge> : t.user.isActive ? <Badge color="green">{tx('فعّال')}</Badge> : <Badge color="red">{tx('موقوف')}</Badge>}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">{tx('مربي صف')}</dt><dd>{t.homeroomSections.map((s) => `${s.gradeLevel.name} ${s.name} (${s.year.name})`).join(tx('، ')) || '—'}</dd></div>
               </dl>
               <div className="mt-4 border-t border-slate-100 pt-3">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-sm font-semibold text-slate-700">المواد المعتمدة</span>
+                  <span className="text-sm font-semibold text-slate-700">{tx('المواد المعتمدة')}</span>
                   {can('assignments.manage') && !t.archivedAt && (
                     <Button size="sm" variant="ghost" onClick={() => setEditSubjects(true)}>
-                      <Pencil className="h-3.5 w-3.5" /> تعديل
+                      <Pencil className="h-3.5 w-3.5" /> {tx('تعديل')}
                     </Button>
                   )}
                 </div>
@@ -113,20 +114,20 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
                   {(subjects.data ?? []).map((s) => (
                     <Badge key={s.id} color="green">{s.name}</Badge>
                   ))}
-                  {subjects.data && !subjects.data.length && <span className="text-xs text-amber-700">لا مواد مرتبطة — لا يمكن إسناده لأي شعبة</span>}
+                  {subjects.data && !subjects.data.length && <span className="text-xs text-amber-700">{tx('لا مواد مرتبطة — لا يمكن إسناده لأي شعبة')}</span>}
                 </div>
               </div>
             </Card>
             {editSubjects && <TeacherSubjectsModal teacherId={id} teacherName={t.user.fullName} onClose={() => setEditSubjects(false)} onSaved={subjects.reload} />}
             <Card
-              title="المهام المسندة — السنة الحالية"
+              title={tx('المهام المسندة — السنة الحالية')}
               padded={false}
               className="lg:col-span-2"
               actions={
                 can('assignments.manage') &&
                 !t.archivedAt && (
                   <Button size="sm" onClick={() => setAssigning(true)}>
-                    <ListChecks className="h-3.5 w-3.5" /> توزيع المهام
+                    <ListChecks className="h-3.5 w-3.5" /> {tx('توزيع المهام')}
                   </Button>
                 )
               }
@@ -135,13 +136,13 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
             </Card>
           </div>
           {t.assignments.some((a) => !a.sectionSubject.section.year.isCurrent) && (
-            <Card title="إسنادات السنوات السابقة" padded={false}>
+            <Card title={tx('إسنادات السنوات السابقة')} padded={false}>
               <Table>
                 <thead>
                   <tr>
-                    <Th>المادة</Th>
-                    <Th>الصف والشعبة</Th>
-                    <Th>السنة</Th>
+                    <Th>{tx('المادة')}</Th>
+                    <Th>{tx('الصف والشعبة')}</Th>
+                    <Th>{tx('السنة')}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -172,7 +173,7 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
             />
           )}
           {tt.data && (
-            <Card title="الجدول الأسبوعي">
+            <Card title={tx('الجدول الأسبوعي')}>
               <TimetableGrid data={tt.data} mode="teacher" />
             </Card>
           )}

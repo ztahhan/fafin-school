@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { useApi } from '@/lib/hooks';
 import { GENDER_LABELS, fmtDate } from '@/lib/format';
@@ -18,11 +19,11 @@ export default function ParentChildrenPage() {
   const q = useApi<Child[]>('/my/children');
   return (
     <div>
-      <PageHeader title="أبنائي" subtitle="الأبناء المرتبطون بحسابك" />
+      <PageHeader title={tx('أبنائي')} subtitle={tx('الأبناء المرتبطون بحسابك')} />
       <DataState {...q}>
         {(rows) =>
           rows.length === 0 ? (
-            <Empty text="لا يوجد أبناء مرتبطون بحسابك" />
+            <Empty text={tx('لا يوجد أبناء مرتبطون بحسابك')} />
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {rows.map((c) => (
@@ -30,17 +31,17 @@ export default function ParentChildrenPage() {
                   <Card className="transition hover:border-brand-300 hover:shadow">
                     <div className="text-lg font-bold text-slate-800">{c.fullName}</div>
                     <dl className="mt-2 grid grid-cols-2 gap-1 text-sm">
-                      <dt className="text-slate-500">رقم الطالب</dt>
+                      <dt className="text-slate-500">{tx('رقم الطالب')}</dt>
                       <dd>{c.studentNumber}</dd>
-                      <dt className="text-slate-500">الصف والشعبة</dt>
+                      <dt className="text-slate-500">{tx('الصف والشعبة')}</dt>
                       <dd>{c.section ? `${c.section.gradeLevel.name} — ${c.section.name}` : '—'}</dd>
-                      <dt className="text-slate-500">مربي الصف</dt>
+                      <dt className="text-slate-500">{tx('مربي الصف')}</dt>
                       <dd>{c.section?.homeroomTeacher?.user.fullName ?? '—'}</dd>
-                      <dt className="text-slate-500">الجنس</dt>
+                      <dt className="text-slate-500">{tx('الجنس')}</dt>
                       <dd>{GENDER_LABELS[c.gender]}</dd>
-                      <dt className="text-slate-500">تاريخ الميلاد</dt>
+                      <dt className="text-slate-500">{tx('تاريخ الميلاد')}</dt>
                       <dd>{fmtDate(c.birthDate)}</dd>
-                      <dt className="text-slate-500">صلة القرابة</dt>
+                      <dt className="text-slate-500">{tx('صلة القرابة')}</dt>
                       <dd>{c.relation}</dd>
                     </dl>
                   </Card>

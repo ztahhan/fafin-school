@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useState } from 'react';
 import { ChildTimetable } from '@/components/student-profile';
 import { ChildTabs } from '@/components/pickers';
@@ -8,7 +9,7 @@ export default function ParentTimetablePage() {
   const [child, setChild] = useState('');
   return (
     <div>
-      <PageHeader title="الجدول المدرسي" subtitle="الجدول الأسبوعي لشعبة ابنك" />
+      <PageHeader title={tx('الجدول الدراسي')} subtitle={tx('الجدول الأسبوعي لشعبة ابنك')} />
       <ChildTabs value={child} onChange={setChild} />
       {child && <ChildTimetable studentId={child} />}
     </div>

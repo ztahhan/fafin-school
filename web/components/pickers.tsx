@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { api, qs } from '@/lib/api';
 import { useApi, useDebounced } from '@/lib/hooks';
@@ -39,7 +40,7 @@ export function useCurrentYear() {
   return data?.find((y) => y.isCurrent) ?? null;
 }
 
-export function SectionSelect({ value, onChange, placeholder = 'اختر الشعبة', yearId, className }: { value: string; onChange: (id: string) => void; placeholder?: string; yearId?: string; className?: string }) {
+export function SectionSelect({ value, onChange, placeholder = tx('اختر الشعبة'), yearId, className }: { value: string; onChange: (id: string) => void; placeholder?: string; yearId?: string; className?: string }) {
   const { data } = useSections(yearId);
   return <Select className={className} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} options={(data ?? []).map((s) => ({ value: s.id, label: sectionLabel(s) }))} />;
 }
@@ -63,7 +64,7 @@ interface StudentHit {
   section: { name: string; gradeLevel: { name: string } } | null;
 }
 /** بحث واختيار طالب (ضمن نطاق المستخدم) */
-export function StudentPicker({ onPick, exclude = [], placeholder = 'ابحث باسم الطالب أو رقمه…' }: { onPick: (s: StudentHit) => void; exclude?: string[]; placeholder?: string }) {
+export function StudentPicker({ onPick, exclude = [], placeholder = tx('ابحث باسم الطالب أو رقمه…') }: { onPick: (s: StudentHit) => void; exclude?: string[]; placeholder?: string }) {
   const [q, setQ] = useState('');
   const dq = useDebounced(q);
   const [hits, setHits] = useState<StudentHit[]>([]);
@@ -87,7 +88,7 @@ export function StudentPicker({ onPick, exclude = [], placeholder = 'ابحث ب
                   setQ('');
                   setHits([]);
                 }}
-                className="flex w-full items-center justify-between px-3 py-2 text-right text-sm hover:bg-brand-50"
+                className="flex w-full items-center justify-between px-3 py-2 text-start text-sm hover:bg-brand-50"
               >
                 <span>{h.fullName}</span>
                 <span className="text-xs text-slate-400">

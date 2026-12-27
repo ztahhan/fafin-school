@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useState } from 'react';
 import { qs } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
@@ -32,19 +33,19 @@ export default function AuditPage() {
   const [detail, setDetail] = useState<Log | null>(null);
   return (
     <div>
-      <PageHeader title="سجل العمليات" subtitle="سجل غير قابل للتعديل لجميع العمليات الحساسة: تعديل العلامات واعتمادها، الصلاحيات، الحسابات، الحذف والأرشفة" />
+      <PageHeader title={tx('سجل العمليات')} subtitle={tx('سجل غير قابل للتعديل لجميع العمليات الحساسة: تعديل العلامات واعتمادها، الصلاحيات، الحسابات، الحذف والأرشفة')} />
       <Card padded={false}>
         <div className="flex flex-wrap items-end gap-2 border-b border-slate-100 p-3">
-          <Field label="النوع">
-            <Select className="w-44" value={entity} onChange={(e) => { setEntity(e.target.value); setPage(1); }} placeholder="الكل" options={ENTITIES.map((e) => ({ value: e, label: e }))} />
+          <Field label={tx('النوع')}>
+            <Select className="w-44" value={entity} onChange={(e) => { setEntity(e.target.value); setPage(1); }} placeholder={tx('الكل')} options={ENTITIES.map((e) => ({ value: e, label: e }))} />
           </Field>
-          <Field label="العملية">
-            <Select className="w-56" value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }} placeholder="الكل" options={Object.entries(AUDIT_ACTIONS).map(([value, label]) => ({ value, label }))} />
+          <Field label={tx('العملية')}>
+            <Select className="w-56" value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }} placeholder={tx('الكل')} options={Object.entries(AUDIT_ACTIONS).map(([value, label]) => ({ value, label }))} />
           </Field>
-          <Field label="من">
+          <Field label={tx('من')}>
             <Input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
           </Field>
-          <Field label="إلى">
+          <Field label={tx('إلى')}>
             <Input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
           </Field>
         </div>
@@ -54,11 +55,11 @@ export default function AuditPage() {
               <Table>
                 <thead>
                   <tr>
-                    <Th>الوقت</Th>
-                    <Th>المستخدم</Th>
-                    <Th>العملية</Th>
-                    <Th>العنصر</Th>
-                    <Th>السبب</Th>
+                    <Th>{tx('الوقت')}</Th>
+                    <Th>{tx('المستخدم')}</Th>
+                    <Th>{tx('العملية')}</Th>
+                    <Th>{tx('العنصر')}</Th>
+                    <Th>{tx('السبب')}</Th>
                     <Th />
                   </tr>
                 </thead>
@@ -72,7 +73,7 @@ export default function AuditPage() {
                             {l.user.fullName} <span className="text-xs text-slate-400">({ROLE_LABELS[l.user.role]})</span>
                           </>
                         ) : (
-                          <span className="text-slate-400">النظام</span>
+                          <span className="text-slate-400">{tx('النظام')}</span>
                         )}
                       </Td>
                       <Td>
@@ -83,7 +84,7 @@ export default function AuditPage() {
                       <Td>
                         {l.details != null && (
                           <button className="text-xs font-medium text-brand-700 hover:underline" onClick={() => setDetail(l)}>
-                            التفاصيل
+                            {tx('التفاصيل')}
                           </button>
                         )}
                       </Td>
@@ -99,8 +100,8 @@ export default function AuditPage() {
       {detail && (
         <Modal open onClose={() => setDetail(null)} title={AUDIT_ACTIONS[detail.action] ?? detail.action} size="lg">
           <div className="space-y-2 text-sm">
-            <div>المستخدم: {detail.user?.fullName ?? 'النظام'} · {fmtDateTime(detail.createdAt)} {detail.ip && <span dir="ltr">· {detail.ip}</span>}</div>
-            {reasonOf(detail) && <div className="rounded bg-amber-50 p-2">السبب: {reasonOf(detail)}</div>}
+            <div>{tx('المستخدم: {0} · {1}', detail.user?.fullName ?? tx('النظام'), fmtDateTime(detail.createdAt))} {detail.ip && <span dir="ltr">· {detail.ip}</span>}</div>
+            {reasonOf(detail) && <div className="rounded bg-amber-50 p-2">{tx('السبب: {0}', reasonOf(detail))}</div>}
             <div className="text-xs text-slate-500" dir="ltr">{detail.entity} {detail.entityId}</div>
             <pre className="max-h-[50vh] overflow-auto rounded-lg bg-slate-900 p-3 text-xs text-slate-100" dir="ltr">{JSON.stringify(detail.details, null, 2)}</pre>
           </div>

@@ -1,4 +1,5 @@
 'use client';
+import { tx, tr } from '@/lib/i18n';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
@@ -51,7 +52,7 @@ export function UserPermissionsModal({ userId, onClose }: { userId: string; onCl
           .filter(([, v]) => v)
           .map(([permission, v]) => ({ permission, granted: v === 'grant' })),
       });
-      fb.success('تم حفظ الصلاحيات الاستثنائية');
+      fb.success(tx('تم حفظ الصلاحيات الاستثنائية'));
       onClose();
     } catch (e) {
       fb.error(e);
@@ -61,25 +62,25 @@ export function UserPermissionsModal({ userId, onClose }: { userId: string; onCl
   };
 
   return (
-    <Modal open onClose={onClose} size="xl" title={q.data ? `صلاحيات ${q.data.user.fullName} (${ROLE_LABELS[q.data.user.role]})` : 'الصلاحيات'} footer={<><Button onClick={save} loading={saving}>حفظ</Button><Button variant="secondary" onClick={onClose}>إلغاء</Button></>}>
+    <Modal open onClose={onClose} size="xl" title={q.data ? tx('صلاحيات {0} ({1})', q.data.user.fullName, ROLE_LABELS[q.data.user.role]) : tx('الصلاحيات')} footer={<><Button onClick={save} loading={saving}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <DataState {...q}>
         {(u) => (
           <div className="max-h-[60vh] overflow-y-auto">
-            <p className="mb-3 text-sm text-slate-500">الافتراضي يتبع صلاحيات الدور. يمكن منح صلاحية إضافية أو سحب صلاحية لهذا المستخدم فقط. نطاق البيانات (الشعب والأبناء) يبقى مطبقاً دائماً.</p>
+            <p className="mb-3 text-sm text-slate-500">{tx('الافتراضي يتبع صلاحيات الدور. يمكن منح صلاحية إضافية أو سحب صلاحية لهذا المستخدم فقط. نطاق البيانات (الشعب والأبناء) يبقى مطبقاً دائماً.')}</p>
             <Table>
               <thead>
                 <tr>
-                  <Th>الصلاحية</Th>
-                  <Th>حسب الدور</Th>
-                  <Th>استثناء</Th>
-                  <Th>الفعلي</Th>
+                  <Th>{tx('الصلاحية')}</Th>
+                  <Th>{tx('حسب الدور')}</Th>
+                  <Th>{tx('استثناء')}</Th>
+                  <Th>{tx('الفعلي')}</Th>
                 </tr>
               </thead>
               <tbody>
                 {groups.map(([g, perms]) => (
                   <Fragment key={g}>
                     <tr>
-                      <Td colSpan={4} className="bg-slate-50 text-xs font-bold text-slate-600">{g}</Td>
+                      <Td colSpan={4} className="bg-slate-50 text-xs font-bold text-slate-600">{tr(g)}</Td>
                     </tr>
                     {perms.map((p) => {
                       const fromRole = u.rolePermissions.includes(p.key);
@@ -87,12 +88,12 @@ export function UserPermissionsModal({ userId, onClose }: { userId: string; onCl
                       const eff = v === 'grant' ? true : v === 'deny' ? false : fromRole;
                       return (
                         <tr key={p.key}>
-                          <Td>{p.label} <span className="text-[11px] text-slate-400" dir="ltr">{p.key}</span></Td>
-                          <Td>{fromRole ? <Badge color="green">نعم</Badge> : <Badge>لا</Badge>}</Td>
+                          <Td>{tr(p.label)} <span className="text-[11px] text-slate-400" dir="ltr">{p.key}</span></Td>
+                          <Td>{fromRole ? <Badge color="green">{tx('نعم')}</Badge> : <Badge>{tx('لا')}</Badge>}</Td>
                           <Td>
-                            <Select className="w-32" value={v} onChange={(e) => setOv({ ...ov, [p.key]: e.target.value as '' | 'grant' | 'deny' })} options={[{ value: '', label: 'افتراضي' }, { value: 'grant', label: 'منح' }, { value: 'deny', label: 'سحب' }]} />
+                            <Select className="w-32" value={v} onChange={(e) => setOv({ ...ov, [p.key]: e.target.value as '' | 'grant' | 'deny' })} options={[{ value: '', label: tx('افتراضي') }, { value: 'grant', label: tx('منح') }, { value: 'deny', label: tx('سحب') }]} />
                           </Td>
-                          <Td>{eff ? <Badge color="green">مسموح</Badge> : <Badge color="red">ممنوع</Badge>}</Td>
+                          <Td>{eff ? <Badge color="green">{tx('مسموح')}</Badge> : <Badge color="red">{tx('ممنوع')}</Badge>}</Td>
                         </tr>
                       );
                     })}

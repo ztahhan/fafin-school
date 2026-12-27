@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useFeedback } from './feedback';
@@ -39,12 +40,12 @@ export function TeacherForm({ initial, onClose, onSaved }: { initial?: TeacherRo
       if (initial) {
         delete body.username;
         await api.patch(`/teachers/${initial.id}`, body);
-        fb.success('تم حفظ بيانات الأستاذ');
+        fb.success(tx('تم حفظ بيانات الأستاذ'));
         onSaved();
         onClose();
       } else {
         const r = await api.post<{ credentials: { username: string; tempPassword?: string } }>('/teachers', body);
-        fb.success('تمت إضافة الأستاذ وإنشاء حسابه');
+        fb.success(tx('تمت إضافة الأستاذ وإنشاء حسابه'));
         onSaved();
         setCreds(r.credentials);
       }
@@ -56,32 +57,32 @@ export function TeacherForm({ initial, onClose, onSaved }: { initial?: TeacherRo
   };
   if (creds) return <CredentialsModal creds={creds} onClose={onClose} />;
   return (
-    <Modal open onClose={onClose} title={initial ? 'تعديل بيانات الأستاذ' : 'إضافة أستاذ'} size="lg" footer={<><Button onClick={save} loading={saving}>حفظ</Button><Button variant="secondary" onClick={onClose}>إلغاء</Button></>}>
+    <Modal open onClose={onClose} title={initial ? tx('تعديل بيانات الأستاذ') : tx('إضافة أستاذ')} size="lg" footer={<><Button onClick={save} loading={saving}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="الاسم الكامل" required>
+        <Field label={tx('الاسم الكامل')} required>
           <Input value={f.fullName} onChange={set('fullName')} />
         </Field>
         {!initial && (
-          <Field label="اسم المستخدم" hint="أحرف لاتينية/أرقام. يُولّد تلقائياً إن تُرك فارغاً">
+          <Field label={tx('اسم المستخدم')} hint={tx('أحرف لاتينية/أرقام. يُولّد تلقائياً إن تُرك فارغاً')}>
             <Input value={f.username} onChange={set('username')} dir="ltr" />
           </Field>
         )}
-        <Field label="الاختصاص">
+        <Field label={tx('الاختصاص')}>
           <Input value={f.specialization} onChange={set('specialization')} />
         </Field>
-        <Field label="المؤهل العلمي">
+        <Field label={tx('المؤهل العلمي')}>
           <Input value={f.qualification} onChange={set('qualification')} />
         </Field>
-        <Field label="الرقم الوظيفي">
+        <Field label={tx('الرقم الوظيفي')}>
           <Input value={f.employeeNumber} onChange={set('employeeNumber')} dir="ltr" />
         </Field>
-        <Field label="تاريخ التعيين">
+        <Field label={tx('تاريخ التعيين')}>
           <Input type="date" value={f.hireDate} onChange={set('hireDate')} />
         </Field>
-        <Field label="الهاتف">
+        <Field label={tx('الهاتف')}>
           <PhoneInput value={f.phone} onChange={(phone) => setF({ ...f, phone })} className={inputCls} />
         </Field>
-        <Field label="البريد الإلكتروني">
+        <Field label={tx('البريد الإلكتروني')}>
           <Input type="email" value={f.email} onChange={set('email')} dir="ltr" />
         </Field>
       </div>

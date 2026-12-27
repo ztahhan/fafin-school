@@ -77,7 +77,7 @@ export class SiteService {
       this.prisma.program.findMany({ where: { isPublished: true }, orderBy: PROGRAM_ORDER, select: { id: true, title: true, summary: true, audience: true, schedule: true } }),
     ]);
     return {
-      school: s ?? { schoolName: 'مدرسة حرف', address: null, phone: null, email: null, whatsapp: null },
+      school: s ?? { schoolName: 'منصة حرف التعليمية', address: null, phone: null, email: null, whatsapp: null },
       grades: grades.map((g) => ({ ...g, subjects: g.subjects.map((x) => ({ name: x.subject.name, weeklyPeriods: x.weeklyPeriods })) })),
       programs,
     };

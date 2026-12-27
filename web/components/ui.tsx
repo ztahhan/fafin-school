@@ -1,4 +1,6 @@
 'use client';
+import { useT } from '@/lib/lang';
+import { tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Inbox, Loader2, Search, X } from 'lucide-react';
 import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, useEffect } from 'react';
@@ -68,7 +70,7 @@ export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
 }
 export function Select({ options, placeholder, className, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { options: { value: string; label: string }[]; placeholder?: string }) {
   return (
-    <select {...rest} className={cn(inputCls, 'pl-8', className)}>
+    <select {...rest} className={cn(inputCls, 'pe-8', className)}>
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -87,11 +89,11 @@ export function Checkbox({ label, checked, onChange, disabled }: { label: ReactN
   );
 }
 
-export function SearchInput({ value, onChange, placeholder = 'بحث…', className }: { value: string; onChange: (v: string) => void; placeholder?: string; className?: string }) {
+export function SearchInput({ value, onChange, placeholder = tx('بحث…'), className }: { value: string; onChange: (v: string) => void; placeholder?: string; className?: string }) {
   return (
     <div className={cn('relative', className)}>
-      <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cn(inputCls, 'pr-9')} />
+      <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cn(inputCls, 'ps-9')} />
     </div>
   );
 }
@@ -117,7 +119,7 @@ export function PageHeader({ title, subtitle, actions, back }: { title: string; 
       <div className="min-w-0">
         {back && (
           <Link href={back} className="no-print mb-1 inline-flex items-center gap-1 text-sm text-brand-700 hover:underline">
-            <ChevronRight className="h-4 w-4" /> رجوع
+            <ChevronRight className="h-4 w-4 ltr:-scale-x-100" /> {tx('رجوع')}
           </Link>
         )}
         <h1 className="text-xl font-bold text-slate-800 sm:text-2xl">{title}</h1>
@@ -148,7 +150,7 @@ export function StatCard({ label, value, icon, color = 'brand', href, hint }: { 
       {icon && <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', ring[color])}>{icon}</div>}
       <div className="min-w-0">
         <div className="text-2xl font-bold text-slate-800 tabular">{value}</div>
-        <div className="truncate text-sm text-slate-500">{label}</div>
+        <div className="text-sm leading-snug text-slate-500">{label}</div>
         {hint && <div className="text-xs text-slate-400">{hint}</div>}
       </div>
     </div>
@@ -165,16 +167,17 @@ export function Table({ children, className }: { children: ReactNode; className?
   );
 }
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
-  return <th className={cn('border-b border-slate-200 bg-slate-50 px-3 py-2.5 text-right text-xs font-semibold text-slate-600', className)}>{children}</th>;
+  return <th className={cn('border-b border-slate-200 bg-slate-50 px-3 py-2.5 text-start text-xs font-semibold text-slate-600', className)}>{children}</th>;
 }
 export function Td({ children, className, colSpan }: { children?: ReactNode; className?: string; colSpan?: number }) {
   return <td colSpan={colSpan} className={cn('border-b border-slate-100 px-3 py-2.5 align-middle', className)}>{children}</td>;
 }
 
-export function Loading({ text = 'جارٍ التحميل…' }: { text?: string }) {
+export function Loading({ text }: { text?: string }) {
+  const t = useT();
   return (
     <div className="flex items-center justify-center gap-2 py-12 text-slate-500">
-      <Loader2 className="h-5 w-5 animate-spin" /> {text}
+      <Loader2 className="h-5 w-5 animate-spin" /> {text ?? t('جارٍ التحميل…')}
     </div>
   );
 }
@@ -183,14 +186,14 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
     <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
       {message}
       {onRetry && (
-        <button onClick={onRetry} className="mr-3 font-medium underline">
-          إعادة المحاولة
+        <button onClick={onRetry} className="ms-3 font-medium underline">
+          {tx('إعادة المحاولة')}
         </button>
       )}
     </div>
   );
 }
-export function Empty({ text = 'لا توجد بيانات', children }: { text?: string; children?: ReactNode }) {
+export function Empty({ text = tx('لا توجد بيانات'), children }: { text?: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 py-10 text-center text-slate-400">
       <Inbox className="h-10 w-10" />
@@ -214,14 +217,14 @@ export function Pagination({ page, pageSize, total, onChange }: { page: number; 
   return (
     <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-sm text-slate-600 no-print">
       <span>
-        {total} سجل — صفحة {page} من {pages}
+        {tx('{0} سجل — صفحة {1} من {2}', total, page, pages)}
       </span>
       <div className="flex gap-1">
         <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
-          <ChevronRight className="h-4 w-4" /> السابق
+          <ChevronRight className="h-4 w-4 ltr:-scale-x-100" /> {tx('السابق')}
         </Button>
         <Button variant="secondary" size="sm" disabled={page >= pages} onClick={() => onChange(page + 1)}>
-          التالي <ChevronLeft className="h-4 w-4" />
+          {tx('التالي')} <ChevronLeft className="h-4 w-4 ltr:-scale-x-100" />
         </Button>
       </div>
     </div>
@@ -259,7 +262,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
       <div className={cn('flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl', w)} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
           <h3 className="text-lg font-semibold text-slate-800">{title}</h3>
-          <button onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100" aria-label="إغلاق">
+          <button onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100" aria-label={tx('إغلاق')}>
             <X className="h-5 w-5" />
           </button>
         </div>

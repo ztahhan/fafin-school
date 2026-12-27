@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
@@ -510,12 +511,36 @@ describe('Fafin school platform (e2e)', () => {
   });
 
   // ------------------------------------------------------------------ الموقع التعريفي
+  describe('Languages', () => {
+    it('exports Excel in the language the user chose', async () => {
+      const read = async (cookie: string) => {
+        const res = await admin.get(`/api/reports/section/${f.secA.id}/grades?format=xlsx`).set('Cookie', cookie).buffer(true).parse((r, cb) => {
+          const chunks: Buffer[] = [];
+          r.on('data', (c: Buffer) => chunks.push(c));
+          r.on('end', () => cb(null, Buffer.concat(chunks)));
+        }).expect(200);
+        const wb = new ExcelJS.Workbook();
+        await wb.xlsx.load(res.body);
+        return { ws: wb.worksheets[0], file: decodeURIComponent(res.headers['content-disposition']) };
+      };
+      const ar = await read('harf_lang=ar');
+      expect(ar.ws.name).toBe('النتائج');
+      expect(ar.ws.views[0].rightToLeft).toBe(true);
+      const en = await read('harf_lang=en');
+      expect(en.ws.name).toBe('Results');
+      expect(en.ws.views[0].rightToLeft).toBeFalsy();
+      expect(en.file).toContain('results-Grade 1-A.xlsx');
+      expect(en.ws.getCell(1, 1).value).toBe('Results: Grade 1 - Section A — TEST-2026');
+      expect(en.ws.getRow(3).values).toEqual(expect.arrayContaining(['Student name', 'Mathematics', 'Arabic', 'Overall average']));
+    });
+  });
+
   describe('Public website', () => {
     it('exposes only public school data and published programs', async () => {
       const draft = await admin.post('/api/programs', { title: 'دورة مسودة', summary: 'وصف' }).expect(201);
       const live = await admin.post('/api/programs', { title: 'دورة منشورة', summary: 'وصف', isPublished: true }).expect(201);
       const r = await client(app).get('/api/public/site').expect(200);
-      expect(r.body.school.schoolName).toBe('مدرسة حرف');
+      expect(r.body.school.schoolName).toBe('منصة حرف التعليمية');
       expect(r.body.grades).toHaveLength(12);
       expect(r.body.grades[0].subjects.length).toBeGreaterThan(0);
       expect(r.body.programs.map((p: { id: string }) => p.id)).toEqual([live.body.id]);

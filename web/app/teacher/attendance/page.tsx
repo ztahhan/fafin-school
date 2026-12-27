@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CheckCircle2 } from 'lucide-react';
@@ -35,7 +36,7 @@ function Inner() {
   const strip =
     today.data && today.data.length > 0 ? (
       <div className="no-print mb-4">
-        <div className="mb-2 text-sm font-semibold text-slate-600">حصصك اليوم — اختر حصة لفتح ورقة الحضور</div>
+        <div className="mb-2 text-sm font-semibold text-slate-600">{tx('حصصك اليوم — اختر حصة لفتح ورقة الحضور')}</div>
         <div className="flex flex-wrap gap-2">
           {today.data.map((e) => {
             const active = initial?.sectionId === e.sectionId && initial?.periodNo === e.periodNo && initial?.date === isoDate();
@@ -46,10 +47,10 @@ function Inner() {
                   setInitial({ sectionId: e.sectionId, date: isoDate(), periodNo: e.periodNo });
                   setK((x) => x + 1);
                 }}
-                className={cn('rounded-lg border px-3 py-2 text-right text-sm transition', active ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:border-brand-300')}
+                className={cn('rounded-lg border px-3 py-2 text-start text-sm transition', active ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:border-brand-300')}
               >
                 <div className="font-semibold">
-                  الحصة {e.periodNo}: {e.sectionSubject.subject.name} {e.recorded && <CheckCircle2 className="inline h-4 w-4 text-emerald-600" />}
+                  {tx('الحصة {0}: {1}', e.periodNo, e.sectionSubject.subject.name)} {e.recorded && <CheckCircle2 className="inline h-4 w-4 text-emerald-600" />}
                 </div>
                 <div className="text-xs text-slate-500">{e.section.gradeLevel.name} — {e.section.name}</div>
               </button>

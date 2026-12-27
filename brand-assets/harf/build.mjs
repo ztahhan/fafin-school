@@ -8,7 +8,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, '..', '..', 'web');
 export const C = { ink: '#1B2350', pen: '#2B4BD8', dot: '#F2503B', sun: '#FFC93C', mint: '#1FAE8B', paper: '#FFFFFF' };
 
-/** «نقطة»: شخصية المدرسة. عينان بيضاوان وابتسامة، تنظر دائماً نحو الكلمة */
+/** «نقطة»: شخصية المنصة. عينان بيضاوان وابتسامة، تنظر دائماً نحو الكلمة */
 export const nuqta = (cx, cy, r, { smile = true, fill = C.dot } = {}) => `
   <circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>
   <g transform="translate(${cx} ${cy}) scale(${r / 50})">
@@ -29,7 +29,7 @@ const svg = (w, h, body, label, bg = '', y0 = 0) => `<svg xmlns="http://www.w3.o
 const files = {
   'logo': svg(640, 366, word(C.pen) + nuqta(226, 18, 44), 'حرف', '', -30),
   'logo-white': svg(640, 366, word('#fff') + nuqta(226, 18, 44), 'حرف', '', -30),
-  'symbol': svg(320, 320, nuqta(160, 166, 104), 'نقطة، رمز مدرسة حرف', `<rect width="320" height="320" rx="84" fill="${C.sun}"/>`),
+  'symbol': svg(320, 320, nuqta(160, 166, 104), 'نقطة، رمز منصة حرف التعليمية', `<rect width="320" height="320" rx="84" fill="${C.sun}"/>`),
   'nuqta': svg(120, 120, nuqta(60, 60, 56), 'نقطة'),
 };
 const png = { 'logo': 1280, 'logo-white': 1280, 'symbol': 1024, 'nuqta': 512 };

@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useState } from 'react';
 import { qs } from '@/lib/api';
 import { NOTE_CATEGORIES } from '@/lib/format';
@@ -11,10 +12,10 @@ export default function TeacherNotesPage() {
   const [category, setCategory] = useState('');
   return (
     <div>
-      <PageHeader title="الملاحظات التربوية" subtitle="ملاحظات على طلاب شعبك. حدد ما إذا كانت الملاحظة ظاهرة لولي الأمر." />
+      <PageHeader title={tx('الملاحظات التربوية')} subtitle={tx('ملاحظات على طلاب شعبك. حدد ما إذا كانت الملاحظة ظاهرة لولي الأمر.')} />
       <div className="mb-4 flex flex-wrap gap-2">
-        <SectionSelect className="w-56" value={sectionId} onChange={setSectionId} placeholder="كل شعبي" />
-        <Select className="w-44" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="كل التصنيفات" options={Object.entries(NOTE_CATEGORIES).map(([value, label]) => ({ value, label }))} />
+        <SectionSelect className="w-56" value={sectionId} onChange={setSectionId} placeholder={tx('كل شعبي')} />
+        <Select className="w-44" value={category} onChange={(e) => setCategory(e.target.value)} placeholder={tx('كل التصنيفات')} options={Object.entries(NOTE_CATEGORIES).map(([value, label]) => ({ value, label }))} />
       </div>
       <NotesList query={qs({ sectionId, category })} showStudent canAdd />
     </div>

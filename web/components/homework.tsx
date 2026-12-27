@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Pencil, Plus, Save, Trash2 } from 'lucide-react';
@@ -37,32 +38,32 @@ export function HomeworkList({ base, options }: { base: string; options?: SSOpti
   return (
     <div>
       <PageHeader
-        title="الواجبات"
-        subtitle="الواجبات المنزلية ومواعيد التسليم"
+        title={tx('الواجبات')}
+        subtitle={tx('الواجبات المنزلية ومواعيد التسليم')}
         actions={
           can('homework.manage') && options && (
             <Button onClick={() => setForm(null)}>
-              <Plus className="h-4 w-4" /> واجب جديد
+              <Plus className="h-4 w-4" /> {tx('واجب جديد')}
             </Button>
           )
         }
       />
       <Card padded={false}>
         <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
-          <SectionSelect value={sectionId} onChange={setSectionId} placeholder="كل الشعب" className="w-56" />
-          <Select value={when} onChange={(e) => setWhen(e.target.value)} className="w-44" options={[{ value: '', label: 'كل الواجبات' }, { value: 'upcoming', label: 'القادمة' }, { value: 'past', label: 'المنتهية' }]} />
+          <SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل الشعب')} className="w-56" />
+          <Select value={when} onChange={(e) => setWhen(e.target.value)} className="w-44" options={[{ value: '', label: tx('كل الواجبات') }, { value: 'upcoming', label: tx('القادمة') }, { value: 'past', label: tx('المنتهية') }]} />
         </div>
         <DataState {...q} empty={(d) => d.length === 0}>
           {(rows) => (
             <Table>
               <thead>
                 <tr>
-                  <Th>الواجب</Th>
-                  <Th>المادة</Th>
-                  <Th>الشعبة</Th>
-                  <Th>الأستاذ</Th>
-                  <Th>موعد التسليم</Th>
-                  <Th>مرفقات</Th>
+                  <Th>{tx('الواجب')}</Th>
+                  <Th>{tx('المادة')}</Th>
+                  <Th>{tx('الشعبة')}</Th>
+                  <Th>{tx('الأستاذ')}</Th>
+                  <Th>{tx('موعد التسليم')}</Th>
+                  <Th>{tx('مرفقات')}</Th>
                   <Th />
                 </tr>
               </thead>
@@ -83,7 +84,7 @@ export function HomeworkList({ base, options }: { base: string; options?: SSOpti
                     <Td className="tabular">{h.attachments.length || '—'}</Td>
                     <Td>
                       <Link href={`${base}/${h.id}`} className="text-xs text-brand-700 hover:underline">
-                        التسليم والتفاصيل
+                        {tx('التسليم والتفاصيل')}
                       </Link>
                     </Td>
                   </tr>
@@ -113,13 +114,13 @@ export function HomeworkForm({ options, initial, onClose, onSaved }: { options: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial]);
   const save = async () => {
-    if (!f.dueDate) return fb.error(new Error('حدد موعد التسليم'));
+    if (!f.dueDate) return fb.error(new Error(tx('حدد موعد التسليم')));
     setSaving(true);
     try {
       const body = { title: f.title, description: f.description || undefined, dueDate: new Date(f.dueDate).toISOString(), attachmentIds: up.files.map((x) => x.id) };
       if (initial) await api.patch(`/homework/${initial.id}`, body);
       else await api.post('/homework', { ...body, sectionSubjectId: f.sectionSubjectId });
-      fb.success(initial ? 'تم تعديل الواجب' : 'تم نشر الواجب وإشعار أولياء الأمور');
+      fb.success(initial ? tx('تم تعديل الواجب') : tx('تم نشر الواجب وإشعار أولياء الأمور'));
       onSaved();
       onClose();
     } catch (e) {
@@ -132,34 +133,34 @@ export function HomeworkForm({ options, initial, onClose, onSaved }: { options: 
     <Modal
       open
       onClose={onClose}
-      title={initial ? 'تعديل الواجب' : 'واجب جديد'}
+      title={initial ? tx('تعديل الواجب') : tx('واجب جديد')}
       footer={
         <>
           <Button onClick={save} loading={saving}>
-            حفظ
+            {tx('حفظ')}
           </Button>
           <Button variant="secondary" onClick={onClose}>
-            إلغاء
+            {tx('إلغاء')}
           </Button>
         </>
       }
     >
       <div className="space-y-3">
         {!initial && (
-          <Field label="المادة والشعبة" required>
-            <Select value={f.sectionSubjectId} onChange={(e) => setF({ ...f, sectionSubjectId: e.target.value })} placeholder="اختر" options={options.map((o) => ({ value: o.id, label: o.label }))} />
+          <Field label={tx('المادة والشعبة')} required>
+            <Select value={f.sectionSubjectId} onChange={(e) => setF({ ...f, sectionSubjectId: e.target.value })} placeholder={tx('اختر')} options={options.map((o) => ({ value: o.id, label: o.label }))} />
           </Field>
         )}
-        <Field label="عنوان الواجب" required>
+        <Field label={tx('عنوان الواجب')} required>
           <Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
         </Field>
-        <Field label="التفاصيل والتعليمات">
+        <Field label={tx('التفاصيل والتعليمات')}>
           <Textarea rows={4} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
         </Field>
-        <Field label="موعد التسليم" required>
+        <Field label={tx('موعد التسليم')} required>
           <Input type="datetime-local" value={f.dueDate} onChange={(e) => setF({ ...f, dueDate: e.target.value })} />
         </Field>
-        <Field label="المرفقات" hint="PDF، صور، Word، Excel، PowerPoint (حتى 10 م.ب للملف)">
+        <Field label={tx('المرفقات')} hint={tx('PDF، صور، Word، Excel، PowerPoint (حتى 10 م.ب للملف)')}>
           <div className="space-y-2">
             <FileChips files={up.files} onRemove={(id) => up.setFiles(up.files.filter((x) => x.id !== id))} />
             <UploadButton onFiles={up.add} busy={up.busy} />
@@ -188,7 +189,7 @@ export function HomeworkDetail({ id, backHref, options }: { id: string; backHref
     setSaving(true);
     try {
       await api.put(`/homework/${id}/statuses`, { items: Object.entries(rows).filter(([, s]) => s !== 'PENDING').map(([studentId, status]) => ({ studentId, status })) });
-      fb.success('تم حفظ حالة التسليم');
+      fb.success(tx('تم حفظ حالة التسليم'));
       q.reload();
     } catch (e) {
       fb.error(e);
@@ -197,10 +198,10 @@ export function HomeworkDetail({ id, backHref, options }: { id: string; backHref
     }
   };
   const remove = async () => {
-    if (!(await fb.confirm({ title: 'حذف الواجب', message: 'سيتم حذف الواجب وحالات التسليم المرتبطة به.', danger: true, confirmText: 'حذف' }))) return;
+    if (!(await fb.confirm({ title: tx('حذف الواجب'), message: tx('سيتم حذف الواجب وحالات التسليم المرتبطة به.'), danger: true, confirmText: tx('حذف') }))) return;
     try {
       await api.del(`/homework/${id}`);
-      fb.success('تم حذف الواجب');
+      fb.success(tx('تم حذف الواجب'));
       router.push(backHref);
     } catch (e) {
       fb.error(e);
@@ -214,35 +215,35 @@ export function HomeworkDetail({ id, backHref, options }: { id: string; backHref
           <PageHeader
             back={backHref}
             title={h.title}
-            subtitle={`${h.sectionSubject.subject.name} — ${sectionLabel(h.sectionSubject.section)} — التسليم: ${fmtDateTime(h.dueDate)}`}
+            subtitle={tx('{0} — {1} — التسليم: {2}', h.sectionSubject.subject.name, sectionLabel(h.sectionSubject.section), fmtDateTime(h.dueDate))}
             actions={
               editable && (
                 <>
                   <Button variant="secondary" onClick={() => setEditing(true)}>
-                    <Pencil className="h-4 w-4" /> تعديل
+                    <Pencil className="h-4 w-4" /> {tx('تعديل')}
                   </Button>
                   <Button variant="ghost" className="text-red-600" onClick={remove}>
-                    <Trash2 className="h-4 w-4" /> حذف
+                    <Trash2 className="h-4 w-4" /> {tx('حذف')}
                   </Button>
                 </>
               )
             }
           />
           <Card className="mb-4">
-            {h.description ? <p className="whitespace-pre-line text-sm text-slate-700">{h.description}</p> : <p className="text-sm text-slate-400">لا توجد تفاصيل</p>}
+            {h.description ? <p className="whitespace-pre-line text-sm text-slate-700">{h.description}</p> : <p className="text-sm text-slate-400">{tx('لا توجد تفاصيل')}</p>}
             {h.attachments.length > 0 && <AttachmentLinks files={h.attachments} />}
             <div className="mt-2 text-xs text-slate-400">
-              {h.teacher?.user.fullName} · نُشر {fmtDateTime(h.assignedAt)}
+              {tx('{0} · نُشر {1}', h.teacher?.user.fullName, fmtDateTime(h.assignedAt))}
             </div>
           </Card>
           {h.students && (
             <Card
               padded={false}
-              title="متابعة التسليم"
+              title={tx('متابعة التسليم')}
               actions={
                 editable && (
                   <Button onClick={save} loading={saving}>
-                    <Save className="h-4 w-4" /> حفظ
+                    <Save className="h-4 w-4" /> {tx('حفظ')}
                   </Button>
                 )
               }
@@ -250,8 +251,8 @@ export function HomeworkDetail({ id, backHref, options }: { id: string; backHref
               <Table>
                 <thead>
                   <tr>
-                    <Th>الطالب</Th>
-                    <Th>الحالة</Th>
+                    <Th>{tx('الطالب')}</Th>
+                    <Th>{tx('الحالة')}</Th>
                   </tr>
                 </thead>
                 <tbody>

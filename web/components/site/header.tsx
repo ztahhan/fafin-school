@@ -1,4 +1,5 @@
 'use client';
+import { LangSwitch, useT } from '@/lib/lang';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -6,14 +7,15 @@ import { Menu, X } from 'lucide-react';
 import { homeFor, type Role } from '@/lib/session';
 
 export function SiteHeader({ hasPrograms }: { hasPrograms: boolean }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [home, setHome] = useState<string | null>(null);
   const pathname = usePathname();
   const links = [
-    { href: '/#follow', label: 'متابعة الأهل' },
-    { href: '/#grades', label: 'الصفوف والمواد' },
-    ...(hasPrograms ? [{ href: '/programs', label: 'الدورات' }] : []),
-    { href: '/#faq', label: 'أسئلة شائعة' },
+    { href: '/#follow', label: t('متابعة الأهل') },
+    { href: '/#grades', label: t('الصفوف والمواد') },
+    ...(hasPrograms ? [{ href: '/programs', label: t('الدورات') }] : []),
+    { href: '/#faq', label: t('أسئلة شائعة') },
   ];
 
   useEffect(() => setOpen(false), [pathname]);
@@ -27,23 +29,23 @@ export function SiteHeader({ hasPrograms }: { hasPrograms: boolean }) {
 
   const portal = (
     <Link href={home ?? '/login'} className="site-btn bg-white text-ink ring-2 ring-inset ring-ink/15 hover:ring-ink/40">
-      {home ? 'لوحتي في المنصة' : 'دخول المنصة'}
+      {home ? t('لوحتي في المنصة') : t('دخول المنصة')}
     </Link>
   );
-  const join = <Link href="/join" className="site-btn bg-ink text-white hover:bg-brand-800">سجّل طفلك</Link>;
+  const join = <Link href="/join" className="site-btn bg-ink text-white hover:bg-brand-800">{t('سجّل طفلك')}</Link>;
 
   return (
     <header className={`relative z-20 ${pathname === '/' ? 'bg-sun' : 'bg-white'}`}>
       <div className="mx-auto flex max-w-6xl items-center gap-8 px-5 py-4">
         <Link href="/" className="shrink-0" onClick={() => setOpen(false)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/harf/logo.svg" alt="مدرسة حرف" width={640} height={366} className="h-14 w-auto" />
+          <img src="/brand/harf/logo.svg" alt={t('منصة حرف التعليمية')} width={640} height={366} className="h-14 w-auto" />
         </Link>
         <nav className="hidden flex-1 gap-7 font-medium text-ink md:flex">
           {links.map((l) => <Link key={l.href} href={l.href} className="whitespace-nowrap underline-offset-8 hover:underline">{l.label}</Link>)}
         </nav>
-        <div className="hidden gap-2 md:flex">{portal}{join}</div>
-        <button type="button" className="mr-auto grid h-11 w-11 place-items-center rounded-full bg-white text-ink md:hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'إغلاق القائمة' : 'فتح القائمة'}>
+        <div className="hidden items-center gap-2 md:flex"><LangSwitch className="px-2 py-2 font-medium text-ink hover:underline" />{portal}{join}</div>
+        <button type="button" className="ms-auto grid h-11 w-11 place-items-center rounded-full bg-white text-ink md:hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? t('إغلاق القائمة') : t('فتح القائمة')}>
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
@@ -52,7 +54,7 @@ export function SiteHeader({ hasPrograms }: { hasPrograms: boolean }) {
           <nav className="flex flex-col font-display text-xl font-bold text-ink">
             {links.map((l) => <Link key={l.href} href={l.href} className="py-2.5" onClick={() => setOpen(false)}>{l.label}</Link>)}
           </nav>
-          <div className="mt-3 flex flex-wrap gap-2">{portal}{join}</div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">{portal}{join}<LangSwitch className="px-2 py-2 font-medium text-ink" /></div>
         </div>
       )}
     </header>

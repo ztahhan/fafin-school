@@ -1,4 +1,5 @@
 'use client';
+import { useT } from '@/lib/lang';
 import { useEffect, useState } from 'react';
 
 type P = [number, number];
@@ -40,6 +41,7 @@ export function NuqtaFace() {
 
 /** لعبة الواجهة: انقل النقطة فيتغيّر الحرف */
 export function LetterPlay() {
+  const t = useT();
   const [i, setI] = useState(0);
   const [touched, setTouched] = useState(false);
   const cur = LETTERS[i];
@@ -57,7 +59,7 @@ export function LetterPlay() {
 
   return (
     <div className="mx-auto w-full max-w-[460px]">
-      <button type="button" onClick={() => pick((i + 1) % LETTERS.length)} className="block w-full cursor-pointer rounded-[2.5rem] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink" aria-label="انقل النقطة إلى الحرف التالي">
+      <button type="button" onClick={() => pick((i + 1) % LETTERS.length)} className="block w-full cursor-pointer rounded-[2.5rem] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink" aria-label={t('انقل النقطة إلى الحرف التالي')}>
         <svg viewBox="0 0 430 420" className="h-auto w-full overflow-visible" aria-hidden>
           {(Object.keys(BODIES) as Body[]).map((b) => (
             <path key={b} d={BODIES[b]} fill="none" stroke="var(--color-brand-700)" strokeWidth="50" strokeLinecap="round" strokeLinejoin="round" className="letter-body" style={{ opacity: cur.body === b ? 1 : 0 }} />
@@ -74,9 +76,9 @@ export function LetterPlay() {
         </svg>
       </button>
       <p className="mt-2 text-center font-display text-4xl font-extrabold text-ink" aria-live={touched ? 'polite' : 'off'}>
-        <span className="text-brand-700">{cur.ch}</span> <span className="text-2xl font-bold">مثل</span> {cur.word}
+        <span className="text-brand-700">{cur.ch}</span> <span className="text-2xl font-bold">{t('مثل')}</span> {cur.word}{t(cur.word) !== cur.word && <span className="text-2xl font-bold"> ({t(cur.word)})</span>}
       </p>
-      <div className="mt-4 flex flex-wrap justify-center gap-1.5" role="group" aria-label="اختر حرفاً">
+      <div className="mt-4 flex flex-wrap justify-center gap-1.5" role="group" aria-label={t('اختر حرفاً')}>
         {LETTERS.map((l, n) => (
           <button key={l.ch} type="button" onClick={() => pick(n)} aria-pressed={n === i} className={`h-11 w-11 rounded-full pb-1 font-display text-2xl font-bold transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink ${n === i ? 'bg-ink text-white' : 'bg-white/60 text-ink hover:bg-white'}`}>
             {l.ch}

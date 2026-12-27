@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, History, Lock, Pencil, RotateCcw, Save, Send, Trash2, Undo2 } from 'lucide-react';
@@ -80,7 +81,7 @@ export function AssessmentEditor({ id, backHref }: { id: string; backHref: strin
 
   const save = async (silent = false) => {
     if (invalid.length) {
-      fb.error(new Error(`توجد ${invalid.length} علامة خارج المجال (0 - ${a.maxScore})`));
+      fb.error(new Error(tx('توجد {0} علامة خارج المجال (0 - {1})', invalid.length, a.maxScore)));
       return false;
     }
     setBusy('save');
@@ -121,13 +122,13 @@ export function AssessmentEditor({ id, backHref }: { id: string; backHref: strin
 
   const submit = async () => {
     if (dirty && !(await save(true))) return;
-    await action('submit', 'submit', { confirm: { title: 'إرسال العلامات للاعتماد', message: 'بعد الإرسال لن تتمكن من التعديل إلا إذا أعادته الإدارة. هل تريد المتابعة؟', confirmText: 'إرسال' } });
+    await action('submit', 'submit', { confirm: { title: tx('إرسال العلامات للاعتماد'), message: tx('بعد الإرسال لن تتمكن من التعديل إلا إذا أعادته الإدارة. هل تريد المتابعة؟'), confirmText: tx('إرسال') } });
   };
   const remove = async () => {
-    if (!(await fb.confirm({ title: 'حذف التقييم', message: `سيتم حذف "${a.title}" وجميع علاماته. لا يمكن التراجع عن هذا الإجراء.`, danger: true, confirmText: 'حذف نهائي' }))) return;
+    if (!(await fb.confirm({ title: tx('حذف التقييم'), message: tx('سيتم حذف "{0}" وجميع علاماته. لا يمكن التراجع عن هذا الإجراء.', a.title), danger: true, confirmText: tx('حذف نهائي') }))) return;
     try {
       await api.del(`/assessments/${id}`);
-      fb.success('تم حذف التقييم');
+      fb.success(tx('تم حذف التقييم'));
       router.push(backHref);
     } catch (e) {
       fb.error(e);
@@ -150,46 +151,46 @@ export function AssessmentEditor({ id, backHref }: { id: string; backHref: strin
           <>
             <Badge color={statusColor(a.status)}>{ASSESSMENT_STATUS[a.status]}</Badge>
             <Button variant="ghost" size="sm" onClick={() => setShowHistory(true)}>
-              <History className="h-4 w-4" /> السجل
+              <History className="h-4 w-4" /> {tx('السجل')}
             </Button>
           </>
         }
       />
 
-      {a.reviewNote && a.status === 'DRAFT' && <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">ملاحظة الإدارة: {a.reviewNote}</div>}
+      {a.reviewNote && a.status === 'DRAFT' && <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{tx('ملاحظة الإدارة: {0}', a.reviewNote)}</div>}
       {a.status === 'APPROVED' && (
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-          <Lock className="h-4 w-4" /> العلامات معتمدة {a.approvedBy ? `من ${a.approvedBy.fullName}` : ''} بتاريخ {fmtDate(a.approvedAt)} وظاهرة لأولياء الأمور. لا يمكن تعديلها إلا بإعادة فتح إدارية موثقة.
+          <Lock className="h-4 w-4" /> {tx('العلامات معتمدة {0} بتاريخ {1} وظاهرة لأولياء الأمور. لا يمكن تعديلها إلا بإعادة فتح إدارية موثقة.', a.approvedBy ? tx('من {0}', a.approvedBy.fullName) : '', fmtDate(a.approvedAt))}
         </div>
       )}
-      {a.status === 'SUBMITTED' && <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">العلامات مرسلة للإدارة بانتظار الاعتماد ({fmtDateTime(a.submittedAt)}).</div>}
+      {a.status === 'SUBMITTED' && <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{tx('العلامات مرسلة للإدارة بانتظار الاعتماد ({0}).', fmtDateTime(a.submittedAt))}</div>}
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-6">
-        <StatCard label="النوع" value={<span className="text-base">{a.typeLabel}</span>} />
-        <StatCard label="العلامة العظمى" value={a.maxScore} />
-        <StatCard label="الوزن" value={`${a.weight}%`} />
-        <StatCard label="أُدخلت" value={`${stats.entered}/${a.students.length}`} />
-        <StatCard label="المتوسط" value={fmtNum(stats.avg)} />
-        <StatCard label="الأعلى / الأدنى" value={<span className="text-base">{fmtNum(stats.max)} / {fmtNum(stats.min)}</span>} />
+        <StatCard label={tx('النوع')} value={<span className="text-base">{a.typeLabel}</span>} />
+        <StatCard label={tx('العلامة العظمى')} value={a.maxScore} />
+        <StatCard label={tx('الوزن')} value={`${a.weight}%`} />
+        <StatCard label={tx('أُدخلت')} value={`${stats.entered}/${a.students.length}`} />
+        <StatCard label={tx('المتوسط')} value={fmtNum(stats.avg)} />
+        <StatCard label={tx('الأعلى / الأدنى')} value={<span className="text-base">{fmtNum(stats.max)} / {fmtNum(stats.min)}</span>} />
       </div>
 
       <Card
         padded={false}
-        title="العلامات"
+        title={tx('العلامات')}
         actions={
           <>
             {editable && (
               <>
                 <Button onClick={() => save()} loading={busy === 'save'} disabled={!dirty}>
-                  <Save className="h-4 w-4" /> حفظ المسودة
+                  <Save className="h-4 w-4" /> {tx('حفظ المسودة')}
                 </Button>
                 <Button variant="success" onClick={submit} loading={busy === 'submit'}>
-                  <Send className="h-4 w-4" /> إرسال للاعتماد
+                  <Send className="h-4 w-4" /> {tx('إرسال للاعتماد')}
                 </Button>
                 {can('assessments.manage') && (
                   <>
                     <Button variant="secondary" onClick={() => setEditing(true)}>
-                      <Pencil className="h-4 w-4" /> تعديل البيانات
+                      <Pencil className="h-4 w-4" /> {tx('تعديل البيانات')}
                     </Button>
                     <Button variant="ghost" className="text-red-600" onClick={remove}>
                       <Trash2 className="h-4 w-4" />
@@ -200,11 +201,11 @@ export function AssessmentEditor({ id, backHref }: { id: string; backHref: strin
             )}
             {a.status === 'SUBMITTED' && can('grades.approve') && (
               <>
-                <Button variant="success" loading={busy === 'approve'} onClick={() => action('approve', 'approve', { confirm: { title: 'اعتماد العلامات', message: 'بعد الاعتماد ستظهر العلامات لأولياء الأمور وتُقفل أمام التعديل. هل تريد الاعتماد؟', confirmText: 'اعتماد' } })}>
-                  <CheckCircle2 className="h-4 w-4" /> اعتماد
+                <Button variant="success" loading={busy === 'approve'} onClick={() => action('approve', 'approve', { confirm: { title: tx('اعتماد العلامات'), message: tx('بعد الاعتماد ستظهر العلامات لأولياء الأمور وتُقفل أمام التعديل. هل تريد الاعتماد؟'), confirmText: tx('اعتماد') } })}>
+                  <CheckCircle2 className="h-4 w-4" /> {tx('اعتماد')}
                 </Button>
-                <Button variant="warning" loading={busy === 'return'} onClick={() => action('return', 'return', { bodyKey: 'note', confirm: { title: 'إعادة للأستاذ', message: 'ستعود العلامات مسودة للأستاذ لتصحيحها.', confirmText: 'إعادة', reason: { label: 'ملاحظة للأستاذ', minLength: 3 } } })}>
-                  <Undo2 className="h-4 w-4" /> إعادة للأستاذ
+                <Button variant="warning" loading={busy === 'return'} onClick={() => action('return', 'return', { bodyKey: 'note', confirm: { title: tx('إعادة للأستاذ'), message: tx('ستعود العلامات مسودة للأستاذ لتصحيحها.'), confirmText: tx('إعادة'), reason: { label: tx('ملاحظة للأستاذ'), minLength: 3 } } })}>
+                  <Undo2 className="h-4 w-4" /> {tx('إعادة للأستاذ')}
                 </Button>
               </>
             )}
@@ -215,11 +216,11 @@ export function AssessmentEditor({ id, backHref }: { id: string; backHref: strin
                 onClick={() =>
                   action('reopen', 'reopen', {
                     bodyKey: 'reason',
-                    confirm: { title: 'إعادة فتح علامات معتمدة', message: 'هذا إجراء إداري موثق: سيُحفظ السبب ونسخة من العلامات الحالية في سجل العمليات، وستُخفى العلامات عن أولياء الأمور حتى يُعاد اعتمادها.', danger: true, confirmText: 'إعادة الفتح', reason: { label: 'سبب إعادة الفتح', minLength: 10 } },
+                    confirm: { title: tx('إعادة فتح علامات معتمدة'), message: tx('هذا إجراء إداري موثق: سيُحفظ السبب ونسخة من العلامات الحالية في سجل العمليات، وستُخفى العلامات عن أولياء الأمور حتى يُعاد اعتمادها.'), danger: true, confirmText: tx('إعادة الفتح'), reason: { label: tx('سبب إعادة الفتح'), minLength: 10 } },
                   })
                 }
               >
-                <RotateCcw className="h-4 w-4" /> إعادة فتح (إجراء موثق)
+                <RotateCcw className="h-4 w-4" /> {tx('إعادة فتح (إجراء موثق)')}
               </Button>
             )}
           </>
@@ -229,10 +230,10 @@ export function AssessmentEditor({ id, backHref }: { id: string; backHref: strin
           <thead>
             <tr>
               <Th className="w-10">#</Th>
-              <Th>الطالب</Th>
-              <Th className="w-36">العلامة (من {a.maxScore})</Th>
-              <Th className="w-24">غائب</Th>
-              <Th>ملاحظة</Th>
+              <Th>{tx('الطالب')}</Th>
+              <Th className="w-36">{tx('العلامة (من {0})', a.maxScore)}</Th>
+              <Th className="w-24">{tx('غائب')}</Th>
+              <Th>{tx('ملاحظة')}</Th>
             </tr>
           </thead>
           <tbody>
@@ -261,8 +262,8 @@ export function AssessmentEditor({ id, backHref }: { id: string; backHref: strin
                       <span className="font-semibold tabular">{r.absent ? '—' : r.value || '—'}</span>
                     )}
                   </Td>
-                  <Td>{editable ? <Checkbox label="" checked={r.absent} onChange={(v) => set(s.id, { absent: v, value: v ? '' : r.value })} /> : r.absent ? <Badge color="red">غائب</Badge> : null}</Td>
-                  <Td>{editable ? <Input value={r.comment} onChange={(e) => set(s.id, { comment: e.target.value })} placeholder="اختياري" /> : <span className="text-sm text-slate-500">{r.comment}</span>}</Td>
+                  <Td>{editable ? <Checkbox label="" checked={r.absent} onChange={(v) => set(s.id, { absent: v, value: v ? '' : r.value })} /> : r.absent ? <Badge color="red">{tx('غائب')}</Badge> : null}</Td>
+                  <Td>{editable ? <Input value={r.comment} onChange={(e) => set(s.id, { comment: e.target.value })} placeholder={tx('اختياري')} /> : <span className="text-sm text-slate-500">{r.comment}</span>}</Td>
                 </tr>
               );
             })}
@@ -278,7 +279,7 @@ export function AssessmentEditor({ id, backHref }: { id: string; backHref: strin
 function HistoryModal({ id, onClose }: { id: string; onClose: () => void }) {
   const q = useApi<{ id: string; action: string; createdAt: string; details: { changes?: unknown[]; reason?: string; note?: string } | null; user: { fullName: string } | null }[]>(`/assessments/${id}/history`);
   return (
-    <Modal open onClose={onClose} title="سجل عمليات التقييم" size="lg">
+    <Modal open onClose={onClose} title={tx('سجل عمليات التقييم')} size="lg">
       <DataState {...q} empty={(d) => d.length === 0}>
         {(items) => (
           <ul className="space-y-2">
@@ -290,9 +291,9 @@ function HistoryModal({ id, onClose }: { id: string; onClose: () => void }) {
                     {l.user?.fullName} · {fmtDateTime(l.createdAt)}
                   </span>
                 </div>
-                {l.details?.changes && <div className="text-xs text-slate-500">عدد العلامات المعدلة: {l.details.changes.length}</div>}
-                {l.details?.reason && <div className="text-xs text-red-700">السبب: {l.details.reason}</div>}
-                {l.details?.note && <div className="text-xs text-amber-700">ملاحظة: {l.details.note}</div>}
+                {l.details?.changes && <div className="text-xs text-slate-500">{tx('عدد العلامات المعدلة: {0}', l.details.changes.length)}</div>}
+                {l.details?.reason && <div className="text-xs text-red-700">{tx('السبب: {0}', l.details.reason)}</div>}
+                {l.details?.note && <div className="text-xs text-amber-700">{tx('ملاحظة: {0}', l.details.note)}</div>}
               </li>
             ))}
           </ul>
@@ -330,11 +331,11 @@ export function AssessmentForm({ initial, options, onClose, onSaved, defaultSS }
       const body = { title: f.title, type: f.type, maxScore: Number(f.maxScore), weight: Number(f.weight), date: f.date };
       if (initial?.id) {
         await api.patch(`/assessments/${initial.id}`, body);
-        fb.success('تم تعديل بيانات التقييم');
+        fb.success(tx('تم تعديل بيانات التقييم'));
         onSaved(initial.id);
       } else {
         const r = await api.post<{ id: string }>('/assessments', { ...body, sectionSubjectId: f.sectionSubjectId, termId: f.termId });
-        fb.success('تم إنشاء التقييم، يمكنك الآن إدخال العلامات');
+        fb.success(tx('تم إنشاء التقييم، يمكنك الآن إدخال العلامات'));
         onSaved(r.id);
       }
       onClose();
@@ -348,42 +349,42 @@ export function AssessmentForm({ initial, options, onClose, onSaved, defaultSS }
     <Modal
       open
       onClose={onClose}
-      title={initial?.id ? 'تعديل بيانات التقييم' : 'تقييم / اختبار جديد'}
+      title={initial?.id ? tx('تعديل بيانات التقييم') : tx('تقييم / اختبار جديد')}
       footer={
         <>
           <Button onClick={save} loading={saving}>
-            حفظ
+            {tx('حفظ')}
           </Button>
           <Button variant="secondary" onClick={onClose}>
-            إلغاء
+            {tx('إلغاء')}
           </Button>
         </>
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
         {!initial?.id && options && (
-          <Field label="المادة والشعبة" required className="sm:col-span-2">
-            <Select value={f.sectionSubjectId} onChange={(e) => setF({ ...f, sectionSubjectId: e.target.value })} placeholder="اختر" options={options.map((o) => ({ value: o.id, label: o.label }))} />
+          <Field label={tx('المادة والشعبة')} required className="sm:col-span-2">
+            <Select value={f.sectionSubjectId} onChange={(e) => setF({ ...f, sectionSubjectId: e.target.value })} placeholder={tx('اختر')} options={options.map((o) => ({ value: o.id, label: o.label }))} />
           </Field>
         )}
         {!initial?.id && (
-          <Field label="الفصل الدراسي" required>
+          <Field label={tx('الفصل الدراسي')} required>
             <Select value={f.termId} onChange={(e) => setF({ ...f, termId: e.target.value })} options={(year?.terms ?? []).map((t) => ({ value: t.id, label: t.name }))} />
           </Field>
         )}
-        <Field label="نوع التقييم" required>
+        <Field label={tx('نوع التقييم')} required>
           <Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} options={Object.entries(ASSESSMENT_TYPES).map(([value, label]) => ({ value, label }))} />
         </Field>
-        <Field label="العنوان" required className="sm:col-span-2">
-          <Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="مثال: اختبار الوحدة الثانية" />
+        <Field label={tx('العنوان')} required className="sm:col-span-2">
+          <Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={tx('مثال: اختبار الوحدة الثانية')} />
         </Field>
-        <Field label="العلامة العظمى" required>
+        <Field label={tx('العلامة العظمى')} required>
           <Input type="number" min={1} value={f.maxScore} onChange={(e) => setF({ ...f, maxScore: e.target.value })} />
         </Field>
-        <Field label="الوزن في معدل الفصل (%)" required hint="يُستخدم لحساب معدل المادة تلقائياً">
+        <Field label={tx('الوزن في معدل الفصل (%)')} required hint={tx('يُستخدم لحساب معدل المادة تلقائياً')}>
           <Input type="number" min={0} max={100} value={f.weight} onChange={(e) => setF({ ...f, weight: e.target.value })} />
         </Field>
-        <Field label="التاريخ" required>
+        <Field label={tx('التاريخ')} required>
           <Input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
         </Field>
       </div>
@@ -404,11 +405,11 @@ export function Gradebook({ sectionSubjectId, assessmentHref }: { sectionSubject
   return (
     <DataState {...q}>
       {(d) => (
-        <Card padded={false} title={`سجل العلامات — ${d.sectionSubject.subject.name} (${d.sectionSubject.section.gradeLevel.name} ${d.sectionSubject.section.name})`}>
+        <Card padded={false} title={tx('سجل العلامات — {0} ({1} {2})', d.sectionSubject.subject.name, d.sectionSubject.section.gradeLevel.name, d.sectionSubject.section.name)}>
           <Table>
             <thead>
               <tr>
-                <Th>الطالب</Th>
+                <Th>{tx('الطالب')}</Th>
                 {d.assessments.map((a) => (
                   <Th key={a.id} className="cursor-pointer text-center hover:bg-brand-50">
                     <button onClick={() => router.push(assessmentHref(a.id))} className="text-center">
@@ -424,7 +425,7 @@ export function Gradebook({ sectionSubjectId, assessmentHref }: { sectionSubject
                     {t.name}
                   </Th>
                 ))}
-                <Th className="bg-brand-100 text-center">السنوي</Th>
+                <Th className="bg-brand-100 text-center">{tx('السنوي')}</Th>
               </tr>
             </thead>
             <tbody>
@@ -435,7 +436,7 @@ export function Gradebook({ sectionSubjectId, assessmentHref }: { sectionSubject
                     const sc = a.scores.find((x) => x.studentId === s.id);
                     return (
                       <Td key={a.id} className="text-center tabular">
-                        {sc?.absent ? <span className="text-red-500">غ</span> : sc?.value ?? '—'}
+                        {sc?.absent ? <span className="text-red-500">{tx('غ')}</span> : sc?.value ?? '—'}
                       </Td>
                     );
                   })}

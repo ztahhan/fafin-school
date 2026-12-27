@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { Archive, CheckCircle2, Pencil, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -26,14 +27,14 @@ export default function SettingsPage() {
   const [tab, setTab] = useState('school');
   return (
     <div>
-      <PageHeader title="الإعدادات والسنوات الدراسية" subtitle="بيانات المدرسة، سياسة احتساب العلامات، السنوات والفصول، وأوقات الحصص" />
+      <PageHeader title={tx('الإعدادات والسنوات الدراسية')} subtitle={tx('بيانات المنصة، سياسة احتساب العلامات، السنوات والفصول، وأوقات الحصص')} />
       <Tabs
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: 'school', label: 'المدرسة والعلامات' },
-          { value: 'years', label: 'السنوات والفصول' },
-          { value: 'periods', label: 'أوقات الحصص' },
+          { value: 'school', label: tx('المنصة والعلامات') },
+          { value: 'years', label: tx('السنوات والفصول') },
+          { value: 'periods', label: tx('أوقات الحصص') },
         ]}
       />
       <div className="mt-4">
@@ -67,7 +68,7 @@ function SchoolTab() {
         absentScorePolicy: f.absentScorePolicy,
         workDays: [...f.workDays].sort(),
       });
-      fb.success('تم حفظ الإعدادات');
+      fb.success(tx('تم حفظ الإعدادات'));
       q.reload();
     } catch (e) {
       fb.error(e);
@@ -80,44 +81,44 @@ function SchoolTab() {
       {() =>
         f && (
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card title="بيانات المدرسة">
+            <Card title={tx('بيانات المنصة')}>
               <div className="grid gap-3">
-                <Field label="اسم المدرسة" required>
+                <Field label={tx('اسم المنصة')} required>
                   <Input value={f.schoolName} onChange={(e) => setF({ ...f, schoolName: e.target.value })} />
                 </Field>
-                <Field label="المدير">
+                <Field label={tx('المدير')}>
                   <Input value={f.principalName ?? ''} onChange={(e) => setF({ ...f, principalName: e.target.value })} />
                 </Field>
-                <Field label="العناوين" hint="كل عنوان في سطر">
+                <Field label={tx('العناوين')} hint={tx('كل عنوان في سطر')}>
                   <Textarea value={f.address ?? ''} onChange={(e) => setF({ ...f, address: e.target.value })} />
                 </Field>
-                <Field label="واتساب" hint="يظهر مع الهاتف والبريد والعنوان في موقع المدرسة">
+                <Field label={tx('واتساب')} hint={tx('يظهر مع الهاتف والبريد والعنوان في الموقع')}>
                   <PhoneInput value={f.whatsapp ?? ''} onChange={(whatsapp) => setF({ ...f, whatsapp })} className={inputCls} />
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="الهاتف">
+                  <Field label={tx('الهاتف')}>
                     <PhoneInput value={f.phone ?? ''} onChange={(phone) => setF({ ...f, phone })} className={inputCls} />
                   </Field>
-                  <Field label="البريد">
+                  <Field label={tx('البريد')}>
                     <Input value={f.email ?? ''} onChange={(e) => setF({ ...f, email: e.target.value })} dir="ltr" />
                   </Field>
                 </div>
               </div>
             </Card>
-            <Card title="سياسة العلامات والدوام">
+            <Card title={tx('سياسة العلامات والدوام')}>
               <div className="grid gap-3">
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="علامة النجاح (من 100)">
+                  <Field label={tx('علامة النجاح (من 100)')}>
                     <Input type="number" min={0} max={100} value={f.passMark} onChange={(e) => setF({ ...f, passMark: Number(e.target.value) })} />
                   </Field>
-                  <Field label="عدد الخانات العشرية">
+                  <Field label={tx('عدد الخانات العشرية')}>
                     <Input type="number" min={0} max={4} value={f.roundingDecimals} onChange={(e) => setF({ ...f, roundingDecimals: Number(e.target.value) })} />
                   </Field>
                 </div>
-                <Field label="الطالب الغائب عن تقييم" hint="يؤثر على حساب المعدلات">
-                  <Select value={f.absentScorePolicy} onChange={(e) => setF({ ...f, absentScorePolicy: e.target.value as Settings['absentScorePolicy'] })} options={[{ value: 'ZERO', label: 'تُحتسب علامته صفراً' }, { value: 'EXCLUDE', label: 'يُستثنى التقييم من معدله' }]} />
+                <Field label={tx('الطالب الغائب عن تقييم')} hint={tx('يؤثر على حساب المعدلات')}>
+                  <Select value={f.absentScorePolicy} onChange={(e) => setF({ ...f, absentScorePolicy: e.target.value as Settings['absentScorePolicy'] })} options={[{ value: 'ZERO', label: tx('تُحتسب علامته صفراً') }, { value: 'EXCLUDE', label: tx('يُستثنى التقييم من معدله') }]} />
                 </Field>
-                <Field label="أيام الدوام">
+                <Field label={tx('أيام الدوام')}>
                   <div className="flex flex-wrap gap-3">
                     {DAY_NAMES.map((d, i) => (
                       <Checkbox key={i} label={d} checked={f.workDays.includes(i)} onChange={(v) => setF({ ...f, workDays: v ? [...f.workDays, i] : f.workDays.filter((x) => x !== i) })} />
@@ -128,7 +129,7 @@ function SchoolTab() {
             </Card>
             <div className="lg:col-span-2">
               <Button onClick={save} loading={saving}>
-                <Save className="h-4 w-4" /> حفظ الإعدادات
+                <Save className="h-4 w-4" /> {tx('حفظ الإعدادات')}
               </Button>
             </div>
           </div>
@@ -162,19 +163,19 @@ function YearsTab() {
   const saveYear = async () => {
     if (!yf) return;
     const body = { name: yf.name, startDate: yf.startDate, endDate: yf.endDate };
-    if (await run(() => (yf.id ? api.patch(`/years/${yf.id}`, body) : api.post('/years', body)), 'تم حفظ السنة')) setYf(null);
+    if (await run(() => (yf.id ? api.patch(`/years/${yf.id}`, body) : api.post('/years', body)), tx('تم حفظ السنة'))) setYf(null);
   };
   const saveTerm = async () => {
     if (!tf) return;
     const body = { name: tf.name, startDate: tf.startDate, endDate: tf.endDate, weight: Number(tf.weight) };
-    if (await run(() => (tf.id ? api.patch(`/terms/${tf.id}`, body) : api.post(`/years/${tf.yearId}/terms`, { ...body, order: Number(tf.order) })), 'تم حفظ الفصل')) setTf(null);
+    if (await run(() => (tf.id ? api.patch(`/terms/${tf.id}`, body) : api.post(`/years/${tf.yearId}/terms`, { ...body, order: Number(tf.order) })), tx('تم حفظ الفصل'))) setTf(null);
   };
 
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
         <Button onClick={() => setYf({ name: '', startDate: '', endDate: '' })}>
-          <Plus className="h-4 w-4" /> سنة دراسية جديدة
+          <Plus className="h-4 w-4" /> {tx('سنة دراسية جديدة')}
         </Button>
       </div>
       <DataState {...q} empty={(d) => d.length === 0}>
@@ -186,24 +187,24 @@ function YearsTab() {
                 title={
                   <span className="flex items-center gap-2">
                     {y.name}
-                    {y.isCurrent && <Badge color="brand">الحالية</Badge>}
-                    {y.status === 'ARCHIVED' && <Badge>مؤرشفة — للقراءة فقط</Badge>}
+                    {y.isCurrent && <Badge color="brand">{tx('الحالية')}</Badge>}
+                    {y.status === 'ARCHIVED' && <Badge>{tx('مؤرشفة — للقراءة فقط')}</Badge>}
                   </span>
                 }
                 actions={
                   <div className="flex flex-wrap gap-1">
                     <Button size="sm" variant="ghost" onClick={() => setYf({ id: y.id, name: y.name, startDate: y.startDate.slice(0, 10), endDate: y.endDate.slice(0, 10) })}>
-                      <Pencil className="h-3.5 w-3.5" /> تعديل
+                      <Pencil className="h-3.5 w-3.5" /> {tx('تعديل')}
                     </Button>
                     {!y.isCurrent && y.status === 'ACTIVE' && (
                       <Button
                         size="sm"
                         variant="secondary"
                         onClick={async () => {
-                          if (await fb.confirm({ title: 'تعيين السنة الحالية', message: `جعل ${y.name} السنة الدراسية الحالية؟ ستعمل جميع الشاشات على هذه السنة افتراضياً.` })) run(() => api.post(`/years/${y.id}/set-current`), 'تم');
+                          if (await fb.confirm({ title: tx('تعيين السنة الحالية'), message: tx('جعل {0} السنة الدراسية الحالية؟ ستعمل جميع الشاشات على هذه السنة افتراضياً.', y.name) })) run(() => api.post(`/years/${y.id}/set-current`), tx('تم'));
                         }}
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5" /> تعيين كحالية
+                        <CheckCircle2 className="h-3.5 w-3.5" /> {tx('تعيين كحالية')}
                       </Button>
                     )}
                     {!y.isCurrent &&
@@ -213,14 +214,14 @@ function YearsTab() {
                           variant="ghost"
                           className="text-amber-700"
                           onClick={async () => {
-                            if (await fb.confirm({ title: 'أرشفة السنة', message: `أرشفة ${y.name}؟ تبقى جميع البيانات (علامات، حضور، واجبات) محفوظة ومتاحة للعرض والتقارير، لكن يُمنع تعديلها.` })) run(() => api.post(`/years/${y.id}/archive`), 'تم');
+                            if (await fb.confirm({ title: tx('أرشفة السنة'), message: tx('أرشفة {0}؟ تبقى جميع البيانات (علامات، حضور، واجبات) محفوظة ومتاحة للعرض والتقارير، لكن يُمنع تعديلها.', y.name) })) run(() => api.post(`/years/${y.id}/archive`), tx('تم'));
                           }}
                         >
-                          <Archive className="h-3.5 w-3.5" /> أرشفة
+                          <Archive className="h-3.5 w-3.5" /> {tx('أرشفة')}
                         </Button>
                       ) : (
-                        <Button size="sm" variant="ghost" onClick={() => run(() => api.post(`/years/${y.id}/unarchive`), 'تم')}>
-                          <RotateCcw className="h-3.5 w-3.5" /> إلغاء الأرشفة
+                        <Button size="sm" variant="ghost" onClick={() => run(() => api.post(`/years/${y.id}/unarchive`), tx('تم'))}>
+                          <RotateCcw className="h-3.5 w-3.5" /> {tx('إلغاء الأرشفة')}
                         </Button>
                       ))}
                   </div>
@@ -228,15 +229,15 @@ function YearsTab() {
                 padded={false}
               >
                 <div className="px-4 py-2 text-sm text-slate-500">
-                  من {fmtDate(y.startDate)} إلى {fmtDate(y.endDate)} · {y._count?.sections ?? 0} شعبة · {y._count?.enrollments ?? 0} طالب مسجل
+                  {tx('من {0} إلى {1} · {2} شعبة · {3} طالب مسجل', fmtDate(y.startDate), fmtDate(y.endDate), y._count?.sections ?? 0, y._count?.enrollments ?? 0)}
                 </div>
                 <Table>
                   <thead>
                     <tr>
-                      <Th>الفصل</Th>
-                      <Th>من</Th>
-                      <Th>إلى</Th>
-                      <Th>الوزن في المعدل السنوي</Th>
+                      <Th>{tx('الفصل')}</Th>
+                      <Th>{tx('من')}</Th>
+                      <Th>{tx('إلى')}</Th>
+                      <Th>{tx('الوزن في المعدل السنوي')}</Th>
                       <Th />
                     </tr>
                   </thead>
@@ -244,7 +245,7 @@ function YearsTab() {
                     {y.terms.map((t) => (
                       <tr key={t.id}>
                         <Td className="font-medium">
-                          {t.name} {t.isCurrent && <Badge color="green">الحالي</Badge>}
+                          {t.name} {t.isCurrent && <Badge color="green">{tx('الحالي')}</Badge>}
                         </Td>
                         <Td>{fmtDate(t.startDate)}</Td>
                         <Td>{fmtDate(t.endDate)}</Td>
@@ -252,20 +253,20 @@ function YearsTab() {
                         <Td>
                           <div className="flex gap-1">
                             {!t.isCurrent && (
-                              <Button size="sm" variant="ghost" onClick={() => run(() => api.post(`/terms/${t.id}/set-current`), 'تم')}>
-                                تعيين كحالي
+                              <Button size="sm" variant="ghost" onClick={() => run(() => api.post(`/terms/${t.id}/set-current`), tx('تم'))}>
+                                {tx('تعيين كحالي')}
                               </Button>
                             )}
-                            <Button size="sm" variant="ghost" onClick={() => setTf({ id: t.id, yearId: y.id, name: t.name, order: t.order, startDate: t.startDate.slice(0, 10), endDate: t.endDate.slice(0, 10), weight: t.weight })} aria-label="تعديل">
+                            <Button size="sm" variant="ghost" onClick={() => setTf({ id: t.id, yearId: y.id, name: t.name, order: t.order, startDate: t.startDate.slice(0, 10), endDate: t.endDate.slice(0, 10), weight: t.weight })} aria-label={tx('تعديل')}>
                               <Pencil className="h-3.5 w-3.5" />
                             </Button>
                             <Button
                               size="sm"
                               variant="ghost"
                               className="text-red-600"
-                              aria-label="حذف"
+                              aria-label={tx('حذف')}
                               onClick={async () => {
-                                if (await fb.confirm({ title: 'حذف الفصل', message: `حذف ${t.name}؟ لا يمكن حذف فصل يحتوي على تقييمات.`, danger: true, confirmText: 'حذف' })) run(() => api.del(`/terms/${t.id}`), 'تم');
+                                if (await fb.confirm({ title: tx('حذف الفصل'), message: tx('حذف {0}؟ لا يمكن حذف فصل يحتوي على تقييمات.', t.name), danger: true, confirmText: tx('حذف') })) run(() => api.del(`/terms/${t.id}`), tx('تم'));
                               }}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -277,8 +278,8 @@ function YearsTab() {
                   </tbody>
                 </Table>
                 <div className="border-t border-slate-100 p-3">
-                  <Button size="sm" variant="secondary" onClick={() => setTf({ yearId: y.id, name: `الفصل ${y.terms.length === 0 ? 'الأول' : y.terms.length === 1 ? 'الثاني' : 'الثالث'}`, order: y.terms.length + 1, startDate: '', endDate: '', weight: 50 })} disabled={y.terms.length >= 4}>
-                    <Plus className="h-3.5 w-3.5" /> إضافة فصل
+                  <Button size="sm" variant="secondary" onClick={() => setTf({ yearId: y.id, name: tx('الفصل {0}', y.terms.length === 0 ? tx('الأول') : y.terms.length === 1 ? tx('الثاني') : tx('الثالث')), order: y.terms.length + 1, startDate: '', endDate: '', weight: 50 })} disabled={y.terms.length >= 4}>
+                    <Plus className="h-3.5 w-3.5" /> {tx('إضافة فصل')}
                   </Button>
                 </div>
               </Card>
@@ -287,38 +288,38 @@ function YearsTab() {
         )}
       </DataState>
       {yf && (
-        <Modal open onClose={() => setYf(null)} title={yf.id ? 'تعديل السنة' : 'سنة دراسية جديدة'} footer={<><Button onClick={saveYear}>حفظ</Button><Button variant="secondary" onClick={() => setYf(null)}>إلغاء</Button></>}>
+        <Modal open onClose={() => setYf(null)} title={yf.id ? tx('تعديل السنة') : tx('سنة دراسية جديدة')} footer={<><Button onClick={saveYear}>{tx('حفظ')}</Button><Button variant="secondary" onClick={() => setYf(null)}>{tx('إلغاء')}</Button></>}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="الاسم" required className="sm:col-span-2">
+            <Field label={tx('الاسم')} required className="sm:col-span-2">
               <Input value={yf.name} onChange={(e) => setYf({ ...yf, name: e.target.value })} placeholder="2027-2028" dir="ltr" />
             </Field>
-            <Field label="البداية" required>
+            <Field label={tx('البداية')} required>
               <Input type="date" value={yf.startDate} onChange={(e) => setYf({ ...yf, startDate: e.target.value })} />
             </Field>
-            <Field label="النهاية" required>
+            <Field label={tx('النهاية')} required>
               <Input type="date" value={yf.endDate} onChange={(e) => setYf({ ...yf, endDate: e.target.value })} />
             </Field>
           </div>
         </Modal>
       )}
       {tf && (
-        <Modal open onClose={() => setTf(null)} title={tf.id ? 'تعديل الفصل' : 'فصل جديد'} footer={<><Button onClick={saveTerm}>حفظ</Button><Button variant="secondary" onClick={() => setTf(null)}>إلغاء</Button></>}>
+        <Modal open onClose={() => setTf(null)} title={tf.id ? tx('تعديل الفصل') : tx('فصل جديد')} footer={<><Button onClick={saveTerm}>{tx('حفظ')}</Button><Button variant="secondary" onClick={() => setTf(null)}>{tx('إلغاء')}</Button></>}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="الاسم" required>
+            <Field label={tx('الاسم')} required>
               <Input value={tf.name} onChange={(e) => setTf({ ...tf, name: e.target.value })} />
             </Field>
             {!tf.id && (
-              <Field label="الترتيب">
+              <Field label={tx('ترتيب الفصل')}>
                 <Input type="number" min={1} max={4} value={tf.order} onChange={(e) => setTf({ ...tf, order: Number(e.target.value) })} />
               </Field>
             )}
-            <Field label="البداية" required>
+            <Field label={tx('البداية')} required>
               <Input type="date" value={tf.startDate} onChange={(e) => setTf({ ...tf, startDate: e.target.value })} />
             </Field>
-            <Field label="النهاية" required>
+            <Field label={tx('النهاية')} required>
               <Input type="date" value={tf.endDate} onChange={(e) => setTf({ ...tf, endDate: e.target.value })} />
             </Field>
-            <Field label="الوزن في المعدل السنوي" hint="مثلاً 50 و50 لفصلين متساويين">
+            <Field label={tx('الوزن في المعدل السنوي')} hint={tx('مثلاً 50 و50 لفصلين متساويين')}>
               <Input type="number" min={0} max={100} value={tf.weight} onChange={(e) => setTf({ ...tf, weight: Number(e.target.value) })} />
             </Field>
           </div>
@@ -336,25 +337,25 @@ function PeriodsTab() {
     if (q.data) setRows(q.data);
   }, [q.data]);
   const save = async () => {
-    if (!(await fb.confirm({ title: 'حفظ أوقات الحصص', message: 'حذف حصة مستخدمة في الجدول قد يفشل لحماية البيانات. هل تريد المتابعة؟' }))) return;
+    if (!(await fb.confirm({ title: tx('حفظ أوقات الحصص'), message: tx('حذف حصة مستخدمة في الجدول قد يفشل لحماية البيانات. هل تريد المتابعة؟') }))) return;
     try {
       await api.put('/periods', { periods: rows.map((r, i) => ({ ...r, number: i + 1 })) });
-      fb.success('تم حفظ أوقات الحصص');
+      fb.success(tx('تم حفظ أوقات الحصص'));
       q.reload();
     } catch (e) {
       fb.error(e);
     }
   };
   return (
-    <Card title="أوقات الحصص اليومية" actions={<Button size="sm" onClick={save}><Save className="h-3.5 w-3.5" /> حفظ</Button>} padded={false}>
+    <Card title={tx('أوقات الحصص اليومية')} actions={<Button size="sm" onClick={save}><Save className="h-3.5 w-3.5" /> {tx('حفظ')}</Button>} padded={false}>
       <DataState {...q}>
         {() => (
           <Table>
             <thead>
               <tr>
-                <Th>الحصة</Th>
-                <Th>البداية</Th>
-                <Th>النهاية</Th>
+                <Th>{tx('الحصة')}</Th>
+                <Th>{tx('البداية')}</Th>
+                <Th>{tx('النهاية')}</Th>
                 <Th />
               </tr>
             </thead>
@@ -366,7 +367,7 @@ function PeriodsTab() {
                   <Td><Input type="time" className="w-32" value={r.endTime} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, endTime: e.target.value } : x)))} /></Td>
                   <Td>
                     {i === rows.length - 1 && (
-                      <Button size="sm" variant="ghost" className="text-red-600" onClick={() => setRows(rows.slice(0, -1))} aria-label="حذف آخر حصة">
+                      <Button size="sm" variant="ghost" className="text-red-600" onClick={() => setRows(rows.slice(0, -1))} aria-label={tx('حذف آخر حصة')}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     )}
@@ -379,7 +380,7 @@ function PeriodsTab() {
       </DataState>
       <div className="border-t border-slate-100 p-3">
         <Button size="sm" variant="secondary" disabled={rows.length >= 12} onClick={() => setRows([...rows, { number: rows.length + 1, startTime: rows.at(-1)?.endTime ?? '08:00', endTime: rows.at(-1)?.endTime ?? '08:45' }])}>
-          <Plus className="h-3.5 w-3.5" /> إضافة حصة
+          <Plus className="h-3.5 w-3.5" /> {tx('إضافة حصة')}
         </Button>
       </div>
     </Card>

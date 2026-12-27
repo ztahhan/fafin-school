@@ -1,4 +1,6 @@
 'use client';
+import { tr, tx } from '@/lib/i18n';
+import { LangSwitch } from '@/lib/lang';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useCallback, useEffect, useState } from 'react';
@@ -27,111 +29,111 @@ const I = (C: typeof Home) => <C className="h-[18px] w-[18px]" />;
 
 const NAV: Record<Role, NavGroup[]> = {
   ADMIN: [
-    { items: [{ href: '/admin', label: 'لوحة التحكم', icon: I(Home) }] },
+    { items: [{ href: '/admin', label: tx('لوحة التحكم'), icon: I(Home) }] },
     {
-      title: 'شؤون الطلاب',
+      title: tx('شؤون الطلاب'),
       items: [
-        { href: '/admin/students', label: 'الطلاب', icon: I(GraduationCap), perm: 'students.view' },
-        { href: '/admin/parents', label: 'أولياء الأمور', icon: I(UsersRound), perm: 'guardians.view' },
-        { href: '/admin/inquiries', label: 'طلبات التسجيل', icon: I(UserPlus), perm: 'students.manage' },
+        { href: '/admin/students', label: tx('الطلاب'), icon: I(GraduationCap), perm: 'students.view' },
+        { href: '/admin/parents', label: tx('أولياء الأمور'), icon: I(UsersRound), perm: 'guardians.view' },
+        { href: '/admin/inquiries', label: tx('طلبات التسجيل'), icon: I(UserPlus), perm: 'students.manage' },
       ],
     },
     {
-      title: 'الكادر التدريسي',
+      title: tx('الكادر التدريسي'),
       items: [
-        { href: '/admin/teachers', label: 'الأساتذة', icon: I(Users), perm: 'teachers.view' },
-        { href: '/admin/applications', label: 'طلبات المعلمين', icon: I(UserPlus), perm: 'teachers.manage' },
-        { href: '/admin/assignments', label: 'توزيع المعلمين والمهام', icon: I(Shuffle), perm: 'assignments.manage' },
+        { href: '/admin/teachers', label: tx('الأساتذة'), icon: I(Users), perm: 'teachers.view' },
+        { href: '/admin/applications', label: tx('طلبات المعلمين'), icon: I(UserPlus), perm: 'teachers.manage' },
+        { href: '/admin/assignments', label: tx('توزيع المعلمين والمهام'), icon: I(Shuffle), perm: 'assignments.manage' },
       ],
     },
     {
-      title: 'الشؤون الأكاديمية',
+      title: tx('الشؤون الأكاديمية'),
       items: [
-        { href: '/admin/classes', label: 'الصفوف والشعب', icon: I(Layers), perm: 'classes.view' },
-        { href: '/admin/subjects', label: 'المواد الدراسية', icon: I(BookOpen), perm: 'subjects.manage' },
-        { href: '/admin/timetable', label: 'الجدول المدرسي', icon: I(CalendarDays), perm: 'timetable.view' },
+        { href: '/admin/classes', label: tx('الصفوف والشعب'), icon: I(Layers), perm: 'classes.view' },
+        { href: '/admin/subjects', label: tx('المواد الدراسية'), icon: I(BookOpen), perm: 'subjects.manage' },
+        { href: '/admin/timetable', label: tx('الجدول الدراسي'), icon: I(CalendarDays), perm: 'timetable.view' },
       ],
     },
     {
-      title: 'المتابعة',
+      title: tx('المتابعة'),
       items: [
-        { href: '/admin/grades', label: 'العلامات والاعتماد', icon: I(ClipboardCheck), perm: 'assessments.view' },
-        { href: '/admin/homework', label: 'الواجبات', icon: I(ClipboardList), perm: 'homework.view' },
-        { href: '/admin/attendance', label: 'الحضور والغياب', icon: I(CalendarDays), perm: 'attendance.view' },
-        { href: '/admin/notes', label: 'الملاحظات', icon: I(NotebookPen), perm: 'notes.view' },
+        { href: '/admin/grades', label: tx('العلامات والاعتماد'), icon: I(ClipboardCheck), perm: 'assessments.view' },
+        { href: '/admin/homework', label: tx('الواجبات'), icon: I(ClipboardList), perm: 'homework.view' },
+        { href: '/admin/attendance', label: tx('الحضور والغياب'), icon: I(CalendarDays), perm: 'attendance.view' },
+        { href: '/admin/notes', label: tx('الملاحظات'), icon: I(NotebookPen), perm: 'notes.view' },
       ],
     },
     {
-      title: 'التواصل',
+      title: tx('التواصل'),
       items: [
-        { href: '/admin/announcements', label: 'الإعلانات', icon: I(Megaphone), perm: 'announcements.view' },
-        { href: '/admin/messages', label: 'الرسائل', icon: I(Mail), perm: 'messages.use' },
-        { href: '/admin/notifications', label: 'الإشعارات', icon: I(Bell) },
-        { href: '/admin/programs', label: 'دورات الموقع', icon: I(Globe), perm: 'settings.manage' },
+        { href: '/admin/announcements', label: tx('الإعلانات'), icon: I(Megaphone), perm: 'announcements.view' },
+        { href: '/admin/messages', label: tx('الرسائل'), icon: I(Mail), perm: 'messages.use' },
+        { href: '/admin/notifications', label: tx('الإشعارات'), icon: I(Bell) },
+        { href: '/admin/programs', label: tx('دورات الموقع'), icon: I(Globe), perm: 'settings.manage' },
       ],
     },
-    { title: 'التقارير', items: [{ href: '/admin/reports', label: 'التقارير وكشوف العلامات', icon: I(FileBarChart), perm: 'reports.view' }] },
+    { title: tx('التقارير'), items: [{ href: '/admin/reports', label: tx('التقارير وكشوف العلامات'), icon: I(FileBarChart), perm: 'reports.view' }] },
     {
-      title: 'النظام',
+      title: tx('النظام'),
       items: [
-        { href: '/admin/users', label: 'المستخدمون', icon: I(UserCog), perm: 'users.manage' },
-        { href: '/admin/permissions', label: 'الصلاحيات', icon: I(ShieldCheck), perm: 'permissions.manage' },
-        { href: '/admin/audit', label: 'سجل العمليات', icon: I(History), perm: 'audit.view' },
-        { href: '/admin/settings', label: 'الإعدادات والسنوات', icon: I(Settings), perm: 'settings.manage' },
+        { href: '/admin/users', label: tx('المستخدمون'), icon: I(UserCog), perm: 'users.manage' },
+        { href: '/admin/permissions', label: tx('الصلاحيات'), icon: I(ShieldCheck), perm: 'permissions.manage' },
+        { href: '/admin/audit', label: tx('سجل العمليات'), icon: I(History), perm: 'audit.view' },
+        { href: '/admin/settings', label: tx('الإعدادات والسنوات'), icon: I(Settings), perm: 'settings.manage' },
       ],
     },
   ],
   TEACHER: [
     {
       items: [
-        { href: '/teacher', label: 'لوحة التحكم', icon: I(Home) },
-        { href: '/teacher/classes', label: 'صفوفي وموادي', icon: I(Layers), perm: 'classes.view' },
-        { href: '/teacher/students', label: 'طلابي', icon: I(GraduationCap), perm: 'students.view' },
-        { href: '/teacher/timetable', label: 'جدولي', icon: I(CalendarDays), perm: 'timetable.view' },
+        { href: '/teacher', label: tx('لوحة التحكم'), icon: I(Home) },
+        { href: '/teacher/classes', label: tx('صفوفي وموادي'), icon: I(Layers), perm: 'classes.view' },
+        { href: '/teacher/students', label: tx('طلابي'), icon: I(GraduationCap), perm: 'students.view' },
+        { href: '/teacher/timetable', label: tx('جدولي'), icon: I(CalendarDays), perm: 'timetable.view' },
       ],
     },
     {
-      title: 'العمل اليومي',
+      title: tx('العمل اليومي'),
       items: [
-        { href: '/teacher/attendance', label: 'الحضور والغياب', icon: I(ClipboardCheck), perm: 'attendance.record' },
-        { href: '/teacher/assessments', label: 'الاختبارات والعلامات', icon: I(ClipboardList), perm: 'assessments.view' },
-        { href: '/teacher/homework', label: 'الواجبات', icon: I(BookOpen), perm: 'homework.view' },
-        { href: '/teacher/notes', label: 'الملاحظات التربوية', icon: I(NotebookPen), perm: 'notes.view' },
+        { href: '/teacher/attendance', label: tx('الحضور والغياب'), icon: I(ClipboardCheck), perm: 'attendance.record' },
+        { href: '/teacher/assessments', label: tx('الاختبارات والعلامات'), icon: I(ClipboardList), perm: 'assessments.view' },
+        { href: '/teacher/homework', label: tx('الواجبات'), icon: I(BookOpen), perm: 'homework.view' },
+        { href: '/teacher/notes', label: tx('الملاحظات التربوية'), icon: I(NotebookPen), perm: 'notes.view' },
       ],
     },
     {
-      title: 'التواصل',
+      title: tx('التواصل'),
       items: [
-        { href: '/teacher/announcements', label: 'الإعلانات', icon: I(Megaphone), perm: 'announcements.view' },
-        { href: '/teacher/messages', label: 'الرسائل', icon: I(Mail), perm: 'messages.use' },
-        { href: '/teacher/notifications', label: 'الإشعارات', icon: I(Bell) },
+        { href: '/teacher/announcements', label: tx('الإعلانات'), icon: I(Megaphone), perm: 'announcements.view' },
+        { href: '/teacher/messages', label: tx('الرسائل'), icon: I(Mail), perm: 'messages.use' },
+        { href: '/teacher/notifications', label: tx('الإشعارات'), icon: I(Bell) },
       ],
     },
-    { title: 'التقارير', items: [{ href: '/teacher/reports', label: 'التقارير', icon: I(FileBarChart), perm: 'reports.view' }] },
+    { title: tx('التقارير'), items: [{ href: '/teacher/reports', label: tx('التقارير'), icon: I(FileBarChart), perm: 'reports.view' }] },
   ],
   PARENT: [
     {
       items: [
-        { href: '/parent', label: 'الرئيسية', icon: I(Home) },
-        { href: '/parent/children', label: 'أبنائي', icon: I(Baby) },
+        { href: '/parent', label: tx('الرئيسية'), icon: I(Home) },
+        { href: '/parent/children', label: tx('أبنائي'), icon: I(Baby) },
       ],
     },
     {
-      title: 'المتابعة',
+      title: tx('المتابعة'),
       items: [
-        { href: '/parent/grades', label: 'العلامات والمعدلات', icon: I(ClipboardCheck), perm: 'assessments.view' },
-        { href: '/parent/attendance', label: 'الحضور والغياب', icon: I(CalendarDays), perm: 'attendance.view' },
-        { href: '/parent/homework', label: 'الواجبات', icon: I(BookOpen), perm: 'homework.view' },
-        { href: '/parent/timetable', label: 'الجدول المدرسي', icon: I(School), perm: 'timetable.view' },
-        { href: '/parent/notes', label: 'الملاحظات', icon: I(NotebookPen), perm: 'notes.view' },
+        { href: '/parent/grades', label: tx('العلامات والمعدلات'), icon: I(ClipboardCheck), perm: 'assessments.view' },
+        { href: '/parent/attendance', label: tx('الحضور والغياب'), icon: I(CalendarDays), perm: 'attendance.view' },
+        { href: '/parent/homework', label: tx('الواجبات'), icon: I(BookOpen), perm: 'homework.view' },
+        { href: '/parent/timetable', label: tx('الجدول الدراسي'), icon: I(School), perm: 'timetable.view' },
+        { href: '/parent/notes', label: tx('الملاحظات'), icon: I(NotebookPen), perm: 'notes.view' },
       ],
     },
     {
-      title: 'التواصل',
+      title: tx('التواصل'),
       items: [
-        { href: '/parent/announcements', label: 'الإعلانات', icon: I(Megaphone), perm: 'announcements.view' },
-        { href: '/parent/messages', label: 'مراسلة المدرسة', icon: I(Mail), perm: 'messages.use' },
-        { href: '/parent/notifications', label: 'الإشعارات', icon: I(Bell) },
+        { href: '/parent/announcements', label: tx('الإعلانات'), icon: I(Megaphone), perm: 'announcements.view' },
+        { href: '/parent/messages', label: tx('مراسلة الإدارة والمعلمين'), icon: I(Mail), perm: 'messages.use' },
+        { href: '/parent/notifications', label: tx('الإشعارات'), icon: I(Bell) },
       ],
     },
   ],
@@ -199,8 +201,8 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/harf/symbol.svg" alt="" width={44} height={44} className="h-11 w-11 shrink-0" />
         <div className="min-w-0">
-          <div className="truncate font-bold text-white">{me.school.name}</div>
-          <div className="text-xs text-brand-100">{role === 'ADMIN' ? 'لوحة الإدارة' : role === 'TEACHER' ? 'لوحة الأستاذ' : 'بوابة ولي الأمر'}</div>
+          <div className="text-[15px] font-bold leading-tight text-white">{tr(me.school.name)}</div>
+          <div className="text-xs text-brand-100">{role === 'ADMIN' ? tx('لوحة الإدارة') : role === 'TEACHER' ? tx('لوحة الأستاذ') : tx('بوابة ولي الأمر')}</div>
         </div>
       </div>
       <div className="flex-1 overflow-y-auto px-3 py-3">
@@ -227,10 +229,10 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
       </div>
       <div className="border-t border-brand-800/40 p-3">
         <Link href="/change-password" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-brand-50 hover:bg-white/10">
-          <KeyRound className="h-[18px] w-[18px]" /> تغيير كلمة المرور
+          <KeyRound className="h-[18px] w-[18px]" /> {tx('تغيير كلمة المرور')}
         </Link>
         <button onClick={logout} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-brand-50 hover:bg-white/10">
-          <LogOut className="h-[18px] w-[18px]" /> تسجيل الخروج
+          <LogOut className="h-[18px] w-[18px]" /> {tx('تسجيل الخروج')}
         </button>
       </div>
     </nav>
@@ -239,36 +241,37 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
   return (
     <SessionProvider me={me}>
       <div className="platform min-h-screen lg:flex">
-        <aside className="no-print fixed inset-y-0 right-0 z-30 hidden w-64 bg-brand-700 lg:block">{sidebar}</aside>
+        <aside className="no-print fixed inset-y-0 start-0 z-30 hidden w-64 bg-brand-700 lg:block">{sidebar}</aside>
         {open && (
           <div className="no-print fixed inset-0 z-40 lg:hidden">
             <div className="absolute inset-0 bg-slate-900/50" onClick={() => setOpen(false)} />
-            <aside className="absolute inset-y-0 right-0 w-72 bg-brand-700 shadow-xl">
-              <button onClick={() => setOpen(false)} className="absolute left-3 top-4 text-white" aria-label="إغلاق القائمة">
+            <aside className="absolute inset-y-0 start-0 w-72 bg-brand-700 shadow-xl">
+              <button onClick={() => setOpen(false)} className="absolute end-3 top-4 text-white" aria-label={tx('إغلاق القائمة')}>
                 <X className="h-5 w-5" />
               </button>
               {sidebar}
             </aside>
           </div>
         )}
-        <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:mr-64">
+        <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:ms-64">
           <header className="no-print sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur sm:px-6">
-            <button className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)} aria-label="القائمة">
+            <button className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)} aria-label={tx('القائمة')}>
               <Menu className="h-5 w-5" />
             </button>
             <div className="flex-1 truncate text-sm text-slate-500">
-              {me.demoMode && <span className="ml-2 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">بيئة تجريبية</span>}
-              أهلاً، <span className="font-semibold text-slate-700">{me.fullName}</span>
+              {me.demoMode && <span className="me-2 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{tx('بيئة تجريبية')}</span>}
+              {tx('أهلاً،')} <span className="font-semibold text-slate-700">{me.fullName}</span>
             </div>
-            <Link href={`${base}/messages`} className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="الرسائل">
+            <LangSwitch className="rounded-lg p-2 text-sm font-medium text-slate-600 hover:bg-slate-100" />
+            <Link href={`${base}/messages`} className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label={tx('الرسائل')}>
               <Mail className="h-5 w-5" />
-              {counts.messages > 0 && <span className="absolute -top-0.5 -left-0.5 min-w-[18px] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-[18px] text-white">{counts.messages}</span>}
+              {counts.messages > 0 && <span className="absolute -top-0.5 -end-0.5 min-w-[18px] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-[18px] text-white">{counts.messages}</span>}
             </Link>
-            <Link href={`${base}/notifications`} className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="الإشعارات">
+            <Link href={`${base}/notifications`} className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label={tx('الإشعارات')}>
               <Bell className="h-5 w-5" />
-              {counts.notifications > 0 && <span className="absolute -top-0.5 -left-0.5 min-w-[18px] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-[18px] text-white">{counts.notifications}</span>}
+              {counts.notifications > 0 && <span className="absolute -top-0.5 -end-0.5 min-w-[18px] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-[18px] text-white">{counts.notifications}</span>}
             </Link>
-            <div className="hidden text-left sm:block">
+            <div className="hidden text-end sm:block">
               <div className="text-xs text-slate-400">{ROLE_LABELS[me.role]}</div>
               <div className="text-xs font-medium text-slate-600" dir="ltr">
                 {me.username}

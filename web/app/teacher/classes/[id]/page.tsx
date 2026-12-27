@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { use, useState } from 'react';
 import { BookOpen, ClipboardCheck, Plus } from 'lucide-react';
@@ -18,34 +19,34 @@ export default function TeacherClassPage({ params }: { params: Promise<{ id: str
     <DataState {...q}>
       {(t) => {
         const ss = t.sectionSubjects.find((s) => s.id === id);
-        if (!ss) return <Card><p className="text-sm text-red-600">هذه المادة غير مسندة إليك.</p></Card>;
+        if (!ss) return <Card><p className="text-sm text-red-600">{tx('هذه المادة غير مسندة إليك.')}</p></Card>;
         return (
           <div className="space-y-4">
             <PageHeader
               back="/teacher/classes"
               title={`${ss.subject.name} — ${ss.section.gradeLevel.name} ${ss.section.name}`}
-              subtitle={`${ss.section._count.enrollments} طالب · ${ss.weeklyPeriods} حصص أسبوعياً · المعامل ${ss.coefficient}`}
+              subtitle={tx('{0} طالب · {1} حصص أسبوعياً · المعامل {2}', ss.section._count.enrollments, ss.weeklyPeriods, ss.coefficient)}
               actions={
                 <>
                   {can('attendance.record') && (
                     <LinkButton href={`/teacher/attendance?section=${ss.section.id}&date=${isoDate()}`}>
-                      <ClipboardCheck className="h-4 w-4" /> الحضور
+                      <ClipboardCheck className="h-4 w-4" /> {tx('الحضور')}
                     </LinkButton>
                   )}
                   {can('homework.manage') && (
                     <LinkButton href="/teacher/homework">
-                      <BookOpen className="h-4 w-4" /> الواجبات
+                      <BookOpen className="h-4 w-4" /> {tx('الواجبات')}
                     </LinkButton>
                   )}
                   {can('assessments.manage') && (
                     <Button onClick={() => setCreating(true)}>
-                      <Plus className="h-4 w-4" /> تقييم جديد
+                      <Plus className="h-4 w-4" /> {tx('تقييم جديد')}
                     </Button>
                   )}
                 </>
               }
             />
-            <Card title="سجل العلامات" padded={false}>
+            <Card title={tx('سجل العلامات')} padded={false}>
               <Gradebook sectionSubjectId={id} assessmentHref={(aid) => `/teacher/assessments/${aid}`} />
             </Card>
             {creating && <AssessmentForm options={teachingOptions(t)} defaultSS={id} onClose={() => setCreating(false)} onSaved={(aid) => router.push(`/teacher/assessments/${aid}`)} />}

@@ -114,7 +114,7 @@ export class TimetableService {
   }
 }
 
-@ApiTags('الجدول المدرسي')
+@ApiTags('الجدول الدراسي')
 @Controller('timetable')
 export class TimetableController {
   constructor(private s: TimetableService) {}

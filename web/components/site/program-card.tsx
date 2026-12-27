@@ -1,10 +1,12 @@
+import { getT } from '@/lib/i18n-server';
 import Link from 'next/link';
 import { CalendarDays, Users } from 'lucide-react';
 import type { SiteProgram } from '@/lib/site';
 
 const TONES = ['bg-sun text-ink', 'bg-brand-700 text-white', 'bg-mint text-ink'];
 
-export function ProgramCard({ p, i }: { p: SiteProgram; i: number }) {
+export async function ProgramCard({ p, i }: { p: SiteProgram; i: number }) {
+  const t = await getT();
   return (
     <article className={`flex flex-col rounded-[2rem] p-7 ${TONES[i % TONES.length]}`}>
       <h3 className="font-display text-2xl font-extrabold leading-snug">{p.title}</h3>
@@ -13,7 +15,7 @@ export function ProgramCard({ p, i }: { p: SiteProgram; i: number }) {
         {p.audience && <p className="flex items-center gap-2"><Users className="h-4 w-4" /> {p.audience}</p>}
         {p.schedule && <p className="flex items-center gap-2"><CalendarDays className="h-4 w-4" /> {p.schedule}</p>}
       </div>
-      <Link href={`/join?program=${p.id}`} className="site-btn mt-6 self-start bg-white text-ink hover:bg-brand-50">سجّل في الدورة</Link>
+      <Link href={`/join?program=${p.id}`} className="site-btn mt-6 self-start bg-white text-ink hover:bg-brand-50">{t('سجّل في الدورة')}</Link>
     </article>
   );
 }

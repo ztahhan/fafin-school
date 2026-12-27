@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
@@ -61,10 +62,10 @@ export function SubjectPlacementModal({ subject, onClose, onSaved }: { subject: 
         if (
           removingStaffed.length &&
           !(await fb.confirm({
-            title: 'إزالة المادة من شعب لها معلمون',
-            message: `ستُزال المادة وإسناداتها وحصصها في الجدول من: ${removingStaffed.map((x) => x.label).join('، ')}. متابعة؟`,
+            title: tx('إزالة المادة من شعب لها معلمون'),
+            message: tx('ستُزال المادة وإسناداتها وحصصها في الجدول من: {0}. متابعة؟', removingStaffed.map((x) => x.label).join(tx('، '))),
             danger: true,
-            confirmText: 'متابعة',
+            confirmText: tx('متابعة'),
           }))
         )
           return;
@@ -85,22 +86,22 @@ export function SubjectPlacementModal({ subject, onClose, onSaved }: { subject: 
       open
       onClose={onClose}
       size="lg"
-      title={`أين تُدرَّس مادة ${subject.name}`}
+      title={tx('أين تُدرَّس مادة {0}', subject.name)}
       footer={
         <>
-          <Button onClick={save} loading={saving}>حفظ {tab === 'grades' ? 'الصفوف' : 'الشعب'}</Button>
-          <Button variant="secondary" onClick={onClose}>إغلاق</Button>
+          <Button onClick={save} loading={saving}>{tx('حفظ {0}', tab === 'grades' ? tx('الصفوف') : tx('الشعب'))}</Button>
+          <Button variant="secondary" onClick={onClose}>{tx('إغلاق')}</Button>
         </>
       }
     >
-      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'grades', label: 'الصفوف (المنهاج)' }, { value: 'sections', label: 'الشعب في السنة الحالية' }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'grades', label: tx('الصفوف (المنهاج)') }, { value: 'sections', label: tx('الشعب في السنة الحالية') }]} />
       <div className="mt-3">
         {tab === 'grades' ? (
           levels.loading ? (
             <Loading />
           ) : (
             <div className="space-y-3">
-              <p className="text-xs text-slate-500">تُضاف المادة إلى منهاج الصفوف المختارة (بحصتين أسبوعياً افتراضياً، تُعدَّل من «منهاج الصفوف») وتُطبَّق على الشعب الجديدة.</p>
+              <p className="text-xs text-slate-500">{tx('تُضاف المادة إلى منهاج الصفوف المختارة (بحصتين أسبوعياً افتراضياً، تُعدَّل من «منهاج الصفوف») وتُطبَّق على الشعب الجديدة.')}</p>
               {STAGES.map((st) => (
                 <div key={st.value}>
                   <div className="mb-1 text-sm font-semibold text-slate-700">{st.label}</div>
@@ -119,7 +120,7 @@ export function SubjectPlacementModal({ subject, onClose, onSaved }: { subject: 
           <Loading />
         ) : (
           <div className="space-y-2">
-            <p className="text-xs text-slate-500">الشعب المختارة تتضمن المادة في السنة الحالية. لا تُزال المادة من شعبة سُجّلت فيها تقييمات أو واجبات أو حضور.</p>
+            <p className="text-xs text-slate-500">{tx('الشعب المختارة تتضمن المادة في السنة الحالية. لا تُزال المادة من شعبة سُجّلت فيها تقييمات أو واجبات أو حضور.')}</p>
             {(opts.data?.grades ?? []).map((g) => {
               const all = g.sections.length > 0 && g.sections.every((s) => sections.has(s.id));
               return (
@@ -133,7 +134,7 @@ export function SubjectPlacementModal({ subject, onClose, onSaved }: { subject: 
                         label={
                           <span>
                             {s.name}
-                            {ss?.teachers.length ? <span className="text-xs text-slate-400"> ({ss.teachers.map((t) => t.fullName).join('، ')})</span> : null}
+                            {ss?.teachers.length ? <span className="text-xs text-slate-400"> ({ss.teachers.map((t) => t.fullName).join(tx('، '))})</span> : null}
                           </span>
                         }
                         checked={sections.has(s.id)}
@@ -151,14 +152,14 @@ export function SubjectPlacementModal({ subject, onClose, onSaved }: { subject: 
                         setSections(n);
                       }}
                     >
-                      {all ? 'إلغاء الكل' : 'الكل'}
+                      {all ? tx('إلغاء الكل') : tx('الكل')}
                     </button>
                   )}
                 </div>
               );
             })}
             {removingStaffed.length > 0 && (
-              <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">ستُزال المادة من شعب لها معلمون مسندون: {removingStaffed.map((x) => x.label).join('، ')}</p>
+              <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{tx('ستُزال المادة من شعب لها معلمون مسندون: {0}', removingStaffed.map((x) => x.label).join(tx('، ')))}</p>
             )}
           </div>
         )}

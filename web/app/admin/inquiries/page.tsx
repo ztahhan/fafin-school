@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useState } from 'react';
 import { PhoneText } from '@/components/phone';
 import { Phone, StickyNote, Trash2 } from 'lucide-react';
@@ -9,7 +10,7 @@ import { useFeedback } from '@/components/feedback';
 import { Button, Card, DataState, Modal, PageHeader, Select, Table, Tabs, Td, Textarea, Th } from '@/components/ui';
 
 type Status = 'NEW' | 'CONTACTED' | 'ENROLLED' | 'CLOSED';
-const STATUS: Record<Status, string> = { NEW: 'جديد', CONTACTED: 'تم التواصل', ENROLLED: 'سُجّل', CLOSED: 'مغلق' };
+const STATUS: Record<Status, string> = { NEW: tx('جديد'), CONTACTED: tx('تم التواصل'), ENROLLED: tx('سُجّل'), CLOSED: tx('مغلق') };
 interface Inquiry {
   id: string; guardianName: string; phone: string; studentName: string; message: string | null; status: Status; adminNote: string | null; createdAt: string;
   gradeLevel: { name: string } | null; program: { title: string } | null;
@@ -32,10 +33,10 @@ export default function InquiriesPage() {
     }
   };
   const remove = async (r: Inquiry) => {
-    if (!(await fb.confirm({ title: 'حذف الطلب', message: `حذف طلب ${r.studentName} نهائياً؟`, danger: true, confirmText: 'حذف' }))) return;
+    if (!(await fb.confirm({ title: tx('حذف الطلب'), message: tx('حذف طلب {0} نهائياً؟', r.studentName), danger: true, confirmText: tx('حذف') }))) return;
     try {
       await api.del(`/inquiries/${r.id}`);
-      fb.success('تم حذف الطلب');
+      fb.success(tx('تم حذف الطلب'));
       q.reload();
     } catch (e) {
       fb.error(e);
@@ -44,13 +45,13 @@ export default function InquiriesPage() {
 
   return (
     <div>
-      <PageHeader title="طلبات التسجيل" subtitle="الطلبات الواردة من موقع المدرسة. الطلب لا ينشئ طالباً ولا حساباً؛ بعد القبول أضف الطالب من صفحة الطلاب" />
-      <Tabs value={tab} onChange={setTab} tabs={[...(Object.keys(STATUS) as Status[]).map((s) => ({ value: s as string, label: `${STATUS[s]} (${q.data?.counts[s] ?? 0})` })), { value: 'ALL', label: 'الكل' }]} />
+      <PageHeader title={tx('طلبات التسجيل')} subtitle={tx('الطلبات الواردة من موقع المنصة. الطلب لا ينشئ طالباً ولا حساباً؛ بعد القبول أضف الطالب من صفحة الطلاب')} />
+      <Tabs value={tab} onChange={setTab} tabs={[...(Object.keys(STATUS) as Status[]).map((s) => ({ value: s as string, label: `${STATUS[s]} (${q.data?.counts[s] ?? 0})` })), { value: 'ALL', label: tx('الكل') }]} />
       <Card padded={false} className="mt-4">
         <DataState {...q} empty={(d) => !d.items.length}>
           {(d) => (
             <Table>
-              <thead><tr><Th>الطالب</Th><Th>ولي الأمر</Th><Th>الصف / الدورة</Th><Th>الرسالة</Th><Th>التاريخ</Th><Th>الحالة</Th><Th /></tr></thead>
+              <thead><tr><Th>{tx('الطالب')}</Th><Th>{tx('ولي الأمر')}</Th><Th>{tx('الصف / الدورة')}</Th><Th>{tx('الرسالة')}</Th><Th>{tx('التاريخ')}</Th><Th>{tx('الحالة')}</Th><Th /></tr></thead>
               <tbody>
                 {d.items.map((r) => (
                   <tr key={r.id}>
@@ -60,13 +61,13 @@ export default function InquiriesPage() {
                       <a href={`tel:${r.phone}`} className="mt-0.5 flex items-center gap-1 text-xs text-brand-700 hover:underline"><Phone className="h-3 w-3" /> <PhoneText value={r.phone} /></a>
                     </Td>
                     <Td>{[r.gradeLevel?.name, r.program?.title].filter(Boolean).join(' — ') || '—'}</Td>
-                    <Td className="max-w-xs whitespace-pre-line">{r.message ?? '—'}{r.adminNote && <div className="mt-1 text-xs text-slate-500">ملاحظة الإدارة: {r.adminNote}</div>}</Td>
+                    <Td className="max-w-xs whitespace-pre-line">{r.message ?? '—'}{r.adminNote && <div className="mt-1 text-xs text-slate-500">{tx('ملاحظة الإدارة: {0}', r.adminNote)}</div>}</Td>
                     <Td className="whitespace-nowrap text-slate-500">{fmtDateTime(r.createdAt)}</Td>
-                    <Td><Select className="min-w-32" aria-label={`حالة طلب ${r.studentName}`} value={r.status} onChange={(e) => patch(r.id, { status: e.target.value }, 'تم تحديث الحالة')} options={Object.entries(STATUS).map(([value, label]) => ({ value, label }))} /></Td>
+                    <Td><Select className="min-w-32" aria-label={tx('حالة طلب {0}', r.studentName)} value={r.status} onChange={(e) => patch(r.id, { status: e.target.value }, tx('تم تحديث الحالة'))} options={Object.entries(STATUS).map(([value, label]) => ({ value, label }))} /></Td>
                     <Td>
                       <div className="flex gap-1">
-                        <Button size="sm" variant="ghost" aria-label="ملاحظة الإدارة" title="ملاحظة الإدارة" onClick={() => setNote(r)}><StickyNote className="h-3.5 w-3.5" /></Button>
-                        <Button size="sm" variant="ghost" className="text-red-600" aria-label="حذف" title="حذف" onClick={() => remove(r)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                        <Button size="sm" variant="ghost" aria-label={tx('ملاحظة الإدارة')} title={tx('ملاحظة الإدارة')} onClick={() => setNote(r)}><StickyNote className="h-3.5 w-3.5" /></Button>
+                        <Button size="sm" variant="ghost" className="text-red-600" aria-label={tx('حذف')} title={tx('حذف')} onClick={() => remove(r)}><Trash2 className="h-3.5 w-3.5" /></Button>
                       </div>
                     </Td>
                   </tr>
@@ -76,8 +77,8 @@ export default function InquiriesPage() {
           )}
         </DataState>
       </Card>
-      <Modal open={!!note} onClose={() => setNote(null)} title={`ملاحظة على طلب ${note?.studentName ?? ''}`} footer={<Button onClick={() => note && patch(note.id, { adminNote: note.adminNote ?? '' }, 'تم حفظ الملاحظة')}>حفظ الملاحظة</Button>}>
-        <Textarea rows={4} maxLength={2000} value={note?.adminNote ?? ''} onChange={(e) => note && setNote({ ...note, adminNote: e.target.value })} aria-label="ملاحظة الإدارة" />
+      <Modal open={!!note} onClose={() => setNote(null)} title={tx('ملاحظة على طلب {0}', note?.studentName ?? '')} footer={<Button onClick={() => note && patch(note.id, { adminNote: note.adminNote ?? '' }, tx('تم حفظ الملاحظة'))}>{tx('حفظ الملاحظة')}</Button>}>
+        <Textarea rows={4} maxLength={2000} value={note?.adminNote ?? ''} onChange={(e) => note && setNote({ ...note, adminNote: e.target.value })} aria-label={tx('ملاحظة الإدارة')} />
       </Modal>
     </div>
   );

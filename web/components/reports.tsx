@@ -1,4 +1,5 @@
 'use client';
+import { tx, tr } from '@/lib/i18n';
 import { ReactNode, useState } from 'react';
 import { FileSpreadsheet, Printer } from 'lucide-react';
 import { downloadFile, qs } from '@/lib/api';
@@ -16,7 +17,7 @@ function ReportActions({ excel, name }: { excel?: string; name: string }) {
   return (
     <div className="no-print flex gap-2">
       <Button variant="secondary" size="sm" onClick={() => window.print()}>
-        <Printer className="h-4 w-4" /> طباعة / حفظ PDF
+        <Printer className="h-4 w-4" /> {tx('طباعة / حفظ PDF')}
       </Button>
       {excel && can('reports.export') && (
         <Button
@@ -27,7 +28,7 @@ function ReportActions({ excel, name }: { excel?: string; name: string }) {
             setBusy(true);
             try {
               await downloadFile(excel, `${name}.xlsx`);
-              fb.success('تم تنزيل ملف Excel');
+              fb.success(tx('تم تنزيل ملف Excel'));
             } catch (e) {
               fb.error(e);
             } finally {
@@ -35,7 +36,7 @@ function ReportActions({ excel, name }: { excel?: string; name: string }) {
             }
           }}
         >
-          <FileSpreadsheet className="h-4 w-4" /> تصدير Excel
+          <FileSpreadsheet className="h-4 w-4" /> {tx('تصدير Excel')}
         </Button>
       )}
     </div>
@@ -47,12 +48,12 @@ function PrintHeader({ title, sub }: { title: string; sub?: ReactNode }) {
   return (
     <div className="mb-4 flex items-center gap-4 border-b-2 border-brand-700 pb-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/harf/logo.svg" alt="شعار المدرسة" width={640} height={366} className="h-16 w-auto shrink-0 print:h-20" />
+      <img src="/brand/harf/logo.svg" alt={tx('شعار حرف')} width={640} height={366} className="h-16 w-auto shrink-0 print:h-20" />
       <div className="flex-1 text-center">
-        <div className="text-lg font-bold text-brand-800">{me.school.name}</div>
+        <div className="text-lg font-bold text-brand-800">{tr(me.school.name)}</div>
         <div className="text-base font-semibold">{title}</div>
         {sub && <div className="text-sm text-slate-500">{sub}</div>}
-        <div className="print-only text-xs text-slate-400">تاريخ الطباعة: {fmtDate(new Date())}</div>
+        <div className="print-only text-xs text-slate-400">{tx('تاريخ الطباعة: {0}', fmtDate(new Date()))}</div>
       </div>
       <div className="h-16 w-16 shrink-0 print:h-20 print:w-20" aria-hidden />
     </div>
@@ -77,37 +78,38 @@ export function TranscriptReport({ studentId }: { studentId: string }) {
   return (
     <DataState {...q}>
       {(t) => (
-        <Card className="print-area" title="كشف علامات الطالب" actions={<ReportActions excel={`/reports/student/${studentId}/transcript?format=xlsx`} name={`كشف-${t.student.fullName}`} />}>
-          <PrintHeader title="كشف علامات الطالب" sub={t.year?.name} />
+        <Card className="print-area" title={tx('كشف علامات الطالب')} actions={<ReportActions excel={`/reports/student/${studentId}/transcript?format=xlsx`} name={tx('كشف-{0}', t.student.fullName)} />}>
+          <PrintHeader title={tx('كشف علامات الطالب')} sub={t.year?.name} />
           {!t.enrollment ? (
-            <Empty text="الطالب غير مسجل في السنة الحالية" />
+            <Empty text={tx('الطالب غير مسجل في السنة الحالية')} />
           ) : (
             <>
               <div className="mb-4 grid gap-2 text-sm sm:grid-cols-3">
                 <div>
-                  الاسم: <b>{t.student.fullName}</b>
+                  {tx('الاسم:')} <b>{t.student.fullName}</b>
                 </div>
                 <div>
-                  رقم الطالب: <b>{t.student.studentNumber}</b>
+                  {tx('رقم الطالب:')} <b>{t.student.studentNumber}</b>
                 </div>
                 <div>
-                  الصف والشعبة: <b>{sectionLabel(t.enrollment.section)}</b>
+                  {tx('الصف والشعبة:')} <b>{sectionLabel(t.enrollment.section)}</b>
                 </div>
-                <div>اسم الأم: {t.student.motherName ?? '—'}</div>
-                <div>الجنس: {GENDER_LABELS[t.student.gender]}</div>
-                <div>تاريخ الميلاد: {fmtDate(t.student.birthDate)}</div>
+                <div>{tx('اسم الأم: {0}', t.student.motherName ?? '—')}</div>
+                <div>{tx('الجنس: {0}', GENDER_LABELS[t.student.gender])}</div>
+                <div>{tx('تاريخ الميلاد: {0}', fmtDate(t.student.birthDate))}</div>
               </div>
+              <div className="overflow-x-auto print:overflow-visible">
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="bg-brand-700 text-white">
-                    <th className="border border-brand-800 p-2 text-right">المادة</th>
-                    <th className="border border-brand-800 p-2">المعامل</th>
+                    <th className="border border-brand-800 p-2 text-start">{tx('المادة')}</th>
+                    <th className="border border-brand-800 p-2">{tx('المعامل')}</th>
                     {t.terms.map((x) => (
                       <th key={x.id} className="border border-brand-800 p-2">
                         {x.name}
                       </th>
                     ))}
-                    <th className="border border-brand-800 p-2">المعدل السنوي</th>
+                    <th className="border border-brand-800 p-2">{tx('المعدل السنوي')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -125,7 +127,7 @@ export function TranscriptReport({ studentId }: { studentId: string }) {
                   ))}
                   <tr className="bg-brand-50 font-bold">
                     <td className="border border-slate-300 p-2" colSpan={2}>
-                      المعدل العام
+                      {tx('المعدل العام')}
                     </td>
                     {t.terms.map((x) => (
                       <td key={x.id} className="border border-slate-300 p-2 text-center tabular">
@@ -136,23 +138,24 @@ export function TranscriptReport({ studentId }: { studentId: string }) {
                   </tr>
                 </tbody>
               </table>
+              </div>
               <div className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
                 <div>
-                  الترتيب في الشعبة: <b>{t.result?.rank ? `${t.result.rank} من ${t.classSize}` : '—'}</b>
+                  {tx('الترتيب في الشعبة:')} <b>{t.result?.rank ? tx('{0} من {1}', t.result.rank, t.classSize) : '—'}</b>
                 </div>
                 <div>
-                  النتيجة: {t.result?.passed == null ? '—' : t.result.passed ? <Badge color="green">ناجح</Badge> : <Badge color="red">دون الحد المطلوب</Badge>}
+                  {tx('النتيجة:')} {t.result?.passed == null ? '—' : t.result.passed ? <Badge color="green">{tx('ناجح')}</Badge> : <Badge color="red">{tx('دون الحد المطلوب')}</Badge>}
                 </div>
                 <div>
-                  الغياب: {t.attendance.ABSENT ?? 0} · التأخر: {t.attendance.LATE ?? 0} · المبرر: {t.attendance.EXCUSED ?? 0}
+                  {tx('الغياب: {0} · التأخر: {1} · المبرر: {2}', t.attendance.ABSENT ?? 0, t.attendance.LATE ?? 0, t.attendance.EXCUSED ?? 0)}
                 </div>
               </div>
               <p className="mt-2 text-xs text-slate-400">
-                علامة النجاح: {t.passMark}. {t.approvedOnly ? 'يعتمد الكشف على العلامات المعتمدة فقط.' : 'يشمل الكشف جميع العلامات المسجلة (بما فيها غير المعتمدة).'}
+                {tx('علامة النجاح: {0}. {1}', t.passMark, t.approvedOnly ? tx('يعتمد الكشف على العلامات المعتمدة فقط.') : tx('يشمل الكشف جميع العلامات المسجلة (بما فيها غير المعتمدة).'))}
               </p>
               <div className="mt-10 hidden justify-between text-sm print:flex">
-                <div>توقيع مربي الصف: ................</div>
-                <div>مدير المدرسة: {t.school.principal ?? '................'}</div>
+                <div>{tx('توقيع مربي الصف: ................')}</div>
+                <div>{tx('المدير: {0}', t.school.principal ?? '................')}</div>
               </div>
             </>
           )}
@@ -180,40 +183,40 @@ export function SectionReport({ sectionId }: { sectionId: string }) {
       {(d) => (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <StatCard label="عدد الطلاب" value={d.stats.students} />
-            <StatCard label="متوسط الشعبة" value={fmtNum(d.stats.average)} />
-            <StatCard label="ناجحون" value={d.stats.passed} color="green" />
-            <StatCard label="دون الحد" value={d.stats.failed} color="red" />
+            <StatCard label={tx('عدد الطلاب')} value={d.stats.students} />
+            <StatCard label={tx('متوسط الشعبة')} value={fmtNum(d.stats.average)} />
+            <StatCard label={tx('ناجحون')} value={d.stats.passed} color="green" />
+            <StatCard label={tx('دون الحد')} value={d.stats.failed} color="red" />
           </div>
           <Card
             padded={false}
-            title="نتائج الطلاب"
+            title={tx('نتائج الطلاب')}
             actions={
               <>
                 {me.role === 'ADMIN' && (
                   <label className="flex items-center gap-1 text-xs">
-                    <input type="checkbox" checked={approvedOnly} onChange={(e) => setApprovedOnly(e.target.checked)} /> المعتمدة فقط
+                    <input type="checkbox" checked={approvedOnly} onChange={(e) => setApprovedOnly(e.target.checked)} /> {tx('المعتمدة فقط')}
                   </label>
                 )}
-                <ReportActions excel={`/reports/section/${sectionId}/grades?format=xlsx&approvedOnly=${approvedOnly}`} name="نتائج-الشعبة" />
+                <ReportActions excel={`/reports/section/${sectionId}/grades?format=xlsx&approvedOnly=${approvedOnly}`} name={tx('نتائج-الشعبة')} />
               </>
             }
           >
             <div className="p-4">
-              <PrintHeader title={`نتائج ${sectionLabel(d.section)}`} sub={d.section.year.name} />
+              <PrintHeader title={tx('نتائج {0}', sectionLabel(d.section))} sub={d.section.year.name} />
             </div>
             <Table>
               <thead>
                 <tr>
-                  <Th>الترتيب</Th>
-                  <Th>الطالب</Th>
+                  <Th>{tx('الترتيب')}</Th>
+                  <Th>{tx('الطالب')}</Th>
                   {d.subjects.map((s) => (
                     <Th key={s.id} className="text-center">
                       {s.name}
                     </Th>
                   ))}
-                  <Th className="bg-brand-50 text-center">المعدل</Th>
-                  <Th>النتيجة</Th>
+                  <Th className="bg-brand-50 text-center">{tx('المعدل')}</Th>
+                  <Th>{tx('النتيجة')}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -233,21 +236,21 @@ export function SectionReport({ sectionId }: { sectionId: string }) {
                         );
                       })}
                       <Td className={cn('bg-brand-50/50 text-center font-bold tabular', scoreColor(r.yearOverall, d.passMark))}>{fmtNum(r.yearOverall)}</Td>
-                      <Td>{r.passed == null ? '—' : r.passed ? <Badge color="green">ناجح</Badge> : <Badge color="red">راسب</Badge>}</Td>
+                      <Td>{r.passed == null ? '—' : r.passed ? <Badge color="green">{tx('ناجح')}</Badge> : <Badge color="red">{tx('راسب')}</Badge>}</Td>
                     </tr>
                   ))}
               </tbody>
             </Table>
           </Card>
-          <Card padded={false} title="إحصائيات المواد">
+          <Card padded={false} title={tx('إحصائيات المواد')}>
             <Table>
               <thead>
                 <tr>
-                  <Th>المادة</Th>
-                  <Th>المتوسط</Th>
-                  <Th>نسبة النجاح</Th>
-                  <Th>الأعلى</Th>
-                  <Th>الأدنى</Th>
+                  <Th>{tx('المادة')}</Th>
+                  <Th>{tx('المتوسط')}</Th>
+                  <Th>{tx('نسبة النجاح')}</Th>
+                  <Th>{tx('الأعلى')}</Th>
+                  <Th>{tx('الأدنى')}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -300,13 +303,13 @@ export function AttendanceReport() {
     <div className="space-y-4">
       <Card>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="الشعبة">
-            <SectionSelect value={sectionId} onChange={setSectionId} placeholder="كل الشعب ضمن صلاحياتك" />
+          <Field label={tx('الشعبة')}>
+            <SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل الشعب ضمن صلاحياتك')} />
           </Field>
-          <Field label="من تاريخ">
+          <Field label={tx('من تاريخ')}>
             <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
           </Field>
-          <Field label="إلى تاريخ">
+          <Field label={tx('إلى تاريخ')}>
             <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </Field>
         </div>
@@ -315,25 +318,25 @@ export function AttendanceReport() {
         {(d) => (
           <>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-              <StatCard label="نسبة الحضور" value={d.totals.rate != null ? `${d.totals.rate}%` : '—'} color="green" />
+              <StatCard label={tx('نسبة الحضور')} value={d.totals.rate != null ? `${d.totals.rate}%` : '—'} color="green" />
               {(['present', 'absent', 'late', 'excused'] as const).map((k) => (
                 <StatCard key={k} label={ATTENDANCE_LABELS[k.toUpperCase()]} value={d.totals[k]} color={k === 'absent' ? 'red' : k === 'late' ? 'amber' : 'brand'} />
               ))}
             </div>
-            <Card padded={false} title="تفاصيل الطلاب" actions={<ReportActions excel={`/reports/attendance${params}${params ? '&' : '?'}format=xlsx`} name="تقرير-الحضور" />}>
+            <Card padded={false} title={tx('تفاصيل الطلاب')} actions={<ReportActions excel={`/reports/attendance${params}${params ? '&' : '?'}format=xlsx`} name={tx('تقرير-الحضور')} />}>
               <div className="p-4 pb-0">
-                <PrintHeader title="تقرير الحضور والغياب" sub={`${fmtDate(d.from)} — ${fmtDate(d.to)}`} />
+                <PrintHeader title={tx('تقرير الحضور والغياب')} sub={`${fmtDate(d.from)} — ${fmtDate(d.to)}`} />
               </div>
               <Table>
                 <thead>
                   <tr>
-                    <Th>الطالب</Th>
-                    <Th>الشعبة</Th>
-                    <Th>حضور</Th>
-                    <Th>غياب</Th>
-                    <Th>تأخر</Th>
-                    <Th>مبرر</Th>
-                    <Th>نسبة الحضور</Th>
+                    <Th>{tx('الطالب')}</Th>
+                    <Th>{tx('الشعبة')}</Th>
+                    <Th>{tx('حضور')}</Th>
+                    <Th>{tx('غياب')}</Th>
+                    <Th>{tx('تأخر')}</Th>
+                    <Th>{tx('مبرر')}</Th>
+                    <Th>{tx('نسبة الحضور')}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -368,20 +371,20 @@ export function HomeworkReport() {
   const [sectionId, setSectionId] = useState('');
   const q = useApi<{ id: string; title: string; subject: string; section: string; teacher: string; dueDate: string; students: number; submitted: number; late: number; missing: number; completion: number | null }[]>(`/reports/homework${qs({ sectionId })}`);
   return (
-    <Card padded={false} title="تقرير الواجبات" actions={<><SectionSelect value={sectionId} onChange={setSectionId} placeholder="كل الشعب" className="w-52" /><ReportActions excel={`/reports/homework${qs({ sectionId, format: 'xlsx' })}`} name="تقرير-الواجبات" /></>}>
+    <Card padded={false} title={tx('تقرير الواجبات')} actions={<><SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل الشعب')} className="w-52" /><ReportActions excel={`/reports/homework${qs({ sectionId, format: 'xlsx' })}`} name={tx('تقرير-الواجبات')} /></>}>
       <DataState {...q} empty={(d) => d.length === 0}>
         {(rows) => (
           <Table>
             <thead>
               <tr>
-                <Th>الواجب</Th>
-                <Th>المادة</Th>
-                <Th>الشعبة</Th>
-                <Th>الأستاذ</Th>
-                <Th>التسليم</Th>
-                <Th>سلّموا</Th>
-                <Th>لم يسلّم</Th>
-                <Th>نسبة الإنجاز</Th>
+                <Th>{tx('الواجب')}</Th>
+                <Th>{tx('المادة')}</Th>
+                <Th>{tx('الشعبة')}</Th>
+                <Th>{tx('الأستاذ')}</Th>
+                <Th>{tx('التسليم')}</Th>
+                <Th>{tx('سلّموا')}</Th>
+                <Th>{tx('لم يسلّم')}</Th>
+                <Th>{tx('نسبة الإنجاز')}</Th>
               </tr>
             </thead>
             <tbody>
@@ -413,22 +416,22 @@ export function HomeworkReport() {
 export function TeachersReport() {
   const q = useApi<{ teacherId: string; fullName: string; specialization: string | null; assignments: number; weeklyPeriods: number; assessmentsDraft: number; assessmentsSubmitted: number; assessmentsApproved: number; homework: number; attendanceSessions: number; studentsAverage: number | null }[]>('/reports/teachers');
   return (
-    <Card padded={false} title="أداء الأساتذة" actions={<ReportActions excel="/reports/teachers?format=xlsx" name="أداء-الأساتذة" />}>
+    <Card padded={false} title={tx('أداء الأساتذة')} actions={<ReportActions excel="/reports/teachers?format=xlsx" name={tx('أداء-الأساتذة')} />}>
       <DataState {...q}>
         {(rows) => (
           <Table>
             <thead>
               <tr>
-                <Th>الأستاذ</Th>
-                <Th>الاختصاص</Th>
-                <Th>الإسنادات</Th>
-                <Th>حصص/أسبوع</Th>
-                <Th>مسودات</Th>
-                <Th>بانتظار الاعتماد</Th>
-                <Th>معتمدة</Th>
-                <Th>واجبات</Th>
-                <Th>جلسات حضور</Th>
-                <Th>متوسط الطلاب</Th>
+                <Th>{tx('الأستاذ')}</Th>
+                <Th>{tx('الاختصاص')}</Th>
+                <Th>{tx('الإسنادات')}</Th>
+                <Th>{tx('حصص/أسبوع')}</Th>
+                <Th>{tx('مسودات')}</Th>
+                <Th>{tx('بانتظار الاعتماد')}</Th>
+                <Th>{tx('معتمدة')}</Th>
+                <Th>{tx('واجبات')}</Th>
+                <Th>{tx('جلسات حضور')}</Th>
+                <Th>{tx('متوسط الطلاب')}</Th>
               </tr>
             </thead>
             <tbody>
@@ -457,17 +460,17 @@ export function TeachersReport() {
 export function SubjectsReport() {
   const q = useApi<{ subject: string; students: number; average: number | null; passRate: number | null; sections: { section: string; average: number | null; passRate: number | null }[] }[]>('/reports/subjects');
   return (
-    <Card padded={false} title="أداء المواد (العلامات المعتمدة)" actions={<ReportActions excel="/reports/subjects?format=xlsx" name="أداء-المواد" />}>
+    <Card padded={false} title={tx('أداء المواد (العلامات المعتمدة)')} actions={<ReportActions excel="/reports/subjects?format=xlsx" name={tx('أداء-المواد')} />}>
       <DataState {...q}>
         {(rows) => (
           <Table>
             <thead>
               <tr>
-                <Th>المادة</Th>
-                <Th>عدد الطلاب</Th>
-                <Th>المتوسط العام</Th>
-                <Th>نسبة النجاح</Th>
-                <Th>حسب الشعب</Th>
+                <Th>{tx('المادة')}</Th>
+                <Th>{tx('عدد الطلاب')}</Th>
+                <Th>{tx('المتوسط العام')}</Th>
+                <Th>{tx('نسبة النجاح')}</Th>
+                <Th>{tx('حسب الشعب')}</Th>
               </tr>
             </thead>
             <tbody>
@@ -514,29 +517,29 @@ export function AdminSummaryReport() {
     <DataState {...q}>
       {(d) => (
         <div className="space-y-4">
-          <Card title={`التقرير الإداري — ${d.year.name}`} actions={<ReportActions excel="/reports/admin-summary?format=xlsx" name="التقرير-الإداري" />}>
-            <PrintHeader title="التقرير الإداري العام" sub={d.year.name} />
+          <Card title={tx('التقرير الإداري — {0}', d.year.name)} actions={<ReportActions excel="/reports/admin-summary?format=xlsx" name={tx('التقرير-الإداري')} />}>
+            <PrintHeader title={tx('التقرير الإداري العام')} sub={d.year.name} />
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <StatCard label="طلاب فعّالون" value={d.students.ACTIVE ?? 0} />
-              <StatCard label="ذكور / إناث" value={`${d.gender.MALE ?? 0} / ${d.gender.FEMALE ?? 0}`} />
-              <StatCard label="الأساتذة" value={d.teachers} />
-              <StatCard label="أولياء الأمور" value={d.guardians} />
-              <StatCard label="طلاب مؤرشفون/منقولون" value={(d.students.ARCHIVED ?? 0) + (d.students.TRANSFERRED ?? 0) + (d.students.GRADUATED ?? 0)} color="purple" />
-              <StatCard label="علامات بانتظار الاعتماد" value={d.pendingApprovals} color="amber" />
-              <StatCard label="مواد بلا أستاذ" value={d.unassignedSubjects} color="red" />
-              <StatCard label="عدد الشعب" value={d.sections.length} color="blue" />
+              <StatCard label={tx('طلاب فعّالون')} value={d.students.ACTIVE ?? 0} />
+              <StatCard label={tx('ذكور / إناث')} value={`${d.gender.MALE ?? 0} / ${d.gender.FEMALE ?? 0}`} />
+              <StatCard label={tx('الأساتذة')} value={d.teachers} />
+              <StatCard label={tx('أولياء الأمور')} value={d.guardians} />
+              <StatCard label={tx('طلاب مؤرشفون/منقولون')} value={(d.students.ARCHIVED ?? 0) + (d.students.TRANSFERRED ?? 0) + (d.students.GRADUATED ?? 0)} color="purple" />
+              <StatCard label={tx('علامات بانتظار الاعتماد')} value={d.pendingApprovals} color="amber" />
+              <StatCard label={tx('مواد بلا أستاذ')} value={d.unassignedSubjects} color="red" />
+              <StatCard label={tx('عدد الشعب')} value={d.sections.length} color="blue" />
             </div>
           </Card>
           <div className="grid gap-4 lg:grid-cols-3">
-            <Card padded={false} title="الشعب" className="lg:col-span-2">
+            <Card padded={false} title={tx('الشعب')} className="lg:col-span-2">
               <Table>
                 <thead>
                   <tr>
-                    <Th>الشعبة</Th>
-                    <Th>الحلقة</Th>
-                    <Th>الطلاب / السعة</Th>
-                    <Th>المواد</Th>
-                    <Th>مربي الصف</Th>
+                    <Th>{tx('الشعبة')}</Th>
+                    <Th>{tx('الحلقة')}</Th>
+                    <Th>{tx('الطلاب / السعة')}</Th>
+                    <Th>{tx('المواد')}</Th>
+                    <Th>{tx('مربي الصف')}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -554,7 +557,7 @@ export function AdminSummaryReport() {
                 </tbody>
               </Table>
             </Card>
-            <Card padded={false} title="الأكثر غياباً">
+            <Card padded={false} title={tx('الأكثر غياباً')}>
               <Table>
                 <tbody>
                   {d.topAbsentees.map((s) => (
@@ -581,29 +584,29 @@ export function ReportsView() {
   const [student, setStudent] = useState<{ id: string; fullName: string } | null>(null);
   const [sectionId, setSectionId] = useState('');
   const tabs = [
-    { value: 'transcript', label: 'كشف علامات طالب' },
-    { value: 'section', label: 'نتائج الشعب' },
-    { value: 'attendance', label: 'الحضور والغياب' },
-    { value: 'homework', label: 'الواجبات' },
+    { value: 'transcript', label: tx('كشف علامات طالب') },
+    { value: 'section', label: tx('نتائج الشعب') },
+    { value: 'attendance', label: tx('الحضور والغياب') },
+    { value: 'homework', label: tx('الواجبات') },
     ...(isAdmin
       ? [
-          { value: 'teachers', label: 'أداء الأساتذة' },
-          { value: 'subjects', label: 'أداء المواد' },
-          { value: 'admin', label: 'التقرير الإداري' },
+          { value: 'teachers', label: tx('أداء الأساتذة') },
+          { value: 'subjects', label: tx('أداء المواد') },
+          { value: 'admin', label: tx('التقرير الإداري') },
         ]
       : []),
   ];
   return (
     <div>
-      <PageHeader title="التقارير وكشوف العلامات" subtitle="جميع التقارير قابلة للطباعة والحفظ PDF والتصدير إلى Excel" />
+      <PageHeader title={tx('التقارير وكشوف العلامات')} subtitle={tx('جميع التقارير قابلة للطباعة والحفظ PDF والتصدير إلى Excel')} />
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === 'transcript' && (
         <div className="space-y-4">
           <Card className="no-print">
-            <Field label="اختر الطالب">
+            <Field label={tx('اختر الطالب')}>
               <StudentPicker onPick={(s) => setStudent(s)} />
             </Field>
-            {student && <p className="mt-2 text-sm">الطالب المختار: <b>{student.fullName}</b></p>}
+            {student && <p className="mt-2 text-sm">{tx('الطالب المختار:')} <b>{student.fullName}</b></p>}
           </Card>
           {student && <TranscriptReport studentId={student.id} />}
         </div>
@@ -611,10 +614,10 @@ export function ReportsView() {
       {tab === 'section' && (
         <div className="space-y-4">
           <Card className="no-print">
-            <Field label="اختر الشعبة">
+            <Field label={tx('اختر الشعبة')}>
               <SectionSelect value={sectionId} onChange={setSectionId} />
             </Field>
-            {!isAdmin && <p className="mt-2 text-xs text-slate-500">يرى مربي الصف جميع المواد، ويرى الأستاذ مواده فقط (العلامات المعتمدة).</p>}
+            {!isAdmin && <p className="mt-2 text-xs text-slate-500">{tx('يرى مربي الصف جميع المواد، ويرى الأستاذ مواده فقط (العلامات المعتمدة).')}</p>}
           </Card>
           {sectionId && <SectionReport sectionId={sectionId} />}
         </div>

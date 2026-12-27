@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useState } from 'react';
 import { Mail, Printer } from 'lucide-react';
 import { qs } from '@/lib/api';
@@ -18,13 +19,13 @@ export function StudentProfile({ id, back }: { id: string; back: string }) {
   const isParent = me.role === 'PARENT';
   const [tab, setTab] = useState('info');
   const tabs = [
-    { value: 'info', label: 'البيانات' },
-    ...(can('assessments.view') ? [{ value: 'grades', label: 'العلامات' }] : []),
-    ...(can('attendance.view') ? [{ value: 'attendance', label: 'الحضور' }] : []),
-    ...(can('notes.view') ? [{ value: 'notes', label: 'الملاحظات' }] : []),
-    ...(isParent && can('homework.view') ? [{ value: 'homework', label: 'الواجبات' }] : []),
-    ...(isParent && can('timetable.view') ? [{ value: 'timetable', label: 'الجدول' }] : []),
-    ...(can('reports.view') ? [{ value: 'transcript', label: 'كشف العلامات' }] : []),
+    { value: 'info', label: tx('البيانات') },
+    ...(can('assessments.view') ? [{ value: 'grades', label: tx('العلامات') }] : []),
+    ...(can('attendance.view') ? [{ value: 'attendance', label: tx('الحضور') }] : []),
+    ...(can('notes.view') ? [{ value: 'notes', label: tx('الملاحظات') }] : []),
+    ...(isParent && can('homework.view') ? [{ value: 'homework', label: tx('الواجبات') }] : []),
+    ...(isParent && can('timetable.view') ? [{ value: 'timetable', label: tx('الجدول') }] : []),
+    ...(can('reports.view') ? [{ value: 'transcript', label: tx('كشف العلامات') }] : []),
   ];
   return (
     <DataState {...q}>
@@ -36,11 +37,11 @@ export function StudentProfile({ id, back }: { id: string; back: string }) {
             <Tabs tabs={tabs} value={tab} onChange={setTab} />
             {tab === 'info' && (
               <div className="grid gap-4 lg:grid-cols-3">
-                <Card title="بيانات الطالب" className="lg:col-span-2">
+                <Card title={tx('بيانات الطالب')} className="lg:col-span-2">
                   <StudentInfo s={s} />
                 </Card>
                 {!isParent && (
-                  <Card title="أولياء الأمور">
+                  <Card title={tx('أولياء الأمور')}>
                     <ul className="space-y-3 text-sm">
                       {s.guardians.map((g) => (
                         <li key={g.guardian.id} className="flex items-center justify-between gap-2">
@@ -50,12 +51,12 @@ export function StudentProfile({ id, back }: { id: string; back: string }) {
                           </div>
                           {can('messages.use') && (
                             <MessageLink userId={g.guardian.user.id} studentId={s.id}>
-                              <Button size="sm" variant="secondary"><Mail className="h-3.5 w-3.5" /> مراسلة</Button>
+                              <Button size="sm" variant="secondary"><Mail className="h-3.5 w-3.5" /> {tx('مراسلة')}</Button>
                             </MessageLink>
                           )}
                         </li>
                       ))}
-                      {!s.guardians.length && <li className="text-slate-400">لا يوجد ولي أمر مرتبط</li>}
+                      {!s.guardians.length && <li className="text-slate-400">{tx('لا يوجد ولي أمر مرتبط')}</li>}
                     </ul>
                   </Card>
                 )}
@@ -69,7 +70,7 @@ export function StudentProfile({ id, back }: { id: string; back: string }) {
             {tab === 'transcript' && (
               <div className="space-y-3">
                 <div className="no-print flex justify-end">
-                  <Button variant="secondary" onClick={() => window.print()}><Printer className="h-4 w-4" /> طباعة / PDF</Button>
+                  <Button variant="secondary" onClick={() => window.print()}><Printer className="h-4 w-4" /> {tx('طباعة / PDF')}</Button>
                 </div>
                 <TranscriptReport studentId={id} />
               </div>

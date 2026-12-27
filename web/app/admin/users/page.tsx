@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useState } from 'react';
 import { KeyRound, LogOut, Plus, Power, ShieldCheck } from 'lucide-react';
 import { api, qs } from '@/lib/api';
@@ -50,16 +51,16 @@ export default function UsersPage() {
   return (
     <div>
       <PageHeader
-        title="المستخدمون"
-        subtitle="جميع الحسابات: تفعيل وإيقاف، إعادة تعيين كلمة المرور، إنهاء الجلسات، وصلاحيات استثنائية لكل مستخدم"
-        actions={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> حساب إداري جديد</Button>}
+        title={tx('المستخدمون')}
+        subtitle={tx('جميع الحسابات: تفعيل وإيقاف، إعادة تعيين كلمة المرور، إنهاء الجلسات، وصلاحيات استثنائية لكل مستخدم')}
+        actions={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> {tx('حساب إداري جديد')}</Button>}
       />
       <Card padded={false}>
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
           <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} className="w-64" />
-          <Select className="w-36" value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }} placeholder="كل الأدوار" options={Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }))} />
-          <Select className="w-36" value={active} onChange={(e) => { setActive(e.target.value); setPage(1); }} placeholder="كل الحالات" options={[{ value: 'true', label: 'فعّال' }, { value: 'false', label: 'موقوف' }]} />
-          <span className="text-xs text-slate-500">ملاحظة: حسابات الأساتذة وأولياء الأمور تُنشأ من صفحاتهم.</span>
+          <Select className="w-36" value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }} placeholder={tx('كل الأدوار')} options={Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }))} />
+          <Select className="w-36" value={active} onChange={(e) => { setActive(e.target.value); setPage(1); }} placeholder={tx('كل الحالات')} options={[{ value: 'true', label: tx('فعّال') }, { value: 'false', label: tx('موقوف') }]} />
+          <span className="text-xs text-slate-500">{tx('ملاحظة: حسابات الأساتذة وأولياء الأمور تُنشأ من صفحاتهم.')}</span>
         </div>
         <DataState {...q} empty={(d) => d.items.length === 0}>
           {(d) => (
@@ -67,11 +68,11 @@ export default function UsersPage() {
               <Table>
                 <thead>
                   <tr>
-                    <Th>الاسم</Th>
-                    <Th>اسم المستخدم</Th>
-                    <Th>الدور</Th>
-                    <Th>آخر دخول</Th>
-                    <Th>الحالة</Th>
+                    <Th>{tx('الاسم')}</Th>
+                    <Th>{tx('اسم المستخدم')}</Th>
+                    <Th>{tx('الدور')}</Th>
+                    <Th>{tx('آخر دخول')}</Th>
+                    <Th>{tx('الحالة')}</Th>
                     <Th />
                   </tr>
                 </thead>
@@ -80,15 +81,15 @@ export default function UsersPage() {
                     <tr key={u.id} className="hover:bg-slate-50">
                       <Td className="font-medium">
                         {u.fullName}
-                        {u.id === me.id && <span className="mr-1 text-xs text-slate-400">(أنت)</span>}
+                        {u.id === me.id && <span className="ms-1 text-xs text-slate-400">{tx('(أنت)')}</span>}
                       </Td>
                       <Td><span dir="ltr">{u.username}</span></Td>
                       <Td><Badge color={u.role === 'ADMIN' ? 'purple' : u.role === 'TEACHER' ? 'blue' : 'brand'}>{ROLE_LABELS[u.role]}</Badge></Td>
                       <Td className="text-xs text-slate-500">{fmtDateTime(u.lastLoginAt)}</Td>
                       <Td>
                         <div className="flex flex-wrap gap-1">
-                          {u.isActive ? <Badge color="green">فعّال</Badge> : <Badge color="red">موقوف</Badge>}
-                          {u.mustChangePassword && <Badge color="amber">كلمة مرور مؤقتة</Badge>}
+                          {u.isActive ? <Badge color="green">{tx('فعّال')}</Badge> : <Badge color="red">{tx('موقوف')}</Badge>}
+                          {u.mustChangePassword && <Badge color="amber">{tx('كلمة مرور مؤقتة')}</Badge>}
                         </div>
                       </Td>
                       <Td>
@@ -96,12 +97,12 @@ export default function UsersPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            title={u.isActive ? 'إيقاف الحساب' : 'تفعيل الحساب'}
+                            title={u.isActive ? tx('إيقاف الحساب') : tx('تفعيل الحساب')}
                             className={u.isActive ? 'text-red-600' : 'text-emerald-600'}
                             disabled={u.id === me.id}
                             onClick={async () => {
-                              if (!(await fb.confirm({ title: u.isActive ? 'إيقاف الحساب' : 'تفعيل الحساب', message: u.isActive ? `إيقاف حساب ${u.fullName}؟ سيُمنع من الدخول وتُنهى جلساته فوراً.` : `إعادة تفعيل حساب ${u.fullName}؟`, danger: u.isActive }))) return;
-                              act(() => api.patch(`/users/${u.id}`, { isActive: !u.isActive }), u.isActive ? 'تم إيقاف الحساب' : 'تم تفعيل الحساب');
+                              if (!(await fb.confirm({ title: u.isActive ? tx('إيقاف الحساب') : tx('تفعيل الحساب'), message: u.isActive ? tx('إيقاف حساب {0}؟ سيُمنع من الدخول وتُنهى جلساته فوراً.', u.fullName) : tx('إعادة تفعيل حساب {0}؟', u.fullName), danger: u.isActive }))) return;
+                              act(() => api.patch(`/users/${u.id}`, { isActive: !u.isActive }), u.isActive ? tx('تم إيقاف الحساب') : tx('تم تفعيل الحساب'));
                             }}
                           >
                             <Power className="h-3.5 w-3.5" />
@@ -109,9 +110,9 @@ export default function UsersPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            title="إعادة تعيين كلمة المرور"
+                            title={tx('إعادة تعيين كلمة المرور')}
                             onClick={async () => {
-                              if (!(await fb.confirm({ title: 'إعادة تعيين كلمة المرور', message: `إنشاء كلمة مرور مؤقتة لـ ${u.fullName}؟ ستُنهى جلساته الحالية.` }))) return;
+                              if (!(await fb.confirm({ title: tx('إعادة تعيين كلمة المرور'), message: tx('إنشاء كلمة مرور مؤقتة لـ {0}؟ ستُنهى جلساته الحالية.', u.fullName) }))) return;
                               try {
                                 setCreds(await api.post(`/users/${u.id}/reset-password`));
                                 q.reload();
@@ -125,16 +126,16 @@ export default function UsersPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            title="إنهاء جميع الجلسات"
+                            title={tx('إنهاء جميع الجلسات')}
                             onClick={async () => {
-                              if (!(await fb.confirm({ title: 'إنهاء الجلسات', message: `تسجيل خروج ${u.fullName} من جميع الأجهزة؟` }))) return;
-                              act(() => api.post(`/users/${u.id}/revoke-sessions`), 'تم');
+                              if (!(await fb.confirm({ title: tx('إنهاء الجلسات'), message: tx('تسجيل خروج {0} من جميع الأجهزة؟', u.fullName) }))) return;
+                              act(() => api.post(`/users/${u.id}/revoke-sessions`), tx('تم'));
                             }}
                           >
                             <LogOut className="h-3.5 w-3.5" />
                           </Button>
                           {can('permissions.manage') && (
-                            <Button size="sm" variant="ghost" title="صلاحيات استثنائية" onClick={() => setPermsFor(u)}>
+                            <Button size="sm" variant="ghost" title={tx('صلاحيات استثنائية')} onClick={() => setPermsFor(u)}>
                               <ShieldCheck className="h-3.5 w-3.5" />
                             </Button>
                           )}
@@ -164,7 +165,7 @@ function CreateAdmin({ onClose, onCreated }: { onClose: () => void; onCreated: (
     setSaving(true);
     try {
       const r = await api.post<{ user: { username: string }; tempPassword?: string }>('/users', Object.fromEntries(Object.entries(f).filter(([, v]) => v)));
-      fb.success('تم إنشاء الحساب الإداري');
+      fb.success(tx('تم إنشاء الحساب الإداري'));
       onCreated({ username: r.user.username, tempPassword: r.tempPassword });
     } catch (e) {
       fb.error(e);
@@ -173,22 +174,22 @@ function CreateAdmin({ onClose, onCreated }: { onClose: () => void; onCreated: (
     }
   };
   return (
-    <Modal open onClose={onClose} title="حساب إداري جديد" footer={<><Button onClick={save} loading={saving}>إنشاء</Button><Button variant="secondary" onClick={onClose}>إلغاء</Button></>}>
+    <Modal open onClose={onClose} title={tx('حساب إداري جديد')} footer={<><Button onClick={save} loading={saving}>{tx('إنشاء')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="الاسم الكامل" required>
+        <Field label={tx('الاسم الكامل')} required>
           <Input value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} />
         </Field>
-        <Field label="اسم المستخدم" hint="يُولّد تلقائياً إن تُرك فارغاً">
+        <Field label={tx('اسم المستخدم')} hint={tx('يُولّد تلقائياً إن تُرك فارغاً')}>
           <Input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} dir="ltr" />
         </Field>
-        <Field label="الهاتف">
+        <Field label={tx('الهاتف')}>
           <PhoneInput value={f.phone} onChange={(phone) => setF({ ...f, phone })} className={inputCls} />
         </Field>
-        <Field label="البريد الإلكتروني">
+        <Field label={tx('البريد الإلكتروني')}>
           <Input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} dir="ltr" />
         </Field>
       </div>
-      <p className="mt-3 text-xs text-slate-500">يمكن تقييد صلاحيات هذا الحساب لاحقاً (مثلاً لحساب سكرتاريا) من زر الصلاحيات الاستثنائية.</p>
+      <p className="mt-3 text-xs text-slate-500">{tx('يمكن تقييد صلاحيات هذا الحساب لاحقاً (مثلاً لحساب سكرتاريا) من زر الصلاحيات الاستثنائية.')}</p>
     </Modal>
   );
 }

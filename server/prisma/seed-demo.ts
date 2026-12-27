@@ -53,9 +53,9 @@ async function main() {
   }
   const adminHash = adminPassword ? await bcrypt.hash(adminPassword, 10) : hash;
   const admin = await prisma.user.findFirstOrThrow({ where: { role: 'ADMIN' } });
-  await prisma.user.update({ where: { id: admin.id }, data: { passwordHash: adminHash, mustChangePassword: false, fullName: 'إدارة مدرسة حرف (تجريبي)' } });
+  await prisma.user.update({ where: { id: admin.id }, data: { passwordHash: adminHash, mustChangePassword: false, fullName: 'إدارة منصة حرف (تجريبي)' } });
   await prisma.user.create({ data: { username: 'secretary', fullName: 'أمانة السر (تجريبي)', role: 'ADMIN', passwordHash: adminHash } });
-  await prisma.schoolSettings.update({ where: { id: 1 }, data: { schoolName: 'مدرسة حرف', principalName: 'أ. سمير الحداد', phone: '+40 771 050 355', whatsapp: '+40 771 050 355', address: 'سوريا، حلب\nرومانيا، تيميشوارا\nالسويد، يوتبوري' } });
+  await prisma.schoolSettings.update({ where: { id: 1 }, data: { schoolName: 'منصة حرف التعليمية', principalName: 'أ. سمير الحداد', phone: '+40 771 050 355', whatsapp: '+40 771 050 355', address: 'سوريا، حلب\nرومانيا، تيميشوارا\nالسويد، يوتبوري' } });
 
   const subjects = await prisma.subject.findMany();
   const subj = (code: string) => subjects.find((s) => s.code === code)!;
@@ -373,10 +373,10 @@ async function main() {
   // ------------------------------------------------------------ الإعلانات والرسائل والإشعارات
   await prisma.announcement.createMany({
     data: [
-      { title: 'مرحباً بكم في منصة مدرسة حرف', body: 'يسرنا إطلاق المنصة الإلكترونية لمتابعة العلامات والحضور والواجبات. لأي استفسار يرجى التواصل مع الإدارة عبر قسم الرسائل.', audience: 'ALL', pinned: true, authorId: admin.id },
-      { title: 'اجتماع أولياء الأمور', body: 'يعقد اجتماع أولياء الأمور يوم الخميس القادم الساعة 12:30 في قاعة المدرسة.', audience: 'PARENTS', authorId: admin.id },
+      { title: 'مرحباً بكم في منصة حرف التعليمية', body: 'يسرنا إطلاق المنصة الإلكترونية لمتابعة العلامات والحضور والواجبات. لأي استفسار يرجى التواصل مع الإدارة عبر قسم الرسائل.', audience: 'ALL', pinned: true, authorId: admin.id },
+      { title: 'اجتماع أولياء الأمور', body: 'يعقد اجتماع أولياء الأمور يوم الخميس القادم الساعة 12:30 في قاعة الاجتماعات.', audience: 'PARENTS', authorId: admin.id },
       { title: 'تسليم علامات المذاكرة النصفية', body: 'يرجى من جميع الأساتذة إدخال علامات المذاكرة النصفية وإرسالها للاعتماد قبل نهاية الأسبوع.', audience: 'TEACHERS', authorId: admin.id },
-      { title: 'عطلة رسمية', body: 'تعطل المدرسة يوم الأحد القادم بمناسبة العطلة الرسمية.', audience: 'ALL', authorId: admin.id },
+      { title: 'عطلة رسمية', body: 'تتوقف الدروس يوم الأحد القادم بمناسبة العطلة الرسمية.', audience: 'ALL', authorId: admin.id },
     ],
   });
   const firstSecond = sections.find((s) => s.grade === 2 && s.name === 'أ')!;

@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Layers, Pencil, Plus, Save, Trash2, UserPlus } from 'lucide-react';
@@ -21,8 +22,8 @@ export default function SubjectsPage() {
   const [tab, setTab] = useState('subjects');
   return (
     <div>
-      <PageHeader title="المواد الدراسية" subtitle="تعريف المواد ومعلميها والعدد المطلوب من المعلمين، ومنهاج كل صف (المواد، عدد الحصص، المعامل)" />
-      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'subjects', label: 'المواد' }, { value: 'curriculum', label: 'منهاج الصفوف' }]} />
+      <PageHeader title={tx('المواد الدراسية')} subtitle={tx('تعريف المواد ومعلميها والعدد المطلوب من المعلمين، ومنهاج كل صف (المواد، عدد الحصص، المعامل)')} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'subjects', label: tx('المواد') }, { value: 'curriculum', label: tx('منهاج الصفوف') }]} />
       <div className="mt-4">{tab === 'subjects' ? <SubjectsTab /> : <CurriculumTab />}</div>
     </div>
   );
@@ -44,7 +45,7 @@ function SubjectsTab() {
       const body = { name: form.name, code: form.code, description: form.description || undefined, requiredTeachers: req === undefined || req === null || Number.isNaN(req) ? null : req };
       if (form.id) await api.patch(`/subjects/${form.id}`, { ...body, isActive: form.isActive });
       else await api.post('/subjects', body);
-      fb.success('تم حفظ المادة');
+      fb.success(tx('تم حفظ المادة'));
       setForm(null);
       q.reload();
     } catch (e) {
@@ -53,19 +54,19 @@ function SubjectsTab() {
   };
 
   return (
-    <Card padded={false} title="قائمة المواد" actions={<Button size="sm" onClick={() => setForm({ name: '', code: '', isActive: true, requiredTeachers: null })}><Plus className="h-3.5 w-3.5" /> مادة جديدة</Button>}>
+    <Card padded={false} title={tx('قائمة المواد')} actions={<Button size="sm" onClick={() => setForm({ name: '', code: '', isActive: true, requiredTeachers: null })}><Plus className="h-3.5 w-3.5" /> {tx('مادة جديدة')}</Button>}>
       <DataState {...q} empty={(d) => d.length === 0}>
         {(rows) => (
           <Table>
             <thead>
               <tr>
-                <Th>المادة</Th>
-                <Th>الرمز</Th>
-                <Th>المعلمون</Th>
-                <Th>المطلوب</Th>
-                <Th>الشعب في السنة الحالية</Th>
-                <Th>في المنهاج</Th>
-                <Th>الحالة</Th>
+                <Th>{tx('المادة')}</Th>
+                <Th>{tx('الرمز')}</Th>
+                <Th>{tx('المعلمون')}</Th>
+                <Th>{tx('المطلوب')}</Th>
+                <Th>{tx('الشعب في السنة الحالية')}</Th>
+                <Th>{tx('في المنهاج')}</Th>
+                <Th>{tx('الحالة')}</Th>
                 <Th />
               </tr>
             </thead>
@@ -86,7 +87,7 @@ function SubjectsTab() {
                           {t.teacher.user.fullName}
                         </Link>
                       ))}
-                      {!active.length && <Badge color="amber">بلا معلم</Badge>}
+                      {!active.length && <Badge color="amber">{tx('بلا معلم')}</Badge>}
                     </div>
                   </Td>
                   <Td>
@@ -98,33 +99,33 @@ function SubjectsTab() {
                   <Td>
                     {s.stats.sections ? (
                       <span className={s.stats.covered < s.stats.sections ? 'text-amber-700' : ''}>
-                        {s.stats.covered}/{s.stats.sections} مسندة
-                        <span className="block text-xs text-slate-400">{s.stats.weeklyPeriods} حصة أسبوعياً</span>
+                        {tx('{0}/{1} مسندة', s.stats.covered, s.stats.sections)}
+                        <span className="block text-xs text-slate-400">{tx('{0} حصة أسبوعياً', s.stats.weeklyPeriods)}</span>
                       </span>
                     ) : (
                       <span className="text-xs text-slate-400">—</span>
                     )}
                   </Td>
                   <Td>
-                    <button className="text-brand-700 hover:underline" onClick={() => setPlacing(s)} title="الصفوف والشعب التي تُدرَّس فيها المادة">
-                      {s._count.gradeSubjects} صف
+                    <button className="text-brand-700 hover:underline" onClick={() => setPlacing(s)} title={tx('الصفوف والشعب التي تُدرَّس فيها المادة')}>
+                      {tx('{0} صف', s._count.gradeSubjects)}
                     </button>
                   </Td>
-                  <Td>{s.isActive ? <Badge color="green">فعّالة</Badge> : <Badge>موقوفة</Badge>}</Td>
+                  <Td>{s.isActive ? <Badge color="green">{tx('فعّالة')}</Badge> : <Badge>{tx('موقوفة')}</Badge>}</Td>
                   <Td>
                     <div className="flex gap-1">
                       {canLink && (
-                        <Button size="sm" variant="ghost" onClick={() => setLinking(s)} aria-label="معلمو المادة" title="معلمو المادة"><UserPlus className="h-3.5 w-3.5" /></Button>
+                        <Button size="sm" variant="ghost" onClick={() => setLinking(s)} aria-label={tx('معلمو المادة')} title={tx('معلمو المادة')}><UserPlus className="h-3.5 w-3.5" /></Button>
                       )}
-                      <Button size="sm" variant="ghost" onClick={() => setPlacing(s)} aria-label="الصفوف والشعب" title="الصفوف والشعب التي تُدرَّس فيها"><Layers className="h-3.5 w-3.5" /></Button>
-                      <Button size="sm" variant="ghost" onClick={() => setForm(s)} aria-label="تعديل"><Pencil className="h-3.5 w-3.5" /></Button>
+                      <Button size="sm" variant="ghost" onClick={() => setPlacing(s)} aria-label={tx('الصفوف والشعب')} title={tx('الصفوف والشعب التي تُدرَّس فيها')}><Layers className="h-3.5 w-3.5" /></Button>
+                      <Button size="sm" variant="ghost" onClick={() => setForm(s)} aria-label={tx('تعديل')}><Pencil className="h-3.5 w-3.5" /></Button>
                       <Button
                         size="sm"
                         variant="ghost"
                         className="text-red-600"
-                        aria-label="حذف"
+                        aria-label={tx('حذف')}
                         onClick={async () => {
-                          if (!(await fb.confirm({ title: 'حذف المادة', message: `حذف مادة ${s.name}؟ إن كانت مستخدمة في شعب فسيتم إيقافها بدلاً من حذفها.`, danger: true, confirmText: 'حذف' }))) return;
+                          if (!(await fb.confirm({ title: tx('حذف المادة'), message: tx('حذف مادة {0}؟ إن كانت مستخدمة في شعب فسيتم إيقافها بدلاً من حذفها.', s.name), danger: true, confirmText: tx('حذف') }))) return;
                           try {
                             const r = await api.del<{ message: string }>(`/subjects/${s.id}`);
                             fb.success(r.message);
@@ -148,15 +149,15 @@ function SubjectsTab() {
       {linking && <SubjectTeachersModal subject={linking} onClose={() => setLinking(null)} onSaved={q.reload} />}
       {placing && <SubjectPlacementModal subject={placing} onClose={() => setPlacing(null)} onSaved={q.reload} />}
       {form && (
-        <Modal open onClose={() => setForm(null)} title={form.id ? 'تعديل المادة' : 'مادة جديدة'} footer={<><Button onClick={save}>حفظ</Button><Button variant="secondary" onClick={() => setForm(null)}>إلغاء</Button></>}>
+        <Modal open onClose={() => setForm(null)} title={form.id ? tx('تعديل المادة') : tx('مادة جديدة')} footer={<><Button onClick={save}>{tx('حفظ')}</Button><Button variant="secondary" onClick={() => setForm(null)}>{tx('إلغاء')}</Button></>}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="اسم المادة" required>
+            <Field label={tx('اسم المادة')} required>
               <Input value={form.name ?? ''} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </Field>
-            <Field label="الرمز" required hint="رمز قصير فريد، مثل MATH">
+            <Field label={tx('الرمز')} required hint={tx('رمز قصير فريد، مثل MATH')}>
               <Input value={form.code ?? ''} onChange={(e) => setForm({ ...form, code: e.target.value })} dir="ltr" />
             </Field>
-            <Field label="عدد المعلمين المطلوب" hint="اتركه فارغاً إن لم يُحدد. يُستخدم لإظهار النقص في المعلمين">
+            <Field label={tx('عدد المعلمين المطلوب')} hint={tx('اتركه فارغاً إن لم يُحدد. يُستخدم لإظهار النقص في المعلمين')}>
               <Input
                 type="number"
                 min={0}
@@ -165,10 +166,10 @@ function SubjectsTab() {
                 onChange={(e) => setForm({ ...form, requiredTeachers: e.target.value === '' ? null : Number(e.target.value) })}
               />
             </Field>
-            <Field label="الوصف" className="sm:col-span-2">
+            <Field label={tx('الوصف')} className="sm:col-span-2">
               <Textarea value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} />
             </Field>
-            {form.id && <Checkbox label="المادة فعّالة" checked={!!form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />}
+            {form.id && <Checkbox label={tx('المادة فعّالة')} checked={!!form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} />}
           </div>
         </Modal>
       )}
@@ -206,7 +207,7 @@ function CurriculumTab() {
           .filter(([, v]) => v.on)
           .map(([subjectId, v]) => ({ subjectId, weeklyPeriods: Number(v.weeklyPeriods), coefficient: Number(v.coefficient) })),
       });
-      fb.success('تم حفظ منهاج الصف. يُطبّق على الشعب الجديدة، ويمكن مزامنته مع الشعب الحالية من صفحة الشعبة.');
+      fb.success(tx('تم حفظ منهاج الصف. يُطبّق على الشعب الجديدة، ويمكن مزامنته مع الشعب الحالية من صفحة الشعبة.'));
       levels.reload();
     } catch (e) {
       fb.error(e);
@@ -219,11 +220,11 @@ function CurriculumTab() {
     <Card
       title={
         <div className="flex items-center gap-3">
-          <span>منهاج الصف</span>
+          <span>{tx('منهاج الصف')}</span>
           <Select className="w-48" value={gid} onChange={(e) => setGid(e.target.value)} options={(levels.data ?? []).map((l) => ({ value: l.id, label: l.name }))} />
         </div>
       }
-      actions={<Button size="sm" onClick={save} loading={saving} disabled={!gid}><Save className="h-3.5 w-3.5" /> حفظ المنهاج</Button>}
+      actions={<Button size="sm" onClick={save} loading={saving} disabled={!gid}><Save className="h-3.5 w-3.5" /> {tx('حفظ المنهاج')}</Button>}
       padded={false}
     >
       <DataState {...subjects}>
@@ -231,10 +232,10 @@ function CurriculumTab() {
           <Table>
             <thead>
               <tr>
-                <Th>ضمن المنهاج</Th>
-                <Th>المادة</Th>
-                <Th>الحصص الأسبوعية</Th>
-                <Th>المعامل</Th>
+                <Th>{tx('ضمن المنهاج')}</Th>
+                <Th>{tx('المادة')}</Th>
+                <Th>{tx('الحصص الأسبوعية')}</Th>
+                <Th>{tx('المعامل')}</Th>
               </tr>
             </thead>
             <tbody>
@@ -256,7 +257,7 @@ function CurriculumTab() {
         )}
       </DataState>
       <div className="border-t border-slate-100 p-3 text-xs text-slate-500">
-        مجموع الحصص الأسبوعية: {Object.values(items).filter((v) => v.on).reduce((a, v) => a + Number(v.weeklyPeriods), 0)}
+        {tx('مجموع الحصص الأسبوعية: {0}', Object.values(items).filter((v) => v.on).reduce((a, v) => a + Number(v.weeklyPeriods), 0))}
       </div>
     </Card>
   );

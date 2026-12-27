@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { useState } from 'react';
 import { ListChecks, Plus } from 'lucide-react';
@@ -22,12 +23,12 @@ export default function TeachersPage() {
   return (
     <div>
       <PageHeader
-        title="إدارة الأساتذة"
-        subtitle="أضف المعلم أولاً، ثم وزّع عليه المواد والصفوف والشعب من زر «توزيع المهام»"
+        title={tx('إدارة الأساتذة')}
+        subtitle={tx('أضف المعلم أولاً، ثم وزّع عليه المواد والصفوف والشعب من زر «توزيع المهام»')}
         actions={
           can('teachers.manage') && (
             <Button onClick={() => setCreating(true)}>
-              <Plus className="h-4 w-4" /> أستاذ جديد
+              <Plus className="h-4 w-4" /> {tx('أستاذ جديد')}
             </Button>
           )
         }
@@ -35,19 +36,19 @@ export default function TeachersPage() {
       <Card padded={false}>
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3">
           <SearchInput value={search} onChange={setSearch} className="w-72" />
-          <Checkbox label="عرض المؤرشفين" checked={archived} onChange={setArchived} />
+          <Checkbox label={tx('عرض المؤرشفين')} checked={archived} onChange={setArchived} />
         </div>
         <DataState {...q} empty={(d) => d.length === 0}>
           {(rows) => (
             <Table>
               <thead>
                 <tr>
-                  <Th>الأستاذ</Th>
-                  <Th>اسم المستخدم</Th>
-                  <Th>الاختصاص</Th>
-                  <Th>المواد المسندة (السنة الحالية)</Th>
-                  <Th>آخر دخول</Th>
-                  <Th>الحساب</Th>
+                  <Th>{tx('الأستاذ')}</Th>
+                  <Th>{tx('اسم المستخدم')}</Th>
+                  <Th>{tx('الاختصاص')}</Th>
+                  <Th>{tx('المواد المسندة (السنة الحالية)')}</Th>
+                  <Th>{tx('آخر دخول')}</Th>
+                  <Th>{tx('الحساب')}</Th>
                   {canAssign && <Th />}
                 </tr>
               </thead>
@@ -72,16 +73,16 @@ export default function TeachersPage() {
                           </span>
                         ))}
                         {t.assignments.length > 6 && <span className="text-xs text-slate-400">+{t.assignments.length - 6}</span>}
-                        {t.assignments.length === 0 && <span className="text-xs text-slate-400">لا يوجد</span>}
+                        {t.assignments.length === 0 && <span className="text-xs text-slate-400">{tx('لا يوجد')}</span>}
                       </div>
                     </Td>
                     <Td className="text-xs text-slate-500">{fmtDateTime(t.user.lastLoginAt)}</Td>
-                    <Td>{t.archivedAt ? <Badge>مؤرشف</Badge> : t.user.isActive ? <Badge color="green">فعّال</Badge> : <Badge color="red">موقوف</Badge>}</Td>
+                    <Td>{t.archivedAt ? <Badge>{tx('مؤرشف')}</Badge> : t.user.isActive ? <Badge color="green">{tx('فعّال')}</Badge> : <Badge color="red">{tx('موقوف')}</Badge>}</Td>
                     {canAssign && (
                       <Td>
                         {!t.archivedAt && (
                           <Button size="sm" variant="secondary" onClick={() => setAssigning(t)}>
-                            <ListChecks className="h-3.5 w-3.5" /> توزيع المهام
+                            <ListChecks className="h-3.5 w-3.5" /> {tx('توزيع المهام')}
                           </Button>
                         )}
                       </Td>

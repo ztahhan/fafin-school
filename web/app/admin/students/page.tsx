@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -57,18 +58,18 @@ function StudentsInner() {
   return (
     <div>
       <PageHeader
-        title="إدارة الطلاب"
-        subtitle="إضافة الطلاب وتعديلهم وأرشفتهم وتسجيلهم في الشعب"
+        title={tx('إدارة الطلاب')}
+        subtitle={tx('إضافة الطلاب وتعديلهم وأرشفتهم وتسجيلهم في الشعب')}
         actions={
           <>
             {selected.length > 0 && can('students.manage') && (
               <Button variant="secondary" onClick={() => setMoving(true)}>
-                <ArrowLeftRight className="h-4 w-4" /> تسجيل/نقل {selected.length} طالب إلى شعبة
+                <ArrowLeftRight className="h-4 w-4" /> {tx('تسجيل/نقل {0} طالب إلى شعبة', selected.length)}
               </Button>
             )}
             {can('students.manage') && (
               <Button onClick={() => setCreating(true)}>
-                <Plus className="h-4 w-4" /> طالب جديد
+                <Plus className="h-4 w-4" /> {tx('طالب جديد')}
               </Button>
             )}
           </>
@@ -76,11 +77,11 @@ function StudentsInner() {
       />
       <Card padded={false}>
         <div className="grid gap-2 border-b border-slate-100 p-3 sm:grid-cols-2 lg:grid-cols-5">
-          <SearchInput value={search} onChange={setSearch} placeholder="بحث بالاسم أو الرقم…" className="lg:col-span-2" />
-          <Select value={gradeLevelId} onChange={(e) => { setGradeLevelId(e.target.value); setSectionId(''); }} placeholder="كل الصفوف" options={(grades.data ?? []).map((g) => ({ value: g.id, label: g.name }))} />
-          <SectionSelect value={sectionId} onChange={setSectionId} placeholder="كل الشعب" />
-          <Select value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'كل الحالات' }, ...Object.entries(STUDENT_STATUS).map(([value, label]) => ({ value, label }))]} />
-          <Checkbox label="غير مسجلين في شعبة هذه السنة" checked={unassigned} onChange={setUnassigned} />
+          <SearchInput value={search} onChange={setSearch} placeholder={tx('بحث بالاسم أو الرقم…')} className="lg:col-span-2" />
+          <Select value={gradeLevelId} onChange={(e) => { setGradeLevelId(e.target.value); setSectionId(''); }} placeholder={tx('كل الصفوف')} options={(grades.data ?? []).map((g) => ({ value: g.id, label: g.name }))} />
+          <SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل الشعب')} />
+          <Select value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: tx('كل الحالات') }, ...Object.entries(STUDENT_STATUS).map(([value, label]) => ({ value, label }))]} />
+          <Checkbox label={tx('غير مسجلين في شعبة هذه السنة')} checked={unassigned} onChange={setUnassigned} />
         </div>
         <DataState {...q} empty={(d) => d.items.length === 0}>
           {(d) => (
@@ -89,21 +90,21 @@ function StudentsInner() {
                 <thead>
                   <tr>
                     <Th className="w-10">
-                      <input type="checkbox" checked={d.items.length > 0 && d.items.every((r) => selected.includes(r.id))} onChange={(e) => setSelected(e.target.checked ? [...new Set([...selected, ...d.items.map((r) => r.id)])] : selected.filter((id) => !d.items.some((r) => r.id === id)))} aria-label="تحديد الكل" />
+                      <input type="checkbox" checked={d.items.length > 0 && d.items.every((r) => selected.includes(r.id))} onChange={(e) => setSelected(e.target.checked ? [...new Set([...selected, ...d.items.map((r) => r.id)])] : selected.filter((id) => !d.items.some((r) => r.id === id)))} aria-label={tx('تحديد الكل')} />
                     </Th>
-                    <Th>رقم الطالب</Th>
-                    <Th>الاسم</Th>
-                    <Th>الجنس</Th>
-                    <Th>الصف والشعبة</Th>
-                    <Th>ولي الأمر</Th>
-                    <Th>الحالة</Th>
+                    <Th>{tx('رقم الطالب')}</Th>
+                    <Th>{tx('الاسم')}</Th>
+                    <Th>{tx('الجنس')}</Th>
+                    <Th>{tx('الصف والشعبة')}</Th>
+                    <Th>{tx('ولي الأمر')}</Th>
+                    <Th>{tx('الحالة')}</Th>
                   </tr>
                 </thead>
                 <tbody>
                   {d.items.map((s) => (
                     <tr key={s.id} className="hover:bg-slate-50">
                       <Td>
-                        <input type="checkbox" checked={selected.includes(s.id)} onChange={(e) => setSelected(e.target.checked ? [...selected, s.id] : selected.filter((x) => x !== s.id))} aria-label="تحديد" />
+                        <input type="checkbox" checked={selected.includes(s.id)} onChange={(e) => setSelected(e.target.checked ? [...selected, s.id] : selected.filter((x) => x !== s.id))} aria-label={tx('تحديد')} />
                       </Td>
                       <Td className="tabular text-slate-500">{s.studentNumber}</Td>
                       <Td>
@@ -112,8 +113,8 @@ function StudentsInner() {
                         </Link>
                       </Td>
                       <Td>{GENDER_LABELS[s.gender]}</Td>
-                      <Td>{s.section ? sectionLabel(s.section) : <Badge color="red">غير مسجل</Badge>}</Td>
-                      <Td className="text-slate-600">{s.guardians.map((g) => g.guardian.user.fullName).join('، ') || <span className="text-slate-400">—</span>}</Td>
+                      <Td>{s.section ? sectionLabel(s.section) : <Badge color="red">{tx('غير مسجل')}</Badge>}</Td>
+                      <Td className="text-slate-600">{s.guardians.map((g) => g.guardian.user.fullName).join(tx('، ')) || <span className="text-slate-400">—</span>}</Td>
                       <Td>
                         <Badge color={s.status === 'ACTIVE' ? 'green' : 'gray'}>{STUDENT_STATUS[s.status]}</Badge>
                       </Td>
@@ -130,21 +131,21 @@ function StudentsInner() {
       <Modal
         open={moving}
         onClose={() => setMoving(false)}
-        title="تسجيل الطلاب في شعبة"
+        title={tx('تسجيل الطلاب في شعبة')}
         size="sm"
         footer={
           <>
             <Button onClick={enroll} disabled={!target}>
-              تأكيد
+              {tx('تأكيد')}
             </Button>
             <Button variant="secondary" onClick={() => setMoving(false)}>
-              إلغاء
+              {tx('إلغاء')}
             </Button>
           </>
         }
       >
-        <p className="mb-3 text-sm text-slate-600">سيتم تسجيل {selected.length} طالب في الشعبة المختارة للسنة الحالية. إن كان الطالب مسجلاً في شعبة أخرى هذه السنة فسيُنقل إليها مع بقاء علاماته محفوظة.</p>
-        <Field label="الشعبة">
+        <p className="mb-3 text-sm text-slate-600">{tx('سيتم تسجيل {0} طالب في الشعبة المختارة للسنة الحالية. إن كان الطالب مسجلاً في شعبة أخرى هذه السنة فسيُنقل إليها مع بقاء علاماته محفوظة.', selected.length)}</p>
+        <Field label={tx('الشعبة')}>
           <SectionSelect value={target} onChange={setTarget} />
         </Field>
       </Modal>

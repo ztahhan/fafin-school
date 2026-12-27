@@ -1,4 +1,5 @@
 'use client';
+import { tx } from './i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from './api';
 
@@ -21,7 +22,7 @@ export function useApi<T>(path: string | null) {
       const d = await api.get<T>(path);
       if (id === seq.current) setData(d);
     } catch (e) {
-      if (id === seq.current) setError(e instanceof ApiError ? e.message : 'حدث خطأ');
+      if (id === seq.current) setError(e instanceof ApiError ? e.message : tx('حدث خطأ'));
     } finally {
       if (id === seq.current) setLoading(false);
     }

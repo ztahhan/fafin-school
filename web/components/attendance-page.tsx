@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { useState } from 'react';
 import { AttendanceSessions, AttendanceSheet } from './attendance';
 import { PageHeader, Tabs } from './ui';
@@ -10,9 +11,9 @@ export function AttendancePage({ initial, extra }: { initial?: { sectionId?: str
   const [k, setK] = useState(0);
   return (
     <div>
-      <PageHeader title="الحضور والغياب" subtitle="تسجيل الحضور لكل حصة، ولا يمكن تكرار تسجيل الطالب في نفس الحصة" />
+      <PageHeader title={tx('الحضور والغياب')} subtitle={tx('تسجيل الحضور لكل حصة، ولا يمكن تكرار تسجيل الطالب في نفس الحصة')} />
       {extra}
-      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'sheet', label: 'تسجيل الحضور' }, { value: 'sessions', label: 'السجلات السابقة' }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'sheet', label: tx('تسجيل الحضور') }, { value: 'sessions', label: tx('السجلات السابقة') }]} />
       <div className="mt-4">
         {tab === 'sheet' ? (
           <AttendanceSheet key={k} initial={open} />

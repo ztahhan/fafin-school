@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { BookOpen, CalendarDays, CheckCircle2, ClipboardList, GraduationCap, Layers, NotebookPen } from 'lucide-react';
 import { useApi } from '@/lib/hooks';
@@ -20,18 +21,18 @@ export default function TeacherDashboard() {
     <DataState {...q}>
       {(d) => (
         <div className="space-y-5">
-          <PageHeader title="لوحة الأستاذ" subtitle={`السنة الدراسية ${d.year.name}`} />
+          <PageHeader title={tx('لوحة الأستاذ')} subtitle={tx('السنة الدراسية {0}', d.year.name)} />
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            <StatCard label="المواد والشعب" value={d.counts.classes} icon={<Layers className="h-5 w-5" />} href="/teacher/classes" />
-            <StatCard label="طلابي" value={d.counts.students} icon={<GraduationCap className="h-5 w-5" />} color="blue" href="/teacher/students" />
-            <StatCard label="حصص اليوم" value={d.counts.todayPeriods} icon={<CalendarDays className="h-5 w-5" />} color="purple" href="/teacher/attendance" />
-            <StatCard label="تقييمات مسودة" value={d.counts.drafts} icon={<ClipboardList className="h-5 w-5" />} color="amber" href="/teacher/assessments" />
-            <StatCard label="ملاحظاتي" value={d.counts.notes} icon={<NotebookPen className="h-5 w-5" />} color="green" href="/teacher/notes" />
+            <StatCard label={tx('المواد والشعب')} value={d.counts.classes} icon={<Layers className="h-5 w-5" />} href="/teacher/classes" />
+            <StatCard label={tx('طلابي')} value={d.counts.students} icon={<GraduationCap className="h-5 w-5" />} color="blue" href="/teacher/students" />
+            <StatCard label={tx('حصص اليوم')} value={d.counts.todayPeriods} icon={<CalendarDays className="h-5 w-5" />} color="purple" href="/teacher/attendance" />
+            <StatCard label={tx('تقييمات مسودة')} value={d.counts.drafts} icon={<ClipboardList className="h-5 w-5" />} color="amber" href="/teacher/assessments" />
+            <StatCard label={tx('ملاحظاتي')} value={d.counts.notes} icon={<NotebookPen className="h-5 w-5" />} color="green" href="/teacher/notes" />
           </div>
           <div className="grid gap-4 lg:grid-cols-3">
-            <Card title="حصص اليوم وتسجيل الحضور" className="lg:col-span-2" padded={false}>
+            <Card title={tx('حصص اليوم وتسجيل الحضور')} className="lg:col-span-2" padded={false}>
               {d.today.length === 0 ? (
-                <Empty text="لا توجد حصص لك اليوم" />
+                <Empty text={tx('لا توجد حصص لك اليوم')} />
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {d.today.map((e) => (
@@ -42,10 +43,10 @@ export default function TeacherDashboard() {
                         <div className="text-xs text-slate-500">{e.section.gradeLevel.name} — {e.section.name}</div>
                       </div>
                       {e.recorded ? (
-                        <Badge color="green"><CheckCircle2 className="ml-1 h-3 w-3" /> سُجّل الحضور</Badge>
+                        <Badge color="green"><CheckCircle2 className="me-1 h-3 w-3" /> {tx('سُجّل الحضور')}</Badge>
                       ) : (
                         <LinkButton size="sm" variant="primary" href={`/teacher/attendance?section=${e.sectionId}&period=${e.periodNo}&date=${isoDate()}`}>
-                          تسجيل الحضور
+                          {tx('تسجيل الحضور')}
                         </LinkButton>
                       )}
                     </li>
@@ -53,9 +54,9 @@ export default function TeacherDashboard() {
                 </ul>
               )}
             </Card>
-            <Card title="تقييمات أعادتها الإدارة للتعديل">
+            <Card title={tx('تقييمات أعادتها الإدارة للتعديل')}>
               {d.returned.length === 0 ? (
-                <p className="text-sm text-slate-400">لا يوجد</p>
+                <p className="text-sm text-slate-400">{tx('لا يوجد')}</p>
               ) : (
                 <ul className="space-y-2 text-sm">
                   {d.returned.map((a) => (
@@ -71,28 +72,28 @@ export default function TeacherDashboard() {
             </Card>
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card title="موادي وشعبي" padded={false}>
+            <Card title={tx('موادي وشعبي')} padded={false}>
               <ul className="divide-y divide-slate-100">
                 {d.classes.map((c) => (
                   <li key={c.id}>
                     <Link href={`/teacher/classes/${c.id}`} className="flex items-center justify-between px-4 py-2.5 hover:bg-slate-50">
                       <span className="font-medium">{c.subject.name}</span>
-                      <span className="text-sm text-slate-500">{c.section.gradeLevel.name} — {c.section.name} · {c.section._count.enrollments} طالب</span>
+                      <span className="text-sm text-slate-500">{tx('{0} — {1} · {2} طالب', c.section.gradeLevel.name, c.section.name, c.section._count.enrollments)}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
             </Card>
-            <Card title="واجبات قادمة" padded={false}>
+            <Card title={tx('واجبات قادمة')} padded={false}>
               {d.homework.length === 0 ? (
-                <Empty text="لا توجد واجبات قادمة" />
+                <Empty text={tx('لا توجد واجبات قادمة')} />
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {d.homework.map((h) => (
                     <li key={h.id}>
                       <Link href={`/teacher/homework/${h.id}`} className="flex items-center justify-between px-4 py-2.5 hover:bg-slate-50">
                         <span>
-                          <BookOpen className="ml-1 inline h-4 w-4 text-brand-600" />
+                          <BookOpen className="me-1 inline h-4 w-4 text-brand-600" />
                           {h.title} <span className="text-xs text-slate-400">({h.sectionSubject.subject.name} — {h.sectionSubject.section.gradeLevel.name} {h.sectionSubject.section.name})</span>
                         </span>
                         <span className="text-xs text-slate-500">{fmtDateTime(h.dueDate)}</span>

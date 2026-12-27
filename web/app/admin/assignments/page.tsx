@@ -1,4 +1,5 @@
 'use client';
+import { tr, tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -49,8 +50,8 @@ function Assignments() {
   return (
     <div>
       <PageHeader
-        title="توزيع المعلمين وإسناد المهام"
-        subtitle="كل إسناد علاقة مستقلة (معلم × مادة × شعبة)؛ يمكن للمعلم أن يدرّس عدة مواد وصفوف وشعب في الحلقتين، ولكل شعبة عدة معلمين بمواد مختلفة. الجدول يمنع تعارض الحصص."
+        title={tx('توزيع المعلمين وإسناد المهام')}
+        subtitle={tx('كل إسناد علاقة مستقلة (معلم × مادة × شعبة)؛ يمكن للمعلم أن يدرّس عدة مواد وصفوف وشعب في الحلقتين، ولكل شعبة عدة معلمين بمواد مختلفة. الجدول يمنع تعارض الحصص.')}
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Select
@@ -58,19 +59,19 @@ function Assignments() {
           value={mode}
           onChange={(e) => setMode(e.target.value as Mode)}
           options={[
-            { value: 'summary', label: 'ملخص التوزيع' },
-            { value: 'all', label: 'كل الإسنادات (بحث وتصفية)' },
-            { value: 'section', label: 'حسب الشعبة' },
-            { value: 'teacher', label: 'حسب المعلم' },
+            { value: 'summary', label: tx('ملخص التوزيع') },
+            { value: 'all', label: tx('كل الإسنادات (بحث وتصفية)') },
+            { value: 'section', label: tx('حسب الشعبة') },
+            { value: 'teacher', label: tx('حسب المعلم') },
           ]}
         />
         {mode === 'section' && <SectionSelect className="w-60" value={sectionId} onChange={setSectionId} />}
-        {mode === 'teacher' && <Select className="w-60" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder="اختر المعلم" options={teachers} />}
+        {mode === 'teacher' && <Select className="w-60" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder={tx('اختر المعلم')} options={teachers} />}
       </div>
       {mode === 'summary' && <Summary onOpen={open} />}
       {mode === 'all' && <AllAssignments teachers={teachers} />}
-      {mode === 'section' && (sectionId ? <BySection sectionId={sectionId} teachers={teachers} /> : <Card><p className="text-sm text-slate-500">اختر شعبة لعرض موادها وإسناد الأساتذة.</p></Card>)}
-      {mode === 'teacher' && (teacherId ? <ByTeacher teacherId={teacherId} teacherName={teachers.find((t) => t.value === teacherId)?.label ?? ''} /> : <Card><p className="text-sm text-slate-500">اختر أستاذاً لعرض إسناداته.</p></Card>)}
+      {mode === 'section' && (sectionId ? <BySection sectionId={sectionId} teachers={teachers} /> : <Card><p className="text-sm text-slate-500">{tx('اختر شعبة لعرض موادها وإسناد الأساتذة.')}</p></Card>)}
+      {mode === 'teacher' && (teacherId ? <ByTeacher teacherId={teacherId} teacherName={teachers.find((t) => t.value === teacherId)?.label ?? ''} /> : <Card><p className="text-sm text-slate-500">{tx('اختر أستاذاً لعرض إسناداته.')}</p></Card>)}
     </div>
   );
 }
@@ -95,18 +96,18 @@ function AllAssignments({ teachers }: { teachers: { value: string; label: string
   return (
     <Card padded={false}>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
-        <Select className="w-36" value={stage} onChange={(e) => { setStage(e.target.value); setGradeLevelId(''); setSectionId(''); }} placeholder="كل الحلقات" options={STAGES} />
-        <Select className="w-40" value={gradeLevelId} onChange={(e) => { setGradeLevelId(e.target.value); setSectionId(''); }} placeholder="كل الصفوف" options={grades.map((g) => ({ value: g.id, label: g.name }))} />
-        <Select className="w-32" value={sectionId} onChange={(e) => setSectionId(e.target.value)} placeholder="كل الشعب" disabled={!grade} options={(grade?.sections ?? []).map((s) => ({ value: s.id, label: `الشعبة ${s.name}` }))} />
-        <Select className="w-40" value={subjectId} onChange={(e) => setSubjectId(e.target.value)} placeholder="كل المواد" options={(subjects.data ?? []).map((s) => ({ value: s.id, label: s.name }))} />
-        <Select className="w-48" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder="كل المعلمين" options={teachers} />
-        <SearchInput value={search} onChange={setSearch} className="w-56" placeholder="بحث باسم المعلم أو المادة" />
+        <Select className="w-36" value={stage} onChange={(e) => { setStage(e.target.value); setGradeLevelId(''); setSectionId(''); }} placeholder={tx('كل الحلقات')} options={STAGES} />
+        <Select className="w-40" value={gradeLevelId} onChange={(e) => { setGradeLevelId(e.target.value); setSectionId(''); }} placeholder={tx('كل الصفوف')} options={grades.map((g) => ({ value: g.id, label: g.name }))} />
+        <Select className="w-32" value={sectionId} onChange={(e) => setSectionId(e.target.value)} placeholder={tx('كل الشعب')} disabled={!grade} options={(grade?.sections ?? []).map((s) => ({ value: s.id, label: tx('الشعبة {0}', s.name) }))} />
+        <Select className="w-40" value={subjectId} onChange={(e) => setSubjectId(e.target.value)} placeholder={tx('كل المواد')} options={(subjects.data ?? []).map((s) => ({ value: s.id, label: s.name }))} />
+        <Select className="w-48" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder={tx('كل المعلمين')} options={teachers} />
+        <SearchInput value={search} onChange={setSearch} className="w-56" placeholder={tx('بحث باسم المعلم أو المادة')} />
         {filtered && (
           <Button size="sm" variant="ghost" onClick={() => { setStage(''); setGradeLevelId(''); setSectionId(''); setSubjectId(''); setTeacherId(''); setSearch(''); }}>
-            مسح التصفية
+            {tx('مسح التصفية')}
           </Button>
         )}
-        {q.data && <span className="mr-auto text-xs text-slate-500">{q.data.length} إسناد</span>}
+        {q.data && <span className="ms-auto text-xs text-slate-500">{tx('{0} إسناد', q.data.length)}</span>}
       </div>
       <DataState {...q}>{(rows) => <AssignmentsTable rows={rows} editable onChanged={q.reload} />}</DataState>
     </Card>
@@ -121,21 +122,21 @@ function Summary({ onOpen }: { onOpen: (m: Mode, id: string) => void }) {
       {(d) => (
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="الشعب" value={d.totals.sections} icon={<Layers />} color="green" hint={`المعتمد ${d.totals.plannedSections} في ${d.totals.gradeLevels} صفاً`} href="/admin/classes" />
-            <StatCard label="المواد" value={d.totals.subjects} icon={<BookOpen />} color="blue" hint={d.totals.subjectsShort ? `${d.totals.subjectsShort} مادة ينقصها معلمون` : 'لا نقص في المعلمين'} href="/admin/subjects" />
-            <StatCard label="المعلمون" value={d.totals.teachers} icon={<Users />} color="purple" hint={d.totals.teachersWithoutSubjects ? `${d.totals.teachersWithoutSubjects} بلا مواد مرتبطة` : 'جميعهم مرتبطون بمواد'} href="/admin/teachers" />
-            <StatCard label="مواد في الشعب بلا معلم" value={d.totals.uncovered} icon={<Users />} color={d.totals.uncovered ? 'red' : 'green'} hint={`من ${d.totals.sectionSubjects} مادة مقررة في الشعب`} />
+            <StatCard label={tx('الشعب')} value={d.totals.sections} icon={<Layers />} color="green" hint={tx('المعتمد {0} في {1} صفاً', d.totals.plannedSections, d.totals.gradeLevels)} href="/admin/classes" />
+            <StatCard label={tx('المواد')} value={d.totals.subjects} icon={<BookOpen />} color="blue" hint={d.totals.subjectsShort ? tx('{0} مادة ينقصها معلمون', d.totals.subjectsShort) : tx('لا نقص في المعلمين')} href="/admin/subjects" />
+            <StatCard label={tx('المعلمون')} value={d.totals.teachers} icon={<Users />} color="purple" hint={d.totals.teachersWithoutSubjects ? tx('{0} بلا مواد مرتبطة', d.totals.teachersWithoutSubjects) : tx('جميعهم مرتبطون بمواد')} href="/admin/teachers" />
+            <StatCard label={tx('مواد في الشعب بلا معلم')} value={d.totals.uncovered} icon={<Users />} color={d.totals.uncovered ? 'red' : 'green'} hint={tx('من {0} مادة مقررة في الشعب', d.totals.sectionSubjects)} />
           </div>
           <div className="grid gap-5 xl:grid-cols-2">
-            <Card padded={false} title="المواد والمعلمون">
+            <Card padded={false} title={tx('المواد والمعلمون')}>
               <Table>
                 <thead>
                   <tr>
-                    <Th>المادة</Th>
-                    <Th>المعلمون (مرتبط / مطلوب)</Th>
-                    <Th>المسندون</Th>
-                    <Th>الشعب المسندة</Th>
-                    <Th>الحصص</Th>
+                    <Th>{tx('المادة')}</Th>
+                    <Th>{tx('المعلمون (مرتبط / مطلوب)')}</Th>
+                    <Th>{tx('المسندون')}</Th>
+                    <Th>{tx('الشعب المسندة')}</Th>
+                    <Th>{tx('الحصص')}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -160,14 +161,14 @@ function Summary({ onOpen }: { onOpen: (m: Mode, id: string) => void }) {
                 </tbody>
               </Table>
             </Card>
-            <Card padded={false} title="أعباء المعلمين">
+            <Card padded={false} title={tx('أعباء المعلمين')}>
               <Table>
                 <thead>
                   <tr>
-                    <Th>المعلم</Th>
-                    <Th>المواد</Th>
-                    <Th>الشعب</Th>
-                    <Th>الحصص (المسندة / في الجدول)</Th>
+                    <Th>{tx('المعلم')}</Th>
+                    <Th>{tx('المواد')}</Th>
+                    <Th>{tx('الشعب')}</Th>
+                    <Th>{tx('الحصص (المسندة / في الجدول)')}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -178,11 +179,11 @@ function Summary({ onOpen }: { onOpen: (m: Mode, id: string) => void }) {
                           {t.fullName}
                         </button>
                       </Td>
-                      <Td className="text-xs">{t.subjects.length ? t.subjects.map((s) => s.name).join('، ') : <Badge color="amber">بلا مواد</Badge>}</Td>
+                      <Td className="text-xs">{t.subjects.length ? t.subjects.map((s) => s.name).join(tx('، ')) : <Badge color="amber">{tx('بلا مواد')}</Badge>}</Td>
                       <Td className="tabular">{t.sections}</Td>
                       <Td>
                         <span className="tabular">{t.plannedPeriods} / {t.scheduledPeriods}</span>
-                        {t.scheduledPeriods < t.plannedPeriods && <span className="mr-1 text-xs text-amber-700">(ناقص {t.plannedPeriods - t.scheduledPeriods})</span>}
+                        {t.scheduledPeriods < t.plannedPeriods && <span className="ms-1 text-xs text-amber-700">{tx('(ناقص {0})', t.plannedPeriods - t.scheduledPeriods)}</span>}
                       </Td>
                     </tr>
                   ))}
@@ -190,14 +191,14 @@ function Summary({ onOpen }: { onOpen: (m: Mode, id: string) => void }) {
               </Table>
             </Card>
           </div>
-          <Card padded={false} title="الشعب حسب الصفوف">
+          <Card padded={false} title={tx('الشعب حسب الصفوف')}>
             <Table>
               <thead>
                 <tr>
-                  <Th>الصف</Th>
-                  <Th>الشعب (الفعلي / المعتمد)</Th>
-                  <Th>الشعب</Th>
-                  <Th>الطلاب</Th>
+                  <Th>{tx('الصف')}</Th>
+                  <Th>{tx('الشعب (الفعلي / المعتمد)')}</Th>
+                  <Th>{tx('الشعب')}</Th>
+                  <Th>{tx('الطلاب')}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -209,14 +210,14 @@ function Summary({ onOpen }: { onOpen: (m: Mode, id: string) => void }) {
                         {g.sections} / {g.defaultSections}
                       </Badge>
                     </Td>
-                    <Td className="text-xs text-slate-500">{g.sectionNames.join('، ') || '—'}</Td>
+                    <Td className="text-xs text-slate-500">{g.sectionNames.map((n) => tr(n)).join(tx('، ')) || '—'}</Td>
                     <Td className="tabular">{g.students}</Td>
                   </tr>
                 ))}
               </tbody>
             </Table>
             <div className="border-t border-slate-100 p-3 text-xs">
-              <Link href="/admin/classes" className="text-brand-700 hover:underline">تعديل عدد الشعب من صفحة الصفوف والشعب ←</Link>
+              <Link href="/admin/classes" className="text-brand-700 hover:underline">{tx('تعديل عدد الشعب من صفحة الصفوف والشعب ←')}</Link>
             </div>
           </Card>
         </div>
@@ -233,7 +234,7 @@ function BySection({ sectionId, teachers }: { sectionId: string; teachers: { val
   const assign = async (ssId: string) => {
     try {
       await api.post('/assignments', { teacherId: pick[ssId], sectionSubjectId: ssId });
-      fb.success('تم إسناد المادة');
+      fb.success(tx('تم إسناد المادة'));
       setPick({ ...pick, [ssId]: '' });
       q.reload();
     } catch (e) {
@@ -241,18 +242,18 @@ function BySection({ sectionId, teachers }: { sectionId: string; teachers: { val
     }
   };
   const unassign = async (id: string, name: string) => {
-    if (!(await fb.confirm({ title: 'إلغاء الإسناد', message: `إلغاء إسناد ${name}؟ ستبقى العلامات والواجبات السابقة محفوظة.`, danger: true, confirmText: 'إلغاء الإسناد' }))) return;
+    if (!(await fb.confirm({ title: tx('إلغاء الإسناد'), message: tx('إلغاء إسناد {0}؟ ستبقى العلامات والواجبات السابقة محفوظة.', name), danger: true, confirmText: tx('إلغاء الإسناد') }))) return;
     try {
       await api.del(`/assignments/${id}`);
-      fb.success('تم إلغاء الإسناد');
+      fb.success(tx('تم إلغاء الإسناد'));
       q.reload();
     } catch (e) {
       // للإسناد حصص في الجدول: نطلب تأكيداً صريحاً لحذفها معه
       if (e instanceof ApiError && e.status === 409) {
-        if (!(await fb.confirm({ title: 'للإسناد حصص في الجدول', message: `${e.message}\nحذف الإسناد مع حصصه من الجدول؟`, danger: true, confirmText: 'حذف مع الحصص' }))) return;
+        if (!(await fb.confirm({ title: tx('للإسناد حصص في الجدول'), message: tx('{0}\nحذف الإسناد مع حصصه من الجدول؟', e.message), danger: true, confirmText: tx('حذف مع الحصص') }))) return;
         try {
           await api.del(`/assignments/${id}?removePeriods=true`);
-          fb.success('تم إلغاء الإسناد وحذف حصصه من الجدول');
+          fb.success(tx('تم إلغاء الإسناد وحذف حصصه من الجدول'));
           q.reload();
         } catch (e2) {
           fb.error(e2);
@@ -269,10 +270,10 @@ function BySection({ sectionId, teachers }: { sectionId: string; teachers: { val
             <Table>
               <thead>
                 <tr>
-                  <Th>المادة</Th>
-                  <Th>الحصص</Th>
-                  <Th>الأستاذ المسند</Th>
-                  <Th>إسناد</Th>
+                  <Th>{tx('المادة')}</Th>
+                  <Th>{tx('الحصص')}</Th>
+                  <Th>{tx('الأستاذ المسند')}</Th>
+                  <Th>{tx('إسناد')}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -289,20 +290,20 @@ function BySection({ sectionId, teachers }: { sectionId: string; teachers: { val
                           <span key={a.id} className="inline-flex items-center gap-1 rounded bg-brand-50 px-2 py-0.5 text-xs text-brand-800">
                             {a.teacher.user.fullName}
                             {writable && (
-                              <button onClick={() => unassign(a.id, `${a.teacher.user.fullName} من ${ss.subject.name}`)} className="text-red-500" aria-label="إلغاء الإسناد">
+                              <button onClick={() => unassign(a.id, tx('{0} من {1}', a.teacher.user.fullName, ss.subject.name))} className="text-red-500" aria-label={tx('إلغاء الإسناد')}>
                                 <Trash2 className="h-3 w-3" />
                               </button>
                             )}
                           </span>
                         ))}
-                        {!ss.assignments.length && <Badge color="amber">غير مسندة</Badge>}
+                        {!ss.assignments.length && <Badge color="amber">{tx('غير مسندة')}</Badge>}
                       </div>
                     </Td>
                     <Td>
                       {writable &&
                         (qualified && qualified.size === 0 ? (
                           <Link href="/admin/subjects" className="text-xs text-amber-700 hover:underline">
-                            لا يوجد معلمون معتمدون لهذه المادة — اربطهم من صفحة المواد
+                            {tx('لا يوجد معلمون معتمدون لهذه المادة — اربطهم من صفحة المواد')}
                           </Link>
                         ) : (
                           <div className="flex gap-1">
@@ -310,10 +311,10 @@ function BySection({ sectionId, teachers }: { sectionId: string; teachers: { val
                               className="w-48"
                               value={pick[ss.id] ?? ''}
                               onChange={(e) => setPick({ ...pick, [ss.id]: e.target.value })}
-                              placeholder={options.length ? 'اختر الأستاذ' : 'كل المعتمدين مسندون'}
+                              placeholder={options.length ? tx('اختر الأستاذ') : tx('كل المعتمدين مسندون')}
                               options={options}
                             />
-                            <Button size="sm" disabled={!pick[ss.id]} onClick={() => assign(ss.id)} aria-label="إسناد">
+                            <Button size="sm" disabled={!pick[ss.id]} onClick={() => assign(ss.id)} aria-label={tx('إسناد')}>
                               <Plus className="h-3.5 w-3.5" />
                             </Button>
                           </div>
@@ -348,7 +349,7 @@ function ByTeacher({ teacherId, teacherName }: { teacherId: string; teacherName:
   const add = async () => {
     try {
       await api.post('/assignments', { teacherId, sectionSubjectId: ssId });
-      fb.success('تم الإسناد');
+      fb.success(tx('تم الإسناد'));
       setSsId('');
       q.reload();
       section.reload();
@@ -359,10 +360,10 @@ function ByTeacher({ teacherId, teacherName }: { teacherId: string; teacherName:
   return (
     <div className="space-y-4">
       <Card
-        title="المواد المعتمدة للأستاذ"
+        title={tx('المواد المعتمدة للأستاذ')}
         actions={
           <Button size="sm" variant="secondary" onClick={() => setEditSubjects(true)}>
-            <Pencil className="h-3.5 w-3.5" /> تعديل المواد
+            <Pencil className="h-3.5 w-3.5" /> {tx('تعديل المواد')}
           </Button>
         }
       >
@@ -370,21 +371,21 @@ function ByTeacher({ teacherId, teacherName }: { teacherId: string; teacherName:
           {(mySubjects.data ?? []).map((s) => (
             <Badge key={s.id} color="green">{s.name}</Badge>
           ))}
-          {mySubjects.data && !mySubjects.data.length && <span className="text-sm text-amber-700">لم تُربط أي مادة بهذا الأستاذ بعد؛ لا يمكن إسناده قبل ربطه بمادة.</span>}
+          {mySubjects.data && !mySubjects.data.length && <span className="text-sm text-amber-700">{tx('لم تُربط أي مادة بهذا الأستاذ بعد؛ لا يمكن إسناده قبل ربطه بمادة.')}</span>}
         </div>
       </Card>
       <Card
-        title="إسناد جديد"
+        title={tx('إسناد جديد')}
         actions={
           <Button size="sm" onClick={() => setDistributing(true)}>
-            <ListChecks className="h-3.5 w-3.5" /> توزيع المهام (عدة صفوف وشعب ومواد)
+            <ListChecks className="h-3.5 w-3.5" /> {tx('توزيع المهام (عدة صفوف وشعب ومواد)')}
           </Button>
         }
       >
         <div className="flex flex-wrap items-end gap-2">
           <SectionSelect className="w-56" value={sectionId} onChange={(v) => { setSectionId(v); setSsId(''); }} />
-          <Select className="w-56" value={ssId} onChange={(e) => setSsId(e.target.value)} placeholder={sectionId && !free.length ? 'لا مواد متاحة من مواد الأستاذ' : 'اختر المادة'} options={free.map((s) => ({ value: s.id, label: `${s.subject.name}${s.assignments.length ? ` (مسندة لـ ${s.assignments.map((a) => a.teacher.user.fullName).join('، ')})` : ''}` }))} />
-          <Button onClick={add} disabled={!ssId}><Plus className="h-4 w-4" /> إسناد</Button>
+          <Select className="w-56" value={ssId} onChange={(e) => setSsId(e.target.value)} placeholder={sectionId && !free.length ? tx('لا مواد متاحة من مواد الأستاذ') : tx('اختر المادة')} options={free.map((s) => ({ value: s.id, label: `${s.subject.name}${s.assignments.length ? tx(' (مسندة لـ {0})', s.assignments.map((a) => a.teacher.user.fullName).join(tx('، '))) : ''}` }))} />
+          <Button onClick={add} disabled={!ssId}><Plus className="h-4 w-4" /> {tx('إسناد')}</Button>
         </div>
       </Card>
       {editSubjects && <TeacherSubjectsModal teacherId={teacherId} teacherName={teacherName} onClose={() => setEditSubjects(false)} onSaved={() => { mySubjects.reload(); section.reload(); }} />}
@@ -400,7 +401,7 @@ function ByTeacher({ teacherId, teacherName }: { teacherId: string; teacherName:
           }}
         />
       )}
-      <Card padded={false} title="إسنادات المعلم في السنة الحالية">
+      <Card padded={false} title={tx('إسنادات المعلم في السنة الحالية')}>
         <DataState {...q}>
           {(rows) => (
             <AssignmentsTable

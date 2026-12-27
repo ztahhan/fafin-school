@@ -43,7 +43,7 @@ export class AuthService {
       await this.audit.log({ userId: user?.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username }, ip });
       throw new UnauthorizedException('اسم المستخدم أو كلمة المرور غير صحيحة');
     }
-    if (!user.isActive) throw new UnauthorizedException('هذا الحساب موقوف. يرجى مراجعة إدارة المدرسة');
+    if (!user.isActive) throw new UnauthorizedException('هذا الحساب موقوف. يرجى مراجعة الإدارة');
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     await this.audit.log({ userId: user.id, action: 'LOGIN', entity: 'User', entityId: user.id, ip });
     const token = await this.jwt.signAsync({ sub: user.id, ver: user.tokenVersion });
@@ -76,7 +76,7 @@ export class AuthService {
       await this.audit.log({ userId: user.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username, client, reason: role === 'PARENT' ? 'not-parent' : 'not-teacher' }, ip });
       throw new ForbiddenException(denied);
     }
-    if (!user.isActive) throw new UnauthorizedException('هذا الحساب موقوف. يرجى مراجعة إدارة المدرسة');
+    if (!user.isActive) throw new UnauthorizedException('هذا الحساب موقوف. يرجى مراجعة الإدارة');
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     await this.audit.log({ userId: user.id, action: 'LOGIN', entity: 'User', entityId: user.id, details: { client }, ip });
     const expiresIn = (process.env.MOBILE_TOKEN_TTL || '30d') as `${number}d`;
@@ -171,7 +171,7 @@ export class AuthController {
       ...user,
       children,
       permissionLabels: Object.fromEntries(user.permissions.map((p) => [p, PERMISSIONS[p as keyof typeof PERMISSIONS]?.label])),
-      school: { name: settings?.schoolName ?? 'مدرسة حرف' },
+      school: { name: settings?.schoolName ?? 'منصة حرف التعليمية' },
       demoMode: demo,
     };
   }

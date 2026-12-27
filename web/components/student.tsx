@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { Fragment, useState } from 'react';
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -31,29 +32,29 @@ export function StudentGrades({ studentId }: { studentId: string }) {
   return (
     <DataState {...q}>
       {(d) => {
-        if (!d.enrollment) return <Empty text="الطالب غير مسجل في شعبة خلال السنة الحالية" />;
+        if (!d.enrollment) return <Empty text={tx('الطالب غير مسجل في شعبة خلال السنة الحالية')} />;
         const r = d.result;
         return (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <StatCard label="المعدل العام" value={<span className={scoreColor(r?.yearOverall, d.passMark)}>{fmtNum(r?.yearOverall)}</span>} />
+              <StatCard label={tx('المعدل العام')} value={<span className={scoreColor(r?.yearOverall, d.passMark)}>{fmtNum(r?.yearOverall)}</span>} />
               {d.terms.map((t) => (
-                <StatCard key={t.id} label={`معدل ${t.name}`} value={<span className={scoreColor(r?.termOverall[t.id], d.passMark)}>{fmtNum(r?.termOverall[t.id])}</span>} />
+                <StatCard key={t.id} label={tx('معدل {0}', t.name)} value={<span className={scoreColor(r?.termOverall[t.id], d.passMark)}>{fmtNum(r?.termOverall[t.id])}</span>} />
               ))}
-              {d.rank && <StatCard label="الترتيب في الشعبة" value={d.rank.rank ? `${d.rank.rank} / ${d.rank.of}` : '—'} />}
+              {d.rank && <StatCard label={tx('الترتيب في الشعبة')} value={d.rank.rank ? `${d.rank.rank} / ${d.rank.of}` : '—'} />}
             </div>
-            {me.role === 'PARENT' && <p className="text-xs text-slate-500">تظهر هنا العلامات المعتمدة من إدارة المدرسة فقط.</p>}
-            {me.role !== 'PARENT' && <p className="text-xs text-slate-500">المعدلات تشمل العلامات غير المعتمدة بعد (مسودة/بانتظار الاعتماد).</p>}
-            <Card padded={false} title="المعدلات حسب المادة">
+            {me.role === 'PARENT' && <p className="text-xs text-slate-500">{tx('تظهر هنا العلامات المعتمدة من الإدارة فقط.')}</p>}
+            {me.role !== 'PARENT' && <p className="text-xs text-slate-500">{tx('المعدلات تشمل العلامات غير المعتمدة بعد (مسودة/بانتظار الاعتماد).')}</p>}
+            <Card padded={false} title={tx('المعدلات حسب المادة')}>
               <Table>
                 <thead>
                   <tr>
-                    <Th>المادة</Th>
-                    <Th>المعامل</Th>
+                    <Th>{tx('المادة')}</Th>
+                    <Th>{tx('المعامل')}</Th>
                     {d.terms.map((t) => (
                       <Th key={t.id}>{t.name}</Th>
                     ))}
-                    <Th>المعدل السنوي</Th>
+                    <Th>{tx('المعدل السنوي')}</Th>
                     <Th />
                   </tr>
                 </thead>
@@ -75,7 +76,7 @@ export function StudentGrades({ studentId }: { studentId: string }) {
                           <Td>
                             {items.length > 0 && (
                               <button onClick={() => setOpen(isOpen ? null : s.sectionSubjectId)} className="inline-flex items-center gap-1 text-xs text-brand-700 hover:underline">
-                                التفاصيل ({items.length}) {isOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                                {tx('التفاصيل ({0})', items.length)} {isOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                               </button>
                             )}
                           </Td>
@@ -86,13 +87,13 @@ export function StudentGrades({ studentId }: { studentId: string }) {
                               <table className="w-full text-xs">
                                 <thead>
                                   <tr className="text-slate-500">
-                                    <th className="p-1 text-right">التقييم</th>
-                                    <th className="p-1 text-right">النوع</th>
-                                    <th className="p-1 text-right">الفصل</th>
-                                    <th className="p-1 text-right">التاريخ</th>
-                                    <th className="p-1 text-right">العلامة</th>
-                                    <th className="p-1 text-right">الوزن</th>
-                                    {me.role !== 'PARENT' && <th className="p-1 text-right">الحالة</th>}
+                                    <th className="p-1 text-start">{tx('التقييم')}</th>
+                                    <th className="p-1 text-start">{tx('النوع')}</th>
+                                    <th className="p-1 text-start">{tx('الفصل')}</th>
+                                    <th className="p-1 text-start">{tx('التاريخ')}</th>
+                                    <th className="p-1 text-start">{tx('العلامة')}</th>
+                                    <th className="p-1 text-start">{tx('الوزن')}</th>
+                                    {me.role !== 'PARENT' && <th className="p-1 text-start">{tx('الحالة')}</th>}
                                   </tr>
                                 </thead>
                                 <tbody>
@@ -102,7 +103,7 @@ export function StudentGrades({ studentId }: { studentId: string }) {
                                       <td className="p-1">{a.typeLabel}</td>
                                       <td className="p-1">{a.term.name}</td>
                                       <td className="p-1">{fmtDate(a.date)}</td>
-                                      <td className="p-1 tabular font-semibold">{a.score?.absent ? <Badge color="red">غائب</Badge> : a.score?.value != null ? `${a.score.value} / ${a.maxScore}` : '—'}</td>
+                                      <td className="p-1 tabular font-semibold">{a.score?.absent ? <Badge color="red">{tx('غائب')}</Badge> : a.score?.value != null ? `${a.score.value} / ${a.maxScore}` : '—'}</td>
                                       <td className="p-1 tabular">{a.weight}%</td>
                                       {me.role !== 'PARENT' && (
                                         <td className="p-1">
@@ -120,7 +121,7 @@ export function StudentGrades({ studentId }: { studentId: string }) {
                     );
                   })}
                   <tr className="bg-brand-50/60 font-bold">
-                    <Td>المعدل العام</Td>
+                    <Td>{tx('المعدل العام')}</Td>
                     <Td />
                     {d.terms.map((t) => (
                       <Td key={t.id} className={`tabular ${scoreColor(r?.termOverall[t.id], d.passMark)}`}>
@@ -154,24 +155,24 @@ export function StudentAttendance({ studentId }: { studentId: string }) {
       {(d) => (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            <StatCard label="نسبة الحضور" value={d.attendanceRate != null ? `${d.attendanceRate}%` : '—'} color="green" />
-            <StatCard label="حضور" value={d.summary.PRESENT ?? 0} />
-            <StatCard label="غياب" value={d.summary.ABSENT ?? 0} color="red" />
-            <StatCard label="تأخر" value={d.summary.LATE ?? 0} color="amber" />
-            <StatCard label="غياب مبرر" value={d.summary.EXCUSED ?? 0} color="blue" />
+            <StatCard label={tx('نسبة الحضور')} value={d.attendanceRate != null ? `${d.attendanceRate}%` : '—'} color="green" />
+            <StatCard label={tx('حضور')} value={d.summary.PRESENT ?? 0} />
+            <StatCard label={tx('غياب')} value={d.summary.ABSENT ?? 0} color="red" />
+            <StatCard label={tx('تأخر')} value={d.summary.LATE ?? 0} color="amber" />
+            <StatCard label={tx('غياب مبرر')} value={d.summary.EXCUSED ?? 0} color="blue" />
           </div>
-          <Card padded={false} title="سجل الغياب والتأخر">
+          <Card padded={false} title={tx('سجل الغياب والتأخر')}>
             {d.records.length === 0 ? (
-              <Empty text="لا يوجد غياب أو تأخر مسجل 🎉" />
+              <Empty text={tx('لا يوجد غياب أو تأخر مسجل 🎉')} />
             ) : (
               <Table>
                 <thead>
                   <tr>
-                    <Th>التاريخ</Th>
-                    <Th>الحصة</Th>
-                    <Th>المادة</Th>
-                    <Th>الحالة</Th>
-                    <Th>ملاحظة</Th>
+                    <Th>{tx('التاريخ')}</Th>
+                    <Th>{tx('الحصة')}</Th>
+                    <Th>{tx('المادة')}</Th>
+                    <Th>{tx('الحالة')}</Th>
+                    <Th>{tx('ملاحظة')}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -215,12 +216,12 @@ export function NoteForm({ open, onClose, studentId, note, onSaved }: { open: bo
   const [visible, setVisible] = useState(note?.visibleToParent ?? true);
   const [saving, setSaving] = useState(false);
   const save = async () => {
-    if (!content.trim()) return fb.error(new Error('اكتب نص الملاحظة'));
+    if (!content.trim()) return fb.error(new Error(tx('اكتب نص الملاحظة')));
     setSaving(true);
     try {
       if (note) await api.patch(`/notes/${note.id}`, { category, content, visibleToParent: visible });
       else await api.post('/notes', { studentId, category, content, visibleToParent: visible });
-      fb.success(note ? 'تم تعديل الملاحظة' : 'تمت إضافة الملاحظة');
+      fb.success(note ? tx('تم تعديل الملاحظة') : tx('تمت إضافة الملاحظة'));
       onSaved();
       onClose();
     } catch (e) {
@@ -233,26 +234,26 @@ export function NoteForm({ open, onClose, studentId, note, onSaved }: { open: bo
     <Modal
       open={open}
       onClose={onClose}
-      title={note ? 'تعديل الملاحظة' : 'ملاحظة تربوية جديدة'}
+      title={note ? tx('تعديل الملاحظة') : tx('ملاحظة تربوية جديدة')}
       footer={
         <>
           <Button onClick={save} loading={saving}>
-            حفظ
+            {tx('حفظ')}
           </Button>
           <Button variant="secondary" onClick={onClose}>
-            إلغاء
+            {tx('إلغاء')}
           </Button>
         </>
       }
     >
       <div className="space-y-3">
-        <Field label="التصنيف">
+        <Field label={tx('التصنيف')}>
           <Select value={category} onChange={(e) => setCategory(e.target.value)} options={Object.entries(NOTE_CATEGORIES).map(([value, label]) => ({ value, label }))} />
         </Field>
-        <Field label="نص الملاحظة" required>
+        <Field label={tx('نص الملاحظة')} required>
           <Textarea rows={4} value={content} onChange={(e) => setContent(e.target.value)} />
         </Field>
-        <Checkbox label="إظهار الملاحظة لولي الأمر (سيصله إشعار)" checked={visible} onChange={setVisible} />
+        <Checkbox label={tx('إظهار الملاحظة لولي الأمر (سيصله إشعار)')} checked={visible} onChange={setVisible} />
       </div>
     </Modal>
   );
@@ -264,10 +265,10 @@ export function NotesList({ query, showStudent, canAdd, studentId }: { query: st
   const q = useApi<Note[]>(`/notes${query}`);
   const [form, setForm] = useState<{ open: boolean; note?: Note | null }>({ open: false });
   const remove = async (n: Note) => {
-    if (!(await fb.confirm({ title: 'حذف الملاحظة', message: 'هل أنت متأكد من حذف هذه الملاحظة؟ سيُحفظ نصها في سجل العمليات.', danger: true, confirmText: 'حذف' }))) return;
+    if (!(await fb.confirm({ title: tx('حذف الملاحظة'), message: tx('هل أنت متأكد من حذف هذه الملاحظة؟ سيُحفظ نصها في سجل العمليات.'), danger: true, confirmText: tx('حذف') }))) return;
     try {
       await api.del(`/notes/${n.id}`);
-      fb.success('تم حذف الملاحظة');
+      fb.success(tx('تم حذف الملاحظة'));
       q.reload();
     } catch (e) {
       fb.error(e);
@@ -279,7 +280,7 @@ export function NotesList({ query, showStudent, canAdd, studentId }: { query: st
       {canAdd && can('notes.manage') && me.role !== 'PARENT' && studentId && (
         <div className="mb-3">
           <Button onClick={() => setForm({ open: true, note: null })}>
-            <Plus className="h-4 w-4" /> إضافة ملاحظة
+            <Plus className="h-4 w-4" /> {tx('إضافة ملاحظة')}
           </Button>
         </div>
       )}
@@ -295,13 +296,13 @@ export function NotesList({ query, showStudent, canAdd, studentId }: { query: st
                     {n.author?.fullName ?? '—'} ({ROLE_LABELS[n.author?.role ?? ''] ?? ''})
                   </span>
                   <span>· {fmtDateTime(n.createdAt)}</span>
-                  {me.role !== 'PARENT' && (n.visibleToParent ? <Badge color="brand">ظاهرة لولي الأمر</Badge> : <Badge>داخلية</Badge>)}
+                  {me.role !== 'PARENT' && (n.visibleToParent ? <Badge color="brand">{tx('ظاهرة لولي الأمر')}</Badge> : <Badge>{tx('داخلية')}</Badge>)}
                   {(me.role === 'ADMIN' || n.author?.id === me.id) && me.role !== 'PARENT' && (
-                    <span className="mr-auto flex gap-1">
-                      <button className="rounded p-1 hover:bg-slate-100" onClick={() => setForm({ open: true, note: n })} aria-label="تعديل">
+                    <span className="ms-auto flex gap-1">
+                      <button className="rounded p-1 hover:bg-slate-100" onClick={() => setForm({ open: true, note: n })} aria-label={tx('تعديل')}>
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
-                      <button className="rounded p-1 text-red-500 hover:bg-red-50" onClick={() => remove(n)} aria-label="حذف">
+                      <button className="rounded p-1 text-red-500 hover:bg-red-50" onClick={() => remove(n)} aria-label={tx('حذف')}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </span>
@@ -349,12 +350,12 @@ export function ParentHomeworkList({ studentId }: { studentId?: string }) {
                   {due < now ? (
                     <Badge color={st === 'SUBMITTED' ? 'green' : st === 'MISSING' ? 'red' : st === 'LATE' ? 'amber' : 'gray'}>{HOMEWORK_STATUS[st]}</Badge>
                   ) : (
-                    <Badge color="blue">قادم</Badge>
+                    <Badge color="blue">{tx('قادم')}</Badge>
                   )}
                 </div>
                 {h.description && <p className="mb-2 whitespace-pre-line text-sm text-slate-600">{h.description}</p>}
                 <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                  <span>موعد التسليم: <b className="text-slate-700">{fmtDateTime(h.dueDate)}</b></span>
+                  <span>{tx('موعد التسليم:')} <b className="text-slate-700">{fmtDateTime(h.dueDate)}</b></span>
                   {h.teacher && <span>{h.teacher.user.fullName}</span>}
                 </div>
                 {h.attachments.length > 0 && <AttachmentLinks files={h.attachments} />}
@@ -411,22 +412,22 @@ export interface StudentFull {
 
 export function StudentInfo({ s }: { s: StudentFull }) {
   const rows: [string, React.ReactNode][] = [
-    ['رقم الطالب', s.studentNumber],
-    ['الاسم الكامل', s.fullName],
-    ['اسم الأم', s.motherName],
-    ['الجنس', GENDER_LABELS[s.gender]],
-    ['تاريخ الميلاد', fmtDate(s.birthDate)],
-    ['مكان الميلاد', s.birthPlace],
-    ['الجنسية', s.nationality],
-    ...(s.nationalId !== undefined ? ([['الرقم الوطني', s.nationalId]] as [string, React.ReactNode][]) : []),
-    ['العنوان', s.address],
-    ['الهاتف', s.phone && <PhoneText key="p" value={s.phone} />],
-    ['تاريخ التسجيل', fmtDate(s.enrollmentDate)],
-    ['الحالة', <Badge key="s" color={s.status === 'ACTIVE' ? 'green' : 'gray'}>{STUDENT_STATUS[s.status]}</Badge>],
+    [tx('رقم الطالب'), s.studentNumber],
+    [tx('الاسم الكامل'), s.fullName],
+    [tx('اسم الأم'), s.motherName],
+    [tx('الجنس'), GENDER_LABELS[s.gender]],
+    [tx('تاريخ الميلاد'), fmtDate(s.birthDate)],
+    [tx('مكان الميلاد'), s.birthPlace],
+    [tx('الجنسية'), s.nationality],
+    ...(s.nationalId !== undefined ? ([[tx('الرقم الوطني'), s.nationalId]] as [string, React.ReactNode][]) : []),
+    [tx('العنوان'), s.address],
+    [tx('الهاتف'), s.phone && <PhoneText key="p" value={s.phone} />],
+    [tx('تاريخ التسجيل'), fmtDate(s.enrollmentDate)],
+    [tx('الحالة'), <Badge key="s" color={s.status === 'ACTIVE' ? 'green' : 'gray'}>{STUDENT_STATUS[s.status]}</Badge>],
   ];
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      <Card title="البيانات الشخصية" className="lg:col-span-2">
+      <Card title={tx('البيانات الشخصية')} className="lg:col-span-2">
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
           {rows.map(([k, v]) => (
             <div key={k} className="flex justify-between gap-3 border-b border-slate-100 pb-2 text-sm">
@@ -435,12 +436,12 @@ export function StudentInfo({ s }: { s: StudentFull }) {
             </div>
           ))}
         </dl>
-        {s.healthNotes && <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">ملاحظات صحية: {s.healthNotes}</div>}
-        {s.archiveReason && <div className="mt-3 rounded-lg bg-slate-100 p-3 text-sm text-slate-600">سبب الأرشفة: {s.archiveReason}</div>}
+        {s.healthNotes && <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{tx('ملاحظات صحية: {0}', s.healthNotes)}</div>}
+        {s.archiveReason && <div className="mt-3 rounded-lg bg-slate-100 p-3 text-sm text-slate-600">{tx('سبب الأرشفة: {0}', s.archiveReason)}</div>}
       </Card>
       <div className="space-y-4">
-        <Card title="السجل الدراسي">
-          {s.enrollments.length === 0 && <p className="text-sm text-slate-400">غير مسجل في أي شعبة</p>}
+        <Card title={tx('السجل الدراسي')}>
+          {s.enrollments.length === 0 && <p className="text-sm text-slate-400">{tx('غير مسجل في أي شعبة')}</p>}
           <ul className="space-y-2 text-sm">
             {s.enrollments.map((e) => (
               <li key={e.id} className="flex items-center justify-between">
@@ -448,19 +449,19 @@ export function StudentInfo({ s }: { s: StudentFull }) {
                   {e.section.gradeLevel.name} — {e.section.name}
                 </span>
                 <span className="flex items-center gap-1 text-xs text-slate-500">
-                  {e.year.name} {e.year.isCurrent && <Badge color="brand">الحالية</Badge>} {e.year.status === 'ARCHIVED' && <Badge>مؤرشفة</Badge>}
+                  {e.year.name} {e.year.isCurrent && <Badge color="brand">{tx('الحالية')}</Badge>} {e.year.status === 'ARCHIVED' && <Badge>{tx('مؤرشفة')}</Badge>}
                 </span>
               </li>
             ))}
           </ul>
         </Card>
-        <Card title="أولياء الأمور">
-          {s.guardians.length === 0 && <p className="text-sm text-slate-400">لا يوجد ولي أمر مرتبط</p>}
+        <Card title={tx('أولياء الأمور')}>
+          {s.guardians.length === 0 && <p className="text-sm text-slate-400">{tx('لا يوجد ولي أمر مرتبط')}</p>}
           <ul className="space-y-2 text-sm">
             {s.guardians.map((g) => (
               <li key={g.guardian.id}>
                 <div className="font-medium">
-                  {g.guardian.user.fullName} <span className="text-xs text-slate-500">({g.relation})</span> {g.isPrimary && <Badge color="brand">أساسي</Badge>}
+                  {g.guardian.user.fullName} <span className="text-xs text-slate-500">({g.relation})</span> {g.isPrimary && <Badge color="brand">{tx('أساسي')}</Badge>}
                 </div>
                 {g.guardian.user.phone && (
                   <div className="text-xs text-slate-500">

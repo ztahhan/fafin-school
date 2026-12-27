@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n';
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Printer } from 'lucide-react';
@@ -38,27 +39,27 @@ function Timetable() {
   return (
     <div>
       <PageHeader
-        title="الجدول المدرسي"
-        subtitle="يمنع النظام تعارض الحصص للأستاذ أو للشعبة في نفس اليوم والحصة"
+        title={tx('الجدول الدراسي')}
+        subtitle={tx('يمنع النظام تعارض الحصص للأستاذ أو للشعبة في نفس اليوم والحصة')}
         actions={
           <Button variant="secondary" onClick={() => window.print()}>
-            <Printer className="h-4 w-4" /> طباعة
+            <Printer className="h-4 w-4" /> {tx('طباعة')}
           </Button>
         }
       />
       <div className="no-print mb-4 flex flex-wrap items-center gap-3">
-        <Select className="w-40" value={mode} onChange={(e) => setMode(e.target.value as 'section' | 'teacher')} options={[{ value: 'section', label: 'جدول شعبة' }, { value: 'teacher', label: 'جدول أستاذ' }]} />
+        <Select className="w-40" value={mode} onChange={(e) => setMode(e.target.value as 'section' | 'teacher')} options={[{ value: 'section', label: tx('جدول شعبة') }, { value: 'teacher', label: tx('جدول أستاذ') }]} />
         {mode === 'section' ? (
           <SectionSelect className="w-60" value={sectionId} onChange={setSectionId} />
         ) : (
-          <Select className="w-60" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder="اختر الأستاذ" options={teachers} />
+          <Select className="w-60" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder={tx('اختر الأستاذ')} options={teachers} />
         )}
       </div>
       {mode === 'section' && sectionId && <SectionTimetable key={sectionId} sectionId={sectionId} manage={can('timetable.manage')} />}
       {mode === 'teacher' && teacherId && <TeacherTimetable key={teacherId} teacherId={teacherId} title={teachers.find((t) => t.value === teacherId)?.label ?? ''} />}
       {((mode === 'section' && !sectionId) || (mode === 'teacher' && !teacherId)) && (
         <Card>
-          <p className="text-sm text-slate-500">اختر {mode === 'section' ? 'شعبة' : 'أستاذاً'} لعرض الجدول.</p>
+          <p className="text-sm text-slate-500">{tx('اختر {0} لعرض الجدول.', mode === 'section' ? tx('شعبة') : tx('أستاذاً'))}</p>
         </Card>
       )}
     </div>
@@ -68,10 +69,10 @@ function Timetable() {
 function useDeleteEntry(reload: () => void) {
   const fb = useFeedback();
   return async (e: TTEntry) => {
-    if (!(await fb.confirm({ title: 'حذف الحصة', message: `حذف حصة ${e.sectionSubject.subject.name} يوم ${DAY_NAMES[e.day]} الحصة ${e.periodNo}؟`, danger: true, confirmText: 'حذف' }))) return;
+    if (!(await fb.confirm({ title: tx('حذف الحصة'), message: tx('حذف حصة {0} يوم {1} الحصة {2}؟', e.sectionSubject.subject.name, DAY_NAMES[e.day], e.periodNo), danger: true, confirmText: tx('حذف') }))) return;
     try {
       await api.del(`/timetable/${e.id}`);
-      fb.success('تم حذف الحصة');
+      fb.success(tx('تم حذف الحصة'));
       reload();
     } catch (err) {
       fb.error(err);
@@ -89,11 +90,11 @@ function SectionTimetable({ sectionId, manage }: { sectionId: string; manage: bo
     <DataState {...tt}>
       {(data) => (
         <div className="print-area space-y-4">
-          <Card title={sec.data ? `جدول ${sec.data.gradeLevel.name} — ${sec.data.name}` : 'جدول الشعبة'}>
+          <Card title={sec.data ? tx('جدول {0} — {1}', sec.data.gradeLevel.name, sec.data.name) : tx('جدول الشعبة')}>
             <TimetableGrid data={data} mode="section" onAdd={writable ? (day, period) => setSlot({ day, period }) : undefined} onDelete={writable ? del : undefined} />
           </Card>
           {sec.data && (
-            <Card title="توزيع الحصص على المواد" className="no-print">
+            <Card title={tx('توزيع الحصص على المواد')} className="no-print">
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 {sec.data.subjects.map((s) => {
                   const placed = data.entries.filter((e) => e.sectionSubjectId === s.id).length;
@@ -122,7 +123,7 @@ function TeacherTimetable({ teacherId, title }: { teacherId: string; title: stri
   return (
     <DataState {...tt}>
       {(data) => (
-        <Card title={`جدول الأستاذ ${title} (${data.entries.length} حصة أسبوعياً)`} className="print-area">
+        <Card title={tx('جدول الأستاذ {0} ({1} حصة أسبوعياً)', title, data.entries.length)} className="print-area">
           <TimetableGrid data={data} mode="teacher" onDelete={can('timetable.manage') ? del : undefined} />
         </Card>
       )}
@@ -142,7 +143,7 @@ function AddEntry({ section, slot, onClose, onSaved }: { section: SectionFull; s
     setSaving(true);
     try {
       await api.post('/timetable', { sectionSubjectId: ssId, teacherId: teacherId || ss?.assignments[0]?.teacher.id, day: slot.day, periodNo: slot.period, room: room || undefined });
-      fb.success('تمت إضافة الحصة');
+      fb.success(tx('تمت إضافة الحصة'));
       onSaved();
       onClose();
     } catch (e) {
@@ -152,26 +153,26 @@ function AddEntry({ section, slot, onClose, onSaved }: { section: SectionFull; s
     }
   };
   return (
-    <Modal open onClose={onClose} title={`إضافة حصة — ${DAY_NAMES[slot.day]}، الحصة ${slot.period}`} footer={<><Button onClick={save} loading={saving} disabled={!ssId}>إضافة</Button><Button variant="secondary" onClick={onClose}>إلغاء</Button></>}>
+    <Modal open onClose={onClose} title={tx('إضافة حصة — {0}، الحصة {1}', DAY_NAMES[slot.day], slot.period)} footer={<><Button onClick={save} loading={saving} disabled={!ssId}>{tx('إضافة')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="space-y-3">
-        {assigned.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">لا توجد مواد مسندة لأساتذة في هذه الشعبة. أسند الأساتذة أولاً من صفحة توزيع الأساتذة.</p>}
-        <Field label="المادة" required hint="تظهر فقط المواد المسندة إلى أستاذ">
+        {assigned.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{tx('لا توجد مواد مسندة لأساتذة في هذه الشعبة. أسند الأساتذة أولاً من صفحة توزيع الأساتذة.')}</p>}
+        <Field label={tx('المادة')} required hint={tx('تظهر فقط المواد المسندة إلى أستاذ')}>
           <Select
             value={ssId}
             onChange={(e) => {
               setSsId(e.target.value);
               setTeacherId('');
             }}
-            placeholder="اختر المادة"
-            options={assigned.map((s) => ({ value: s.id, label: `${s.subject.name} — ${s.assignments.map((a) => a.teacher.user.fullName).join('، ')}` }))}
+            placeholder={tx('اختر المادة')}
+            options={assigned.map((s) => ({ value: s.id, label: `${s.subject.name} — ${s.assignments.map((a) => a.teacher.user.fullName).join(tx('، '))}` }))}
           />
         </Field>
         {ss && ss.assignments.length > 1 && (
-          <Field label="الأستاذ">
+          <Field label={tx('الأستاذ')}>
             <Select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} options={ss.assignments.map((a) => ({ value: a.teacher.id, label: a.teacher.user.fullName }))} />
           </Field>
         )}
-        <Field label="القاعة">
+        <Field label={tx('القاعة')}>
           <Input value={room} onChange={(e) => setRoom(e.target.value)} />
         </Field>
       </div>

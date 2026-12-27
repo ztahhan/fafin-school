@@ -1,4 +1,5 @@
 'use client';
+import { canonicalNames, localizeNames, tr, tx } from './i18n';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -16,10 +17,10 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
       method,
       credentials: 'same-origin',
       headers: body && !isForm ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? (isForm ? (body as FormData) : JSON.stringify(body)) : undefined,
+      body: body ? (isForm ? (body as FormData) : JSON.stringify(canonicalNames(body))) : undefined,
     });
   } catch {
-    throw new ApiError(0, 'تعذر الاتصال بالخادم. تحقق من الاتصال وحاول مجدداً');
+    throw new ApiError(0, tx('تعذر الاتصال بالخادم. تحقق من الاتصال وحاول مجدداً'));
   }
   if (res.status === 401 && !path.startsWith('/auth/login')) {
     if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
@@ -34,13 +35,13 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
     data = text;
   }
   if (!res.ok) {
-    const msg = (data as { message?: string })?.message || 'حدث خطأ غير متوقع';
+    const msg = (data as { message?: string })?.message || tx('حدث خطأ غير متوقع');
     if (res.status === 403 && msg.includes('تغيير كلمة المرور') && typeof window !== 'undefined') {
       window.location.href = '/change-password';
     }
-    throw new ApiError(res.status, msg);
+    throw new ApiError(res.status, tr(msg));
   }
-  return data as T;
+  return localizeNames(data as T);
 }
 
 export const api = {
@@ -57,14 +58,14 @@ export const api = {
 };
 
 /** تنزيل ملف (Excel أو مرفق) مع إظهار رسالة الخطأ إن وجدت */
-export async function downloadFile(path: string, fallbackName = 'ملف') {
+export async function downloadFile(path: string, fallbackName = tx('ملف')) {
   const res = await fetch(`/api${path}`, { credentials: 'same-origin' });
   if (!res.ok) {
-    let msg = 'تعذر تنزيل الملف';
+    let msg = tx('تعذر تنزيل الملف');
     try {
       msg = (await res.json()).message ?? msg;
     } catch {}
-    throw new ApiError(res.status, msg);
+    throw new ApiError(res.status, tr(msg));
   }
   const blob = await res.blob();
   const cd = res.headers.get('Content-Disposition') ?? '';
