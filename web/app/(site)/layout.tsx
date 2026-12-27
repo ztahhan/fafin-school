@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { formatPhone } from '@/lib/phone';
 import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { SiteHeader } from '@/components/site/header';
-import { FooterVerse } from '@/components/site-footer';
+import { SiteFooter } from '@/components/site-footer';
 import { getSite } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +23,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     <div className="flex min-h-screen flex-col bg-white text-ink">
       <SiteHeader hasPrograms={!!d?.programs.length} />
       <main className="flex-1">{children}</main>
-      <footer className="bg-ink text-white">
+      <SiteFooter dark className={`bg-ink text-white ${waHref ? 'pb-20 sm:pb-0' : ''}`}>
         <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:grid-cols-[1.3fr_1fr_1fr]">
           <div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -45,8 +45,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             ))}
           </div>
         </div>
-        <FooterVerse className="border-t border-white/10 px-5 py-5 text-center text-white" />
-      </footer>
+      </SiteFooter>
       {waHref && (
         <a href={waHref} target="_blank" rel="noopener noreferrer" className="site-btn fixed bottom-5 end-5 z-30 gap-2 bg-[#25D366] text-ink shadow-lg hover:bg-[#1fc05b]">
           <MessageCircle className="h-5 w-5" /> {t('واتساب')}

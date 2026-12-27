@@ -71,7 +71,7 @@ export default function LoginPage() {
         <p className="mt-3 text-center text-sm"><LangSwitch className="rounded-lg px-3 py-2 font-semibold text-ink hover:underline" /></p>
       </div>
       </div>
-      <SiteFooter className="border-transparent bg-white" />
+      <SiteFooter className="bg-white" />
     </div>
   );
 }

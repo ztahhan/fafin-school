@@ -61,7 +61,7 @@ export default function AdminDashboard() {
               <StatCard label={tx('واجبات خلال 7 أيام')} value={d.counts.homeworkWeek} icon={<BookOpen />} color="blue" href="/admin/homework" />
               <StatCard label={tx('طلاب غير مسجلين في شعبة')} value={d.counts.unenrolled} icon={<AlertTriangle />} color={d.counts.unenrolled ? 'red' : 'green'} href="/admin/students?unassigned=true" />
             </div>
-            <div className="grid gap-5 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
               <Card title={tx('علامات بانتظار الاعتماد')} className="lg:col-span-2" padded={false} actions={<LinkButton href="/admin/grades" size="sm">{tx('عرض الكل')}</LinkButton>}>
                 {d.pending.length === 0 ? (
                   <Empty text={tx('لا توجد علامات بانتظار الاعتماد')} />

@@ -77,7 +77,7 @@ export default function ChangePasswordPage() {
         </form>
       </div>
       </div>
-      <SiteFooter className="bg-white/50" />
+      <SiteFooter />
     </div>
   );
 }

@@ -576,6 +576,8 @@ export const EN: Record<string, string> = {
   "تسجيل الدخول": "Sign in",
   "للحصول على حساب أو استعادة كلمة المرور يرجى مراجعة الإدارة": "To get an account or recover your password, contact the administration",
   "العودة إلى الموقع": "Back to the website",
+  "الصفحة غير موجودة": "Page not found",
+  "جميع الحقوق محفوظة لمنصة حرف التعليمية © 2026": "All rights reserved to Harf Learning Platform © 2026",
   "الحضور والغياب": "Attendance",
   "سجل حضور ابنك حسب الحصص": "Your child's attendance by period",
   "أبنائي": "My children",

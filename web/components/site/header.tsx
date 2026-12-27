@@ -41,16 +41,16 @@ export function SiteHeader({ hasPrograms }: { hasPrograms: boolean }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/harf/logo.svg" alt={t('منصة حرف التعليمية')} width={640} height={366} className="h-14 w-auto" />
         </Link>
-        <nav className="hidden flex-1 gap-7 font-medium text-ink md:flex">
+        <nav className="hidden flex-1 gap-7 font-medium text-ink lg:flex">
           {links.map((l) => <Link key={l.href} href={l.href} className="whitespace-nowrap underline-offset-8 hover:underline">{l.label}</Link>)}
         </nav>
-        <div className="hidden items-center gap-2 md:flex"><LangSwitch className="px-2 py-2 font-medium text-ink hover:underline" />{portal}{join}</div>
-        <button type="button" className="ms-auto grid h-11 w-11 place-items-center rounded-full bg-white text-ink md:hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? t('إغلاق القائمة') : t('فتح القائمة')}>
+        <div className="hidden items-center gap-2 lg:flex"><LangSwitch className="px-2 py-2 font-medium text-ink hover:underline" />{portal}{join}</div>
+        <button type="button" className="ms-auto grid h-11 w-11 place-items-center rounded-full bg-white text-ink lg:hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? t('إغلاق القائمة') : t('فتح القائمة')}>
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
       {open && (
-        <div className="absolute inset-x-3 top-full rounded-3xl bg-white p-5 shadow-xl md:hidden">
+        <div className="absolute inset-x-3 top-full rounded-3xl bg-white p-5 shadow-xl lg:hidden">
           <nav className="flex flex-col font-display text-xl font-bold text-ink">
             {links.map((l) => <Link key={l.href} href={l.href} className="py-2.5" onClick={() => setOpen(false)}>{l.label}</Link>)}
           </nav>
