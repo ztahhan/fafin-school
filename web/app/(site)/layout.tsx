@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const d = await getSite();
   const s = d?.school;
-  const wa = s?.whatsapp?.replace(/\D/g, '');
+  const wa = s?.whatsapp?.replace(/\D/g, '').replace(/^00/, '');
   const contacts = [
     s?.phone && { icon: Phone, text: s.phone, href: `tel:${s.phone.replace(/[^\d+]/g, '')}`, ltr: true },
     wa && { icon: MessageCircle, text: 'واتساب', href: `https://wa.me/${wa}`, ltr: false },
@@ -35,7 +35,9 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             {contacts.map((c) => (
               <a key={c.href} href={c.href} className="flex items-center gap-2 hover:underline"><c.icon className="h-4 w-4 text-sun" /> <span dir={c.ltr ? 'ltr' : undefined}>{c.text}</span></a>
             ))}
-            {s?.address && <p className="flex items-start gap-2"><MapPin className="mt-1 h-4 w-4 shrink-0 text-sun" /> {s.address}</p>}
+            {s?.address?.split('\n').filter((a) => a.trim()).map((a) => (
+              <p key={a} className="flex items-start gap-2"><MapPin className="mt-1 h-4 w-4 shrink-0 text-sun" /> {a}</p>
+            ))}
           </div>
         </div>
         <FooterVerse className="border-t border-white/10 px-5 py-5 text-center text-white" />

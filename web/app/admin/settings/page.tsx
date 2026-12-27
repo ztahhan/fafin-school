@@ -6,7 +6,7 @@ import { useApi } from '@/lib/hooks';
 import { DAY_NAMES, fmtDate } from '@/lib/format';
 import { useFeedback } from '@/components/feedback';
 import { Year, useYears } from '@/components/pickers';
-import { Badge, Button, Card, Checkbox, DataState, Field, Input, Modal, PageHeader, Select, Table, Tabs, Td, Th } from '@/components/ui';
+import { Badge, Button, Card, Checkbox, DataState, Field, Input, Modal, PageHeader, Select, Table, Tabs, Td, Textarea, Th } from '@/components/ui';
 
 interface Settings {
   schoolName: string;
@@ -87,8 +87,8 @@ function SchoolTab() {
                 <Field label="المدير">
                   <Input value={f.principalName ?? ''} onChange={(e) => setF({ ...f, principalName: e.target.value })} />
                 </Field>
-                <Field label="العنوان">
-                  <Input value={f.address ?? ''} onChange={(e) => setF({ ...f, address: e.target.value })} />
+                <Field label="العناوين" hint="كل عنوان في سطر">
+                  <Textarea value={f.address ?? ''} onChange={(e) => setF({ ...f, address: e.target.value })} />
                 </Field>
                 <Field label="واتساب" hint="مع رمز الدولة. يظهر مع الهاتف والبريد والعنوان في موقع المدرسة">
                   <Input value={f.whatsapp ?? ''} onChange={(e) => setF({ ...f, whatsapp: e.target.value })} dir="ltr" />
