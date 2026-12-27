@@ -124,7 +124,7 @@ function AnnouncementForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
       setSaving(false);
     }
   };
-  const audiences = me.role === 'ADMIN' ? Object.entries(AUDIENCE_LABELS) : [['SECTION', tx('شعبة من شعبي')]];
+  const audiences = me.role === 'ADMIN' ? Object.entries(AUDIENCE_LABELS).filter(([k]) => k !== 'SECTION') : [['SECTION', tx('أحد مستوياتي')]];
   return (
     <Modal
       open
@@ -152,13 +152,13 @@ function AnnouncementForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
           <Select value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value })} options={audiences.map(([value, label]) => ({ value, label }))} />
         </Field>
         {f.audience === 'SECTION' && (
-          <Field label={tx('الشعبة')} required>
-            <Select value={f.sectionId} onChange={(e) => setF({ ...f, sectionId: e.target.value })} placeholder={tx('اختر الشعبة')} options={(sections.data ?? []).map((s) => ({ value: s.id, label: sectionLabel(s) }))} />
+          <Field label={tx('المستوى')} required>
+            <Select value={f.sectionId} onChange={(e) => setF({ ...f, sectionId: e.target.value })} placeholder={tx('اختر المستوى')} options={(sections.data ?? []).map((s) => ({ value: s.id, label: sectionLabel(s) }))} />
           </Field>
         )}
         {f.audience === 'GRADE' && (
-          <Field label={tx('الصف')} required>
-            <Select value={f.gradeLevelId} onChange={(e) => setF({ ...f, gradeLevelId: e.target.value })} placeholder={tx('اختر الصف')} options={(grades.data ?? []).map((g) => ({ value: g.id, label: g.name }))} />
+          <Field label={tx('المستوى')} required>
+            <Select value={f.gradeLevelId} onChange={(e) => setF({ ...f, gradeLevelId: e.target.value })} placeholder={tx('اختر المستوى')} options={(grades.data ?? []).map((g) => ({ value: g.id, label: g.name }))} />
           </Field>
         )}
         {me.role === 'ADMIN' && <Checkbox label={tx('تثبيت الإعلان في الأعلى')} checked={f.pinned} onChange={(v) => setF({ ...f, pinned: v })} />}

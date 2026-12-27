@@ -19,7 +19,7 @@ export function GroupPage() {
       <PageHeader title={tx('تقدّم الطلاب')} subtitle={tx('مستوى كل طالب وتقدمه في المادة. افتح الطالب لتحديد مستواه أو تقييمه.')} />
       <Card>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tx('الشعبة')}><SectionSelect value={section} onChange={setSection} /></Field>
+          <Field label={tx('المستوى')}><SectionSelect value={section} onChange={setSection} /></Field>
           <Field label={tx('المادة')}><Select value={curriculum} onChange={(e) => setCurriculum(e.target.value)} options={list.map((c) => ({ value: c.id, label: tr(c.title) }))} /></Field>
         </div>
       </Card>

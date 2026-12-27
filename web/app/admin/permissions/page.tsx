@@ -51,7 +51,7 @@ export default function PermissionsPage() {
     <div>
       <PageHeader
         title={tx('الصلاحيات')}
-        subtitle={tx('صلاحيات كل دور. يبقى نطاق البيانات مطبقاً دائماً: الأستاذ يرى شعبه وموادّه فقط، وولي الأمر يرى أبناءه فقط.')}
+        subtitle={tx('صلاحيات كل دور. يبقى نطاق البيانات مطبقاً دائماً: الأستاذ يرى مستوياته وموادّه فقط، وولي الأمر يرى أبناءه فقط.')}
         actions={<Button onClick={save} loading={saving} disabled={!dirty.size}><Save className="h-4 w-4" /> {tx('حفظ التغييرات')}</Button>}
       />
       <DataState {...q}>

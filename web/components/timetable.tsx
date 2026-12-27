@@ -2,6 +2,7 @@
 import { tx } from '@/lib/i18n';
 import { Plus, Trash2 } from 'lucide-react';
 import { cn } from './ui';
+import { sectionLabel } from './pickers';
 
 export interface TTEntry {
   id: string;
@@ -24,7 +25,7 @@ export interface TTData {
 const palette = ['bg-teal-50 border-teal-200', 'bg-sky-50 border-sky-200', 'bg-amber-50 border-amber-200', 'bg-violet-50 border-violet-200', 'bg-rose-50 border-rose-200', 'bg-lime-50 border-lime-200', 'bg-orange-50 border-orange-200', 'bg-cyan-50 border-cyan-200', 'bg-fuchsia-50 border-fuchsia-200', 'bg-emerald-50 border-emerald-200'];
 const colorFor = (s: string) => palette[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % palette.length];
 
-/** شبكة الجدول الأسبوعي. mode=section يعرض الأستاذ، mode=teacher يعرض الشعبة */
+/** شبكة الجدول الأسبوعي. mode=section يعرض الأستاذ، mode=teacher يعرض المستوى */
 export function TimetableGrid({ data, mode, onAdd, onDelete }: { data: TTData; mode: 'section' | 'teacher'; onAdd?: (day: number, period: number) => void; onDelete?: (e: TTEntry) => void }) {
   const cell = (day: number, p: number) => data.entries.find((e) => e.day === day && e.periodNo === p);
   return (
@@ -64,7 +65,7 @@ export function TimetableGrid({ data, mode, onAdd, onDelete }: { data: TTData; m
                 return (
                   <td key={d.day} className={cn('group relative h-16 rounded-lg border p-2 align-top', colorFor(e.sectionSubject.subject.name))}>
                     <div className="font-semibold text-slate-800">{e.sectionSubject.subject.name}</div>
-                    <div className="text-xs text-slate-600">{mode === 'section' ? e.teacher.user.fullName : `${e.section.gradeLevel.name} — ${e.section.name}`}</div>
+                    <div className="text-xs text-slate-600">{mode === 'section' ? e.teacher.user.fullName : `${sectionLabel(e.section)}`}</div>
                     {e.room && <div className="text-[11px] text-slate-400">{tx('قاعة {0}', e.room)}</div>}
                     {onDelete && (
                       <button onClick={() => onDelete(e)} className="no-print absolute end-1 top-1 rounded p-1 text-red-500 hover:bg-red-100 lg:hidden lg:group-hover:block" aria-label={tx('حذف الحصة')}>

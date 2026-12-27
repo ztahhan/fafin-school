@@ -4,6 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { client, createApp, createFixtures, Fixtures, login, PASSWORD, todayIso } from './helpers';
 import { resetDb } from './reset-db';
+import { ensureLevelGroups } from '../src/core/levels';
 
 /**
  * اختبارات تكامل على قاعدة fafin_test: المصادقة، الصلاحيات ونطاق البيانات،
@@ -292,41 +293,40 @@ describe('Fafin school platform (e2e)', () => {
 
   // ------------------------------------------------------------------ توزيع الشعب والمواد والمعلمين
   describe('Sections, subjects and teacher distribution', () => {
-    const gradeSections = async () =>
-      (await prisma.section.findMany({ where: { yearId: f.year.id, gradeLevelId: f.grade1.id }, select: { name: true } })).map((s) => s.name).sort();
-
-    it('raises the section count of a grade and copies the curriculum', async () => {
-      const r = await admin.put(`/api/grade-levels/${f.grade1.id}/sections-count`, { yearId: f.year.id, count: 4 }).expect(200);
-      expect(r.body.added).toBe(2);
-      expect(await gradeSections()).toEqual(['أ', 'ب', 'ج', 'د'].sort());
-      const d = await prisma.section.findFirstOrThrow({ where: { yearId: f.year.id, gradeLevelId: f.grade1.id, name: 'د' }, include: { _count: { select: { subjects: true } } } });
-      const curriculum = await prisma.gradeSubject.count({ where: { gradeLevelId: f.grade1.id } });
-      expect(d._count.subjects).toBe(curriculum);
+    it('has the nine age levels in three stages', async () => {
+      const levels = await prisma.gradeLevel.findMany({ orderBy: { number: 'asc' }, include: { learningLevel: true, subjects: true } });
+      expect(levels.map((l) => l.learningLevel!.age)).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      expect(levels.map((l) => l.stage)).toEqual([...Array(3).fill('FOUNDATION'), ...Array(3).fill('DEVELOPMENT'), ...Array(3).fill('MASTERY')]);
+      expect(levels.every((l) => l.subjects.length > 0)).toBe(true);
     });
 
-    it('lowers the count by removing only empty sections from the end', async () => {
-      await admin.put(`/api/grade-levels/${f.grade1.id}/sections-count`, { yearId: f.year.id, count: 3 }).expect(200);
-      expect(await gradeSections()).toEqual(['أ', 'ب', 'ج'].sort());
-      // الشعبة ب تضم طالباً، فلا يجوز تخفيض العدد إلى 1
-      await admin.put(`/api/grade-levels/${f.grade1.id}/sections-count`, { yearId: f.year.id, count: 1 }).expect(409);
-      expect(await gradeSections()).toEqual(['أ', 'ب', 'ج'].sort());
+    it('creates one group per level automatically and never a second one', async () => {
+      const year = await admin.post('/api/years', { name: 'LEVELS-2030', startDate: '2030-09-01', endDate: '2031-07-01' }).expect(201);
+      const groups = await prisma.section.findMany({ where: { yearId: year.body.id }, include: { subjects: true } });
+      expect(groups).toHaveLength(9);
+      expect(groups.every((g) => g.name === '' && g.subjects.length > 0)).toBe(true);
+      expect(await prisma.$transaction((tx) => ensureLevelGroups(tx, year.body.id))).toBe(0);
+      // السنة الحالية في الاختبار فيها مستويان فقط
+      expect(await prisma.$transaction((tx) => ensureLevelGroups(tx, f.year.id))).toBe(7);
     });
 
-    it('does not let teachers change sections', async () => {
-      await t1.put(`/api/grade-levels/${f.grade1.id}/sections-count`, { yearId: f.year.id, count: 5 }).expect(403);
-      await t1.post('/api/sections/apply-distribution', { yearId: f.year.id }).expect(403);
+    it('no longer offers creating or deleting sections', async () => {
+      await admin.post('/api/sections', { yearId: f.year.id, gradeLevelId: f.grade1.id, name: 'ب' }).expect(404);
+      await admin.del(`/api/sections/${f.secA.id}`).expect(404);
+      await admin.put(`/api/grade-levels/${f.grade1.id}/sections-count`, { yearId: f.year.id, count: 4 }).expect(404);
     });
 
-    it('applies the official distribution (26 sections: 16 in cycle 1, 10 in cycle 2) without deleting', async () => {
-      await admin.post('/api/sections/apply-distribution', { yearId: f.year.id }).expect(201);
-      const levels = await prisma.gradeLevel.findMany({ orderBy: { number: 'asc' }, include: { sections: { where: { yearId: f.year.id } } } });
-      expect(levels.map((l) => l.sections.length)).toEqual([4, 4, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1]);
-      const byStage = (st: string) => levels.filter((l) => l.stage === st).reduce((a, l) => a + l.sections.length, 0);
-      expect(byStage('CYCLE1')).toBe(16);
-      expect(byStage('CYCLE2')).toBe(10);
-      const s = await admin.get(`/api/staffing?yearId=${f.year.id}`).expect(200);
-      expect(s.body.totals.sections).toBe(26);
-      expect(s.body.totals.plannedSections).toBe(26);
+    it('keeps levels in step with the curriculum levels', async () => {
+      const stage = await prisma.ageStage.findUniqueOrThrow({ where: { code: 'MASTERY' } });
+      const l = await admin.post('/api/curriculum/levels', { stageId: stage.id, name: 'التمكين — المستوى الرابع', age: 13 }).expect(201);
+      const g = await prisma.gradeLevel.findUniqueOrThrow({ where: { learningLevelId: l.body.id }, include: { sections: true } });
+      expect([g.number, g.name, g.stage]).toEqual([10, 'التمكين — المستوى الرابع', 'MASTERY']);
+      expect(g.sections.some((s) => s.yearId === f.year.id)).toBe(true);
+      await admin.del(`/api/curriculum/levels/${l.body.id}`).expect(200);
+      expect(await prisma.gradeLevel.count()).toBe(9);
+      // مستوى فيه طلاب لا يُحذف
+      const first = await prisma.learningLevel.findUniqueOrThrow({ where: { order: 1 } });
+      await admin.del(`/api/curriculum/levels/${first.id}`).expect(409);
     });
 
     it('only assigns teachers who are linked to the subject', async () => {
@@ -398,11 +398,11 @@ describe('Fafin school platform (e2e)', () => {
       science = await prisma.subject.findUniqueOrThrow({ where: { code: 'SCI' } });
     });
 
-    it('lists cycles, grades, sections and their subjects for the cascading pickers', async () => {
+    it('lists stages, levels and their subjects for the cascading pickers', async () => {
       const r = await admin.get(`/api/assignment-options?yearId=${f.year.id}`).expect(200);
       const g1 = r.body.grades.find((g: { id: string }) => g.id === f.grade1.id);
-      expect(g1.stage).toBe('CYCLE1');
-      expect(g1.sections.map((s: { id: string }) => s.id)).toEqual(expect.arrayContaining([f.secA.id, f.secB.id]));
+      expect(g1.stage).toBe('FOUNDATION');
+      expect(g1.sections.map((s: { id: string }) => s.id)).toEqual([f.secA.id]);
       const a = g1.sections.find((s: { id: string }) => s.id === f.secA.id);
       expect(a.subjects.map((s: { subjectId: string }) => s.subjectId)).toEqual(expect.arrayContaining([f.math.id, f.arabic.id]));
     });
@@ -410,7 +410,7 @@ describe('Fafin school platform (e2e)', () => {
     it('assigns one teacher to several sections at once and skips sections without the subject', async () => {
       // الرياضيات مقررة في أ وب، والعربية في أ فقط
       const r = await admin
-        .post(`/api/teachers/${f.teacher2.id}/assignments`, { yearId: f.year.id, stages: ['CYCLE1'], gradeLevelIds: [f.grade1.id], sectionIds: [f.secA.id, f.secB.id], subjectIds: [f.math.id, f.arabic.id] })
+        .post(`/api/teachers/${f.teacher2.id}/assignments`, { yearId: f.year.id, stages: ['FOUNDATION'], gradeLevelIds: [f.grade1.id, f.grade2.id], sectionIds: [f.secA.id, f.secB.id], subjectIds: [f.math.id, f.arabic.id] })
         .expect(201);
       expect(r.body.created).toBe(1); // الرياضيات في أ (الباقي مسند مسبقاً)
       expect(r.body.existing).toBe(2); // الرياضيات في ب، والعربية في أ
@@ -420,7 +420,7 @@ describe('Fafin school platform (e2e)', () => {
 
     it('adds the subject to a section on request and links the teacher to new subjects', async () => {
       const r = await admin
-        .post(`/api/teachers/${f.teacher1.id}/assignments`, { yearId: f.year.id, gradeLevelIds: [f.grade1.id], sectionIds: [f.secB.id], subjectIds: [science.id], addMissingSubjects: true })
+        .post(`/api/teachers/${f.teacher1.id}/assignments`, { yearId: f.year.id, gradeLevelIds: [f.grade2.id], sectionIds: [f.secB.id], subjectIds: [science.id], addMissingSubjects: true })
         .expect(201);
       expect(r.body.created).toBe(1);
       expect(r.body.addedToSections).toHaveLength(1);
@@ -430,23 +430,23 @@ describe('Fafin school platform (e2e)', () => {
 
     it('lets a teacher work in both cycles', async () => {
       await admin
-        .post(`/api/teachers/${f.teacher1.id}/assignments`, { yearId: f.year.id, stages: ['CYCLE1', 'CYCLE2'], gradeLevelIds: [f.grade1.id, grade7Id], sectionIds: [f.secA.id, g7SectionId], subjectIds: [f.math.id] })
+        .post(`/api/teachers/${f.teacher1.id}/assignments`, { yearId: f.year.id, stages: ['FOUNDATION', 'MASTERY'], gradeLevelIds: [f.grade1.id, grade7Id], sectionIds: [f.secA.id, g7SectionId], subjectIds: [f.math.id] })
         .expect(201);
       const rows = (await admin.get(`/api/assignments?yearId=${f.year.id}&teacherId=${f.teacher1.id}`).expect(200)).body as { sectionSubject: { section: { gradeLevel: { stage: string } } } }[];
-      expect(new Set(rows.map((x) => x.sectionSubject.section.gradeLevel.stage))).toEqual(new Set(['CYCLE1', 'CYCLE2']));
+      expect(new Set(rows.map((x) => x.sectionSubject.section.gradeLevel.stage))).toEqual(new Set(['FOUNDATION', 'MASTERY']));
     });
 
     it('rejects sections that do not belong to the chosen grade or cycle', async () => {
       const g2 = await prisma.gradeLevel.findUniqueOrThrow({ where: { number: 2 } });
       await admin.post(`/api/teachers/${f.teacher1.id}/assignments`, { gradeLevelIds: [g2.id], sectionIds: [f.secA.id], subjectIds: [f.math.id] }).expect(400);
-      await admin.post(`/api/teachers/${f.teacher1.id}/assignments`, { stages: ['CYCLE2'], gradeLevelIds: [f.grade1.id], sectionIds: [f.secA.id], subjectIds: [f.math.id] }).expect(400);
+      await admin.post(`/api/teachers/${f.teacher1.id}/assignments`, { stages: ['MASTERY'], gradeLevelIds: [f.grade1.id], sectionIds: [f.secA.id], subjectIds: [f.math.id] }).expect(400);
       await t1.post(`/api/teachers/${f.teacher1.id}/assignments`, { gradeLevelIds: [f.grade1.id], sectionIds: [f.secA.id], subjectIds: [f.math.id] }).expect(403);
     });
 
     it('filters assignments by cycle, grade, subject and teacher name', async () => {
-      const c2 = (await admin.get(`/api/assignments?yearId=${f.year.id}&stage=CYCLE2`).expect(200)).body as { sectionSubject: { section: { gradeLevel: { stage: string } } } }[];
+      const c2 = (await admin.get(`/api/assignments?yearId=${f.year.id}&stage=MASTERY`).expect(200)).body as { sectionSubject: { section: { gradeLevel: { stage: string } } } }[];
       expect(c2.length).toBeGreaterThan(0);
-      expect(c2.every((x) => x.sectionSubject.section.gradeLevel.stage === 'CYCLE2')).toBe(true);
+      expect(c2.every((x) => x.sectionSubject.section.gradeLevel.stage === 'MASTERY')).toBe(true);
       const math = (await admin.get(`/api/assignments?yearId=${f.year.id}&gradeLevelId=${f.grade1.id}&subjectId=${f.math.id}`).expect(200)).body as { sectionSubject: { subjectId: string } }[];
       expect(math.every((x) => x.sectionSubject.subjectId === f.math.id)).toBe(true);
       const byName = (await admin.get(`/api/assignments?yearId=${f.year.id}&search=${encodeURIComponent('أستاذ ثان')}`).expect(200)).body as { teacherId: string }[];
@@ -491,10 +491,13 @@ describe('Fafin school platform (e2e)', () => {
       const s = await admin.post('/api/subjects', { name: 'مادة صفوف', code: 'GRD' }).expect(201);
       await admin.put(`/api/subjects/${s.body.id}/grades`, { gradeLevelIds: [f.grade1.id, grade7Id] }).expect(200);
       expect(await prisma.gradeSubject.count({ where: { subjectId: s.body.id } })).toBe(2);
-      await admin.put(`/api/subjects/${s.body.id}/sections`, { yearId: f.year.id, sectionIds: [f.secA.id, g7SectionId] }).expect(200);
-      expect(await prisma.sectionSubject.count({ where: { subjectId: s.body.id } })).toBe(2);
-      await admin.put(`/api/subjects/${s.body.id}/sections`, { yearId: f.year.id, sectionIds: [g7SectionId] }).expect(200);
+      // تُطبَّق فوراً على السنة الحالية
+      expect(await prisma.sectionSubject.count({ where: { subjectId: s.body.id, section: { yearId: f.year.id } } })).toBe(2);
+      await admin.put(`/api/subjects/${s.body.id}/grades`, { gradeLevelIds: [grade7Id] }).expect(200);
       expect(await prisma.sectionSubject.count({ where: { subjectId: s.body.id } })).toBe(1);
+      // مادة لها علامات لا تُزال من المستوى
+      await admin.put(`/api/subjects/${f.math.id}/grades`, { gradeLevelIds: [] }).expect(200);
+      expect(await prisma.sectionSubject.count({ where: { id: f.ssAMath.id } })).toBe(1);
     });
   });
 
@@ -502,12 +505,10 @@ describe('Fafin school platform (e2e)', () => {
   describe('Academic year archiving', () => {
     it('keeps archived years read-only while preserving their data', async () => {
       const y = await admin.post('/api/years', { name: 'OLD-2025', startDate: '2025-09-01', endDate: '2026-07-01' }).expect(201);
-      const grade2 = await prisma.gradeLevel.findUniqueOrThrow({ where: { number: 2 } });
-      await admin.post('/api/sections', { yearId: y.body.id, gradeLevelId: grade2.id, name: 'أ' }).expect(201);
-      await admin.post(`/api/years/${y.body.id}/archive`).expect(200);
-      await admin.post('/api/sections', { yearId: y.body.id, gradeLevelId: grade2.id, name: 'ب' }).expect((r) => expect([400, 403]).toContain(r.status));
       const sections = await admin.get(`/api/sections?yearId=${y.body.id}`).expect(200);
-      expect(sections.body).toHaveLength(1);
+      expect(sections.body).toHaveLength(9);
+      await admin.post(`/api/years/${y.body.id}/archive`).expect(200);
+      await admin.patch(`/api/sections/${sections.body[0].id}`, { room: '5' }).expect((r) => expect([400, 403]).toContain(r.status));
       await admin.post(`/api/years/${f.year.id}/archive`).expect(400); // لا تُؤرشف السنة الحالية
     });
   });
@@ -531,8 +532,8 @@ describe('Fafin school platform (e2e)', () => {
       const en = await read('harf_lang=en');
       expect(en.ws.name).toBe('Results');
       expect(en.ws.views[0].rightToLeft).toBeFalsy();
-      expect(en.file).toContain('results-Grade 1-A.xlsx');
-      expect(en.ws.getCell(1, 1).value).toBe('Results: Grade 1 - Section A — TEST-2026');
+      expect(en.file).toContain('results-Foundation — Level 1.xlsx');
+      expect(en.ws.getCell(1, 1).value).toBe('Results: Foundation — Level 1 — TEST-2026');
       expect(en.ws.getRow(3).values).toEqual(expect.arrayContaining(['Student name', 'Mathematics', 'Arabic', 'Overall average']));
     });
   });
@@ -543,7 +544,7 @@ describe('Fafin school platform (e2e)', () => {
       const live = await admin.post('/api/programs', { title: 'دورة منشورة', summary: 'وصف', isPublished: true }).expect(201);
       const r = await client(app).get('/api/public/site').expect(200);
       expect(r.body.school.schoolName).toBe('منصة حرف التعليمية');
-      expect(r.body.grades).toHaveLength(12);
+      expect(r.body.grades).toHaveLength(9);
       expect(r.body.grades[0].subjects.length).toBeGreaterThan(0);
       expect(r.body.programs.map((p: { id: string }) => p.id)).toEqual([live.body.id]);
       expect(Object.keys(r.body.school).sort()).toEqual(['address', 'email', 'phone', 'schoolName', 'whatsapp']);

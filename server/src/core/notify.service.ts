@@ -30,7 +30,7 @@ export class NotifyService {
     return rows.filter((r) => r.guardian.user.isActive).map((r) => r.guardian.userId);
   }
 
-  /** أولياء أمور طلاب شعبة معينة في سنة */
+  /** أولياء أمور طلاب مستوى معين في سنة */
   async sectionGuardianUserIds(sectionId: string) {
     const enr = await this.prisma.enrollment.findMany({ where: { sectionId }, select: { studentId: true } });
     return this.guardianUserIds(enr.map((e) => e.studentId));

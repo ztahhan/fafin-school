@@ -50,7 +50,7 @@ export function HomeworkList({ base, options }: { base: string; options?: SSOpti
       />
       <Card padded={false}>
         <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
-          <SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل الشعب')} className="w-56" />
+          <SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل المستويات')} className="w-56" />
           <Select value={when} onChange={(e) => setWhen(e.target.value)} className="w-44" options={[{ value: '', label: tx('كل الواجبات') }, { value: 'upcoming', label: tx('القادمة') }, { value: 'past', label: tx('المنتهية') }]} />
         </div>
         <DataState {...q} empty={(d) => d.length === 0}>
@@ -60,7 +60,7 @@ export function HomeworkList({ base, options }: { base: string; options?: SSOpti
                 <tr>
                   <Th>{tx('الواجب')}</Th>
                   <Th>{tx('المادة')}</Th>
-                  <Th>{tx('الشعبة')}</Th>
+                  <Th>{tx('المستوى')}</Th>
                   <Th>{tx('الأستاذ')}</Th>
                   <Th>{tx('موعد التسليم')}</Th>
                   <Th>{tx('مرفقات')}</Th>
@@ -147,7 +147,7 @@ export function HomeworkForm({ options, initial, onClose, onSaved }: { options: 
     >
       <div className="space-y-3">
         {!initial && (
-          <Field label={tx('المادة والشعبة')} required>
+          <Field label={tx('المادة والمستوى')} required>
             <Select value={f.sectionSubjectId} onChange={(e) => setF({ ...f, sectionSubjectId: e.target.value })} placeholder={tx('اختر')} options={options.map((o) => ({ value: o.id, label: o.label }))} />
           </Field>
         )}

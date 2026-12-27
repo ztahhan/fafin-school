@@ -26,7 +26,7 @@ class StudentDto {
   @IsOptional() @IsPhone() phone?: string;
   @IsOptional() @IsString() @MaxLength(1000) healthNotes?: string;
   @IsOptional() @IsDateString() enrollmentDate?: string;
-  /** الشعبة في السنة الحالية */
+  /** المستوى في السنة الحالية */
   @IsOptional() @IsUUID() sectionId?: string;
 }
 class UpdateStudentDto {
@@ -158,9 +158,9 @@ export class StudentsService {
       });
       if (sectionId) {
         const section = await tx.section.findUnique({ where: { id: sectionId }, include: { year: true, _count: { select: { enrollments: true } } } });
-        if (!section) throw new BadRequestException('الشعبة غير موجودة');
+        if (!section) throw new BadRequestException('المستوى غير موجود');
         if (section.year.status === 'ARCHIVED') throw new BadRequestException('لا يمكن التسجيل في سنة مؤرشفة');
-        if (section._count.enrollments >= section.capacity) throw new BadRequestException(`الشعبة ممتلئة (${section.capacity} طالباً)`);
+        if (section._count.enrollments >= section.capacity) throw new BadRequestException(`المستوى ممتلئ (${section.capacity} طالباً)`);
         await tx.enrollment.create({ data: { studentId: student.id, sectionId, yearId: section.yearId } });
       }
       await this.audit.log({ userId: actor.id, action: 'STUDENT_CREATED', entity: 'Student', entityId: student.id, details: { studentNumber, fullName: student.fullName, sectionId } }, tx);

@@ -13,6 +13,7 @@ import { Prisma, PrismaClient, QuranTrackType, TajweedTier } from '@prisma/clien
 import { parseCurriculum, parsePlacement } from './curriculum/parse';
 import { MATH_QUIZZES } from './curriculum/math-quiz';
 import { NARRATIONS, RULES, SURAHS, quranUnits } from './curriculum/quran';
+import { syncLevelsAndGroups } from '../src/core/levels';
 
 const prisma = new PrismaClient();
 const read = (f: string) => readFileSync(join(__dirname, 'curriculum', f), 'utf8');
@@ -130,6 +131,8 @@ async function main() {
       await tx.lessonActivity.createMany({ data: data.activities });
       await tx.quiz.createMany({ data: data.quizzes });
       await tx.question.createMany({ data: data.questions });
+      // قاعدة جديدة: المستويات هي أساس التسجيل. في القواعد القديمة ينقلها scripts/convert-to-levels.ts
+      if (!(await tx.gradeLevel.count())) await syncLevelsAndGroups(tx);
     },
     { timeout: 120_000, maxWait: 20_000 },
   );

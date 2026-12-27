@@ -49,7 +49,7 @@ export class ScopeService {
     return rows.map((r) => r.sectionSubjectId);
   }
 
-  /** الشعب التي يدرّس فيها الأستاذ أو يكون مربّي صفها */
+  /** المستويات التي يدرّس فيها الأستاذ أو يكون مشرفها */
   async teacherSectionIds(teacherId: string, yearId?: string) {
     const [assigned, homeroom] = await Promise.all([
       this.prisma.sectionSubject.findMany({
@@ -82,13 +82,13 @@ export class ScopeService {
 
   // ------------------------------------------------------------ التحقق
 
-  /** الوصول إلى مادة في شعبة. الكتابة للأستاذ المسند فقط أو الإدارة */
+  /** الوصول إلى مادة في مستوى. الكتابة للأستاذ المسند فقط أو الإدارة */
   async assertSectionSubjectAccess(user: AuthUser, sectionSubjectId: string, mode: 'read' | 'write' = 'read') {
     const ss = await this.prisma.sectionSubject.findUnique({
       where: { id: sectionSubjectId },
       include: { section: { include: { gradeLevel: true } }, subject: true },
     });
-    if (!ss) throw new NotFoundException('المادة غير موجودة في هذه الشعبة');
+    if (!ss) throw new NotFoundException('المادة غير موجودة في هذا المستوى');
     if (user.role === 'ADMIN') return ss;
     if (user.role === 'TEACHER') {
       const a = await this.prisma.teachingAssignment.findFirst({
@@ -109,7 +109,7 @@ export class ScopeService {
       where: { id: sectionId },
       include: { gradeLevel: true, year: true },
     });
-    if (!section) throw new NotFoundException('الشعبة غير موجودة');
+    if (!section) throw new NotFoundException('المستوى غير موجود');
     if (user.role === 'ADMIN') return section;
     if (user.role === 'TEACHER') {
       const ids = await this.teacherSectionIds(user.teacherId!);
@@ -165,7 +165,7 @@ export class ScopeService {
     return { id: '__none__' };
   }
 
-  /** الشعبة الحالية للطالب في سنة معينة */
+  /** المستوى الحالي للطالب في سنة معينة */
   async studentEnrollment(studentId: string, yearId?: string) {
     const yid = yearId ?? (await this.prisma.academicYear.findFirst({ where: { isCurrent: true } }))?.id;
     if (!yid) return null;

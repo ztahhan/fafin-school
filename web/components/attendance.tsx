@@ -23,7 +23,7 @@ const STATUS_STYLE: Record<string, string> = {
   EXCUSED: 'bg-sky-600 text-white border-sky-600',
 };
 
-/** ورقة الحضور: تحديد الشعبة والتاريخ والحصة ثم تسجيل حالة كل طالب */
+/** ورقة الحضور: تحديد المستوى والتاريخ والحصة ثم تسجيل حالة كل طالب */
 export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; date?: string; periodNo?: number } }) {
   const fb = useFeedback();
   const periods = useApi<{ number: number; startTime: string; endTime: string }[]>('/periods');
@@ -69,7 +69,7 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
     <div className="space-y-4">
       <Card>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label={tx('الشعبة')}>
+          <Field label={tx('المستوى')}>
             <SectionSelect value={sectionId} onChange={setSectionId} />
           </Field>
           <Field label={tx('التاريخ')}>
@@ -82,7 +82,7 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
       </Card>
       {!path ? (
         <Card>
-          <Empty text={tx('اختر الشعبة والتاريخ والحصة لعرض قائمة الطلاب')} />
+          <Empty text={tx('اختر المستوى والتاريخ والحصة لعرض قائمة الطلاب')} />
         </Card>
       ) : (
         <DataState {...q}>
@@ -121,7 +121,7 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
                 ))}
               </div>
               {d.students.length === 0 ? (
-                <Empty text={tx('لا يوجد طلاب في هذه الشعبة')} />
+                <Empty text={tx('لا يوجد طلاب في هذا المستوى')} />
               ) : (
                 <Table>
                   <thead>
@@ -183,7 +183,7 @@ export function AttendanceSessions({ onOpen }: { onOpen: (s: SessionRow) => void
   const [sectionId, setSectionId] = useState('');
   const q = useApi<SessionRow[]>(`/attendance/sessions${qs({ sectionId })}`);
   return (
-    <Card padded={false} title={tx('جلسات الحضور المسجلة (آخر أسبوعين)')} actions={<SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل الشعب')} className="w-56" />}>
+    <Card padded={false} title={tx('جلسات الحضور المسجلة (آخر أسبوعين)')} actions={<SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل المستويات')} className="w-56" />}>
       <DataState {...q} empty={(d) => d.length === 0}>
         {(rows) => (
           <Table>
@@ -191,7 +191,7 @@ export function AttendanceSessions({ onOpen }: { onOpen: (s: SessionRow) => void
               <tr>
                 <Th>{tx('التاريخ')}</Th>
                 <Th>{tx('الحصة')}</Th>
-                <Th>{tx('الشعبة')}</Th>
+                <Th>{tx('المستوى')}</Th>
                 <Th>{tx('المادة')}</Th>
                 <Th>{tx('سجّلها')}</Th>
                 <Th>{tx('الطلاب')}</Th>

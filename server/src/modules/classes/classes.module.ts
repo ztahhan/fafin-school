@@ -1,6 +1,5 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { Stage } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -10,23 +9,9 @@ import { NotifyService } from '../../core/notify.service';
 import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { DAY_NAMES } from '../../common/utils';
-
-/** أسماء الشعب بالترتيب: تُضاف وتُحذف من نهاية هذه القائمة عند تعديل عدد الشعب */
-export const SECTION_LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي', 'ك', 'ل'];
+import { groupName } from '../../core/levels';
 
 // ------------------------------------------------------------------ DTOs
-class GradeLevelDto {
-  @IsOptional() @IsString() @MaxLength(50) name?: string;
-  @IsOptional() @IsEnum(Stage) stage?: Stage;
-  @IsOptional() @IsInt() @Min(0) @Max(SECTION_LETTERS.length) defaultSections?: number;
-}
-class SectionCountDto {
-  @IsOptional() @IsUUID() yearId?: string;
-  @IsInt() @Min(0) @Max(SECTION_LETTERS.length) count: number;
-}
-class ApplyDistributionDto {
-  @IsOptional() @IsUUID() yearId?: string;
-}
 class SubjectDto {
   @IsString() @IsNotEmpty({ message: 'اسم المادة مطلوب' }) @MaxLength(100) name: string;
   @IsString() @IsNotEmpty({ message: 'رمز المادة مطلوب' }) @MaxLength(20) code: string;
@@ -54,17 +39,8 @@ class CurriculumItem {
 class CurriculumDto {
   @IsArray() @ValidateNested({ each: true }) @Type(() => CurriculumItem) items: CurriculumItem[];
 }
-class SectionDto {
-  @IsOptional() @IsUUID() yearId?: string;
-  @IsUUID() gradeLevelId: string;
-  @IsString() @IsNotEmpty({ message: 'اسم الشعبة مطلوب' }) @MaxLength(20) name: string;
-  @IsOptional() @IsInt() @Min(1) @Max(100) capacity?: number;
-  @IsOptional() @IsString() @MaxLength(30) room?: string;
-  @IsOptional() @IsUUID() homeroomTeacherId?: string | null;
-}
 class UpdateSectionDto {
-  @IsOptional() @IsString() @MaxLength(20) name?: string;
-  @IsOptional() @IsInt() @Min(1) @Max(100) capacity?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(1000) capacity?: number;
   @IsOptional() @IsString() @MaxLength(30) room?: string;
   @IsOptional() @IsUUID() homeroomTeacherId?: string | null;
 }
@@ -85,27 +61,23 @@ class AssignmentDto {
   @IsUUID() teacherId: string;
   @IsUUID() sectionSubjectId: string;
 }
-/** توزيع المهام: إسناد معلم لمادة أو أكثر في صف أو أكثر وشعبة أو أكثر دفعة واحدة */
+/** توزيع المهام: إسناد معلم لمادة أو أكثر في مستوى أو أكثر دفعة واحدة */
 class BulkAssignDto {
   @IsOptional() @IsUUID() yearId?: string;
-  @IsOptional() @IsArray() @IsEnum(Stage, { each: true }) stages?: Stage[];
-  @IsArray() @ArrayNotEmpty({ message: 'اختر صفاً واحداً على الأقل' }) @IsUUID('all', { each: true }) gradeLevelIds: string[];
-  @IsArray() @ArrayNotEmpty({ message: 'اختر شعبة واحدة على الأقل' }) @IsUUID('all', { each: true }) sectionIds: string[];
+  @IsOptional() @IsArray() @IsString({ each: true }) stages?: string[];
+  @IsArray() @ArrayNotEmpty({ message: 'اختر مستوى واحداً على الأقل' }) @IsUUID('all', { each: true }) gradeLevelIds: string[];
+  @IsArray() @ArrayNotEmpty({ message: 'اختر مستوى واحداً على الأقل' }) @IsUUID('all', { each: true }) sectionIds: string[];
   @IsArray() @ArrayNotEmpty({ message: 'اختر مادة واحدة على الأقل' }) @IsUUID('all', { each: true }) subjectIds: string[];
-  /** إضافة المادة إلى الشعبة إن لم تكن مقررة فيها (وإلا تُتخطّى) */
+  /** إضافة المادة إلى المستوى إن لم تكن مقررة فيها (وإلا تُتخطّى) */
   @IsOptional() @IsBoolean() addMissingSubjects?: boolean;
 }
-/** تعديل إسناد: نقله إلى معلم آخر أو إلى مادة/شعبة أخرى */
+/** تعديل إسناد: نقله إلى معلم آخر أو إلى مادة/مستوى آخر */
 class UpdateAssignmentDto {
   @IsOptional() @IsUUID() teacherId?: string;
   @IsOptional() @IsUUID() sectionSubjectId?: string;
 }
 class SubjectGradesDto {
   @IsArray() @IsUUID('all', { each: true }) gradeLevelIds: string[];
-}
-class SubjectSectionsDto {
-  @IsOptional() @IsUUID() yearId?: string;
-  @IsArray() @IsUUID('all', { each: true }) sectionIds: string[];
 }
 class SectionsQuery {
   @IsOptional() @IsUUID() yearId?: string;
@@ -115,35 +87,50 @@ class AssignmentsQuery {
   @IsOptional() @IsUUID() yearId?: string;
   @IsOptional() @IsUUID() teacherId?: string;
   @IsOptional() @IsUUID() sectionId?: string;
-  @IsOptional() @IsEnum(Stage) stage?: Stage;
+  @IsOptional() @IsString() @MaxLength(50) stage?: string;
   @IsOptional() @IsUUID() gradeLevelId?: string;
   @IsOptional() @IsUUID() subjectId?: string;
   @IsOptional() @IsString() @MaxLength(100) search?: string;
 }
 
-const STAGE_LABEL: Record<Stage, string> = { CYCLE1: 'الحلقة الأولى', CYCLE2: 'الحلقة الثانية' };
-
 @Injectable()
 export class ClassesService {
   constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService, private notify: NotifyService) {}
 
-  // ---------------------------------------------------- الصفوف
+  // ---------------------------------------------------- المستويات
   async gradeLevels(yearId?: string) {
     const yid = await this.scope.resolveYearId(yearId).catch(() => undefined);
     const levels = await this.prisma.gradeLevel.findMany({
       orderBy: { number: 'asc' },
       include: {
+        learningLevel: { select: { age: true, stage: { select: { name: true } } } },
         subjects: { include: { subject: true }, orderBy: { subject: { name: 'asc' } } },
-        sections: { where: yid ? { yearId: yid } : { id: '__none__' }, orderBy: { name: 'asc' }, include: { _count: { select: { enrollments: true } } } },
+        sections: { where: yid ? { yearId: yid } : { id: '__none__' }, orderBy: { name: 'asc' }, include: { homeroomTeacher: { select: { user: { select: { fullName: true } } } }, _count: { select: { enrollments: true } } } },
       },
     });
-    return levels.map((l) => ({ ...l, stageLabel: STAGE_LABEL[l.stage] }));
+    return levels.map(({ learningLevel, ...l }) => ({ ...l, age: learningLevel?.age ?? null, stageLabel: learningLevel?.stage.name ?? l.stage }));
   }
 
-  async updateGradeLevel(actor: AuthUser, id: string, dto: GradeLevelDto) {
-    const g = await this.prisma.gradeLevel.update({ where: { id }, data: dto });
-    await this.audit.log({ userId: actor.id, action: 'GRADE_LEVEL_UPDATED', entity: 'GradeLevel', entityId: id, details: { ...dto } });
-    return g;
+  /** يطبّق خطة المواد على السنة الحالية: يضيف الناقص، ويزيل ما خرج من الخطة إن لم تكن له بيانات. يعيد ما تعذّرت إزالته */
+  private async applyPlan(scope: { subjectId?: string; gradeLevelId?: string }) {
+    const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true, status: { not: 'ARCHIVED' } } });
+    if (!year) return [];
+    const groups = await this.prisma.section.findMany({
+      where: { yearId: year.id, gradeLevelId: scope.gradeLevelId },
+      include: { gradeLevel: { include: { subjects: { where: { subjectId: scope.subjectId } } } }, subjects: { where: { subjectId: scope.subjectId }, include: { subject: true, _count: { select: { assessments: true, homework: true, attendance: true } } } } },
+    });
+    const kept: string[] = [];
+    for (const g of groups) {
+      const plan = g.gradeLevel.subjects;
+      await this.prisma.sectionSubject.createMany({ data: plan.filter((p) => !g.subjects.some((s) => s.subjectId === p.subjectId)).map((p) => ({ sectionId: g.id, subjectId: p.subjectId, weeklyPeriods: p.weeklyPeriods, coefficient: p.coefficient })) });
+      // حفظ خطة مستوى كاملة يغيّر الحصص والمعاملات أيضاً
+      if (scope.gradeLevelId) for (const p of plan) await this.prisma.sectionSubject.updateMany({ where: { sectionId: g.id, subjectId: p.subjectId }, data: { weeklyPeriods: p.weeklyPeriods, coefficient: p.coefficient } });
+      for (const s of g.subjects.filter((x) => !plan.some((p) => p.subjectId === x.subjectId))) {
+        if (s._count.assessments || s._count.homework || s._count.attendance) kept.push(scope.subjectId ? groupName(g) : s.subject.name);
+        else await this.prisma.sectionSubject.delete({ where: { id: s.id } });
+      }
+    }
+    return kept;
   }
 
   async setCurriculum(actor: AuthUser, gradeLevelId: string, dto: CurriculumDto) {
@@ -159,121 +146,9 @@ export class ClassesService {
         }),
       ),
     ]);
+    await this.applyPlan({ gradeLevelId });
     await this.audit.log({ userId: actor.id, action: 'CURRICULUM_UPDATED', entity: 'GradeLevel', entityId: gradeLevelId, details: { items: dto.items } });
     return this.prisma.gradeSubject.findMany({ where: { gradeLevelId }, include: { subject: true } });
-  }
-
-  // ---------------------------------------------------- عدد الشعب لكل صف
-  /** ترتيب الشعب حسب تسلسل الأحرف (أ، ب، ج…) ثم أي أسماء أخرى أبجدياً */
-  private sortSections<T extends { name: string }>(list: T[]) {
-    const idx = (n: string) => {
-      const i = SECTION_LETTERS.indexOf(n);
-      return i === -1 ? SECTION_LETTERS.length : i;
-    };
-    return [...list].sort((a, b) => idx(a.name) - idx(b.name) || a.name.localeCompare(b.name, 'ar'));
-  }
-
-  /** ما يمنع حذف الشعبة: طلاب، تقييمات، واجبات، جلسات حضور */
-  private async sectionUsage(sectionId: string) {
-    const [students, assessments, homework, attendance] = await Promise.all([
-      this.prisma.enrollment.count({ where: { sectionId } }),
-      this.prisma.assessment.count({ where: { sectionSubject: { sectionId } } }),
-      this.prisma.homework.count({ where: { sectionSubject: { sectionId } } }),
-      this.prisma.attendanceSession.count({ where: { sectionId } }),
-    ]);
-    const reasons: string[] = [];
-    if (students) reasons.push(`${students} طالب`);
-    if (assessments) reasons.push(`${assessments} تقييم`);
-    if (homework) reasons.push(`${homework} واجب`);
-    if (attendance) reasons.push(`${attendance} جلسة حضور`);
-    return reasons;
-  }
-
-  private async createSectionsFor(yearId: string, gradeLevelId: string, names: string[]) {
-    const curriculum = await this.prisma.gradeSubject.findMany({ where: { gradeLevelId } });
-    const created = [];
-    for (const name of names) {
-      created.push(
-        await this.prisma.section.create({
-          data: {
-            yearId,
-            gradeLevelId,
-            name,
-            subjects: { create: curriculum.map((c) => ({ subjectId: c.subjectId, weeklyPeriods: c.weeklyPeriods, coefficient: c.coefficient })) },
-          },
-        }),
-      );
-    }
-    return created;
-  }
-
-  /** ضبط عدد شعب صف في سنة دراسية: يضيف الشعب الناقصة (بمنهاج الصف) أو يحذف الزائدة من آخر الترتيب إن كانت فارغة */
-  async setSectionCount(actor: AuthUser, gradeLevelId: string, dto: SectionCountDto) {
-    const grade = await this.prisma.gradeLevel.findUnique({ where: { id: gradeLevelId } });
-    if (!grade) throw new NotFoundException('الصف غير موجود');
-    const yearId = await this.scope.resolveYearId(dto.yearId);
-    await this.scope.assertYearWritable(yearId);
-    const existing = this.sortSections(await this.prisma.section.findMany({ where: { yearId, gradeLevelId } }));
-
-    if (dto.count === existing.length) return { message: `عدد شعب ${grade.name} هو ${dto.count} مسبقاً`, added: 0, removed: 0 };
-
-    if (dto.count > existing.length) {
-      const used = new Set(existing.map((s) => s.name));
-      const names = SECTION_LETTERS.filter((l) => !used.has(l)).slice(0, dto.count - existing.length);
-      if (names.length < dto.count - existing.length) throw new BadRequestException('لا توجد أسماء شعب متاحة كافية');
-      const created = await this.createSectionsFor(yearId, gradeLevelId, names);
-      await this.audit.log({ userId: actor.id, action: 'SECTION_COUNT_CHANGED', entity: 'GradeLevel', entityId: gradeLevelId, details: { yearId, from: existing.length, to: dto.count, added: names } });
-      return { message: `تمت إضافة ${created.length} شعبة إلى ${grade.name}: ${names.join('، ')}`, added: created.length, removed: 0 };
-    }
-
-    const toRemove = existing.slice(dto.count);
-    const blocked: string[] = [];
-    for (const s of toRemove) {
-      const reasons = await this.sectionUsage(s.id);
-      if (reasons.length) blocked.push(`الشعبة ${s.name} (${reasons.join('، ')})`);
-    }
-    if (blocked.length) {
-      throw new ConflictException(`لا يمكن تخفيض عدد الشعب لأن الشعب التالية تحتوي بيانات: ${blocked.join('؛ ')}. انقل الطلاب أو احذف الشعبة المطلوبة يدوياً`);
-    }
-    const ids = toRemove.map((s) => s.id);
-    const [timetable, assignments] = await Promise.all([
-      this.prisma.timetableEntry.count({ where: { sectionId: { in: ids } } }),
-      this.prisma.teachingAssignment.count({ where: { sectionSubject: { sectionId: { in: ids } } } }),
-    ]);
-    await this.prisma.section.deleteMany({ where: { id: { in: ids } } });
-    await this.audit.log({
-      userId: actor.id,
-      action: 'SECTION_COUNT_CHANGED',
-      entity: 'GradeLevel',
-      entityId: gradeLevelId,
-      details: { yearId, from: existing.length, to: dto.count, removed: toRemove.map((s) => s.name), timetable, assignments },
-    });
-    const extra = timetable || assignments ? ` (وأُزيل معها ${assignments} إسناد و${timetable} حصة من الجدول)` : '';
-    return { message: `تم حذف ${toRemove.length} شعبة فارغة من ${grade.name}: ${toRemove.map((s) => s.name).join('، ')}${extra}`, added: 0, removed: toRemove.length };
-  }
-
-  /** تطبيق التوزيع المعتمد (defaultSections) على سنة: يضيف الشعب الناقصة فقط ولا يحذف شيئاً */
-  async applyDistribution(actor: AuthUser, dto: ApplyDistributionDto) {
-    const yearId = await this.scope.resolveYearId(dto.yearId);
-    await this.scope.assertYearWritable(yearId);
-    const grades = await this.prisma.gradeLevel.findMany({ orderBy: { number: 'asc' }, include: { sections: { where: { yearId }, select: { name: true } } } });
-    const added: string[] = [];
-    const over: string[] = [];
-    for (const g of grades) {
-      const have = g.sections.length;
-      if (have < g.defaultSections) {
-        const used = new Set(g.sections.map((s) => s.name));
-        const names = SECTION_LETTERS.filter((l) => !used.has(l)).slice(0, g.defaultSections - have);
-        await this.createSectionsFor(yearId, g.id, names);
-        added.push(`${g.name}: ${names.join('، ')}`);
-      } else if (have > g.defaultSections) {
-        over.push(`${g.name} (${have} من ${g.defaultSections})`);
-      }
-    }
-    await this.audit.log({ userId: actor.id, action: 'SECTION_DISTRIBUTION_APPLIED', entity: 'AcademicYear', entityId: yearId, details: { added, over } });
-    const parts = [added.length ? `أُضيفت شعب إلى ${added.length} صف` : 'جميع الصفوف مكتملة حسب التوزيع'];
-    if (over.length) parts.push(`صفوف لديها شعب أكثر من المعتمد (لم تُحذف): ${over.join('، ')}`);
-    return { message: parts.join('. '), added, over };
   }
 
   // ---------------------------------------------------- المواد
@@ -364,12 +239,12 @@ export class ClassesService {
       take: 5,
     });
     if (rows.length) {
-      const list = rows.map((r) => `${r.teacher.user.fullName} — ${r.sectionSubject.subject.name} (${r.sectionSubject.section.gradeLevel.name} ${r.sectionSubject.section.name})`);
+      const list = rows.map((r) => `${r.teacher.user.fullName} — ${r.sectionSubject.subject.name} (${groupName(r.sectionSubject.section)})`);
       throw new ConflictException(`لا يمكن إلغاء الربط لوجود إسناد قائم: ${list.join('؛ ')}. ألغِ الإسناد من صفحة توزيع الأساتذة أولاً`);
     }
   }
 
-  // ---------------------------------------------------- ملخص التوزيع (الشعب والمواد والمعلمين)
+  // ---------------------------------------------------- ملخص التوزيع (المستويات والمواد والمعلمين)
   async staffing(yearId?: string) {
     const yid = await this.scope.resolveYearId(yearId);
     const [grades, subjects, teachers] = await Promise.all([
@@ -396,7 +271,6 @@ export class ClassesService {
       totals: {
         gradeLevels: grades.length,
         sections: sectionsTotal,
-        plannedSections: grades.reduce((a, g) => a + g.defaultSections, 0),
         subjects: subjects.length,
         teachers: teachers.length,
         sectionSubjects: ssTotal,
@@ -404,7 +278,7 @@ export class ClassesService {
         subjectsShort: subjects.filter((s) => s.stats.shortage > 0).length,
         teachersWithoutSubjects: teachers.filter((t) => !t.subjects.length).length,
       },
-      grades: grades.map((g) => ({ id: g.id, number: g.number, name: g.name, stage: g.stage, defaultSections: g.defaultSections, sections: g.sections.length, sectionNames: this.sortSections(g.sections).map((s) => s.name), students: g.sections.reduce((a, s) => a + s._count.enrollments, 0) })),
+      grades: grades.map((g) => ({ id: g.id, number: g.number, name: g.name, stage: g.stage, students: g.sections.reduce((a, s) => a + s._count.enrollments, 0) })),
       subjects: subjects.map((s) => ({ id: s.id, name: s.name, code: s.code, requiredTeachers: s.requiredTeachers, ...s.stats })),
       teachers: teachers.map((t) => ({
         id: t.id,
@@ -442,14 +316,14 @@ export class ClassesService {
     if (used) {
       await this.prisma.subject.update({ where: { id }, data: { isActive: false } });
       await this.audit.log({ userId: actor.id, action: 'SUBJECT_DEACTIVATED', entity: 'Subject', entityId: id });
-      return { message: 'المادة مستخدمة في شعب سابقة، لذلك تم إيقافها بدلاً من حذفها حفاظاً على البيانات' };
+      return { message: 'المادة مستخدمة في مستويات سابقة، لذلك تم إيقافها بدلاً من حذفها حفاظاً على البيانات' };
     }
     await this.prisma.subject.delete({ where: { id } });
     await this.audit.log({ userId: actor.id, action: 'SUBJECT_DELETED', entity: 'Subject', entityId: id });
     return { message: 'تم حذف المادة' };
   }
 
-  // ---------------------------------------------------- الشعب
+  // ---------------------------------------------------- المستويات
   async sections(user: AuthUser, q: SectionsQuery) {
     const yearId = await this.scope.resolveYearId(q.yearId);
     let restrict: string[] | undefined;
@@ -498,81 +372,43 @@ export class ClassesService {
     return rows.map((r) => r.student);
   }
 
-  async createSection(actor: AuthUser, dto: SectionDto) {
-    const yearId = await this.scope.resolveYearId(dto.yearId);
-    await this.scope.assertYearWritable(yearId);
-    const exists = await this.prisma.section.findUnique({ where: { yearId_gradeLevelId_name: { yearId, gradeLevelId: dto.gradeLevelId, name: dto.name.trim() } } });
-    if (exists) throw new ConflictException('توجد شعبة بهذا الاسم في هذا الصف');
-    const curriculum = await this.prisma.gradeSubject.findMany({ where: { gradeLevelId: dto.gradeLevelId } });
-    const s = await this.prisma.section.create({
-      data: {
-        yearId,
-        gradeLevelId: dto.gradeLevelId,
-        name: dto.name.trim(),
-        capacity: dto.capacity ?? 35,
-        room: dto.room,
-        homeroomTeacherId: dto.homeroomTeacherId || null,
-        subjects: { create: curriculum.map((c) => ({ subjectId: c.subjectId, weeklyPeriods: c.weeklyPeriods, coefficient: c.coefficient })) },
-      },
-      include: { gradeLevel: true },
-    });
-    await this.audit.log({ userId: actor.id, action: 'SECTION_CREATED', entity: 'Section', entityId: s.id, details: { ...dto, subjects: curriculum.length } });
-    return s;
-  }
-
   async updateSection(actor: AuthUser, id: string, dto: UpdateSectionDto) {
     const sec = await this.prisma.section.findUnique({ where: { id } });
-    if (!sec) throw new NotFoundException('الشعبة غير موجودة');
+    if (!sec) throw new NotFoundException('المستوى غير موجود');
     await this.scope.assertYearWritable(sec.yearId);
     const s = await this.prisma.section.update({
       where: { id },
-      data: { ...dto, name: dto.name?.trim(), homeroomTeacherId: dto.homeroomTeacherId === undefined ? undefined : dto.homeroomTeacherId || null },
+      data: { ...dto, homeroomTeacherId: dto.homeroomTeacherId === undefined ? undefined : dto.homeroomTeacherId || null },
     });
     await this.audit.log({ userId: actor.id, action: 'SECTION_UPDATED', entity: 'Section', entityId: id, details: { ...dto } });
     return s;
   }
 
-  async deleteSection(actor: AuthUser, id: string) {
-    const sec = await this.prisma.section.findUnique({ where: { id } });
-    if (!sec) throw new NotFoundException('الشعبة غير موجودة');
-    await this.scope.assertYearWritable(sec.yearId);
-    const reasons = await this.sectionUsage(id);
-    if (reasons.length) throw new ConflictException(`لا يمكن حذف الشعبة لأنها تحتوي: ${reasons.join('، ')}. انقل الطلاب أولاً`);
-    await this.prisma.section.delete({ where: { id } });
-    await this.audit.log({ userId: actor.id, action: 'SECTION_DELETED', entity: 'Section', entityId: id });
-    return { message: 'تم حذف الشعبة' };
-  }
-
   async addSectionSubject(actor: AuthUser, sectionId: string, dto: SectionSubjectDto) {
     const sec = await this.prisma.section.findUnique({ where: { id: sectionId } });
-    if (!sec) throw new NotFoundException('الشعبة غير موجودة');
+    if (!sec) throw new NotFoundException('المستوى غير موجود');
     await this.scope.assertYearWritable(sec.yearId);
     if (await this.prisma.sectionSubject.findUnique({ where: { sectionId_subjectId: { sectionId, subjectId: dto.subjectId } } })) {
-      throw new ConflictException('المادة مضافة مسبقاً لهذه الشعبة');
+      throw new ConflictException('المادة مضافة مسبقاً لهذا المستوى');
     }
     const r = await this.prisma.sectionSubject.create({ data: { sectionId, ...dto }, include: { subject: true } });
+    await this.savePlanItem(r.id);
     await this.audit.log({ userId: actor.id, action: 'SECTION_SUBJECT_ADDED', entity: 'Section', entityId: sectionId, details: { ...dto } });
     return r;
   }
 
-  async syncSectionSubjects(actor: AuthUser, sectionId: string) {
-    const sec = await this.prisma.section.findUnique({ where: { id: sectionId }, include: { subjects: true } });
-    if (!sec) throw new NotFoundException('الشعبة غير موجودة');
-    await this.scope.assertYearWritable(sec.yearId);
-    const curriculum = await this.prisma.gradeSubject.findMany({ where: { gradeLevelId: sec.gradeLevelId } });
-    const have = new Set(sec.subjects.map((s) => s.subjectId));
-    const missing = curriculum.filter((c) => !have.has(c.subjectId));
-    if (missing.length) {
-      await this.prisma.sectionSubject.createMany({
-        data: missing.map((c) => ({ sectionId, subjectId: c.subjectId, weeklyPeriods: c.weeklyPeriods, coefficient: c.coefficient })),
-      });
-    }
-    await this.audit.log({ userId: actor.id, action: 'SECTION_SUBJECTS_SYNCED', entity: 'Section', entityId: sectionId, details: { added: missing.length } });
-    return { message: `تمت إضافة ${missing.length} مادة من منهاج الصف` };
+  /** تعديل مادة في مستوى السنة الحالية يُحفظ في خطة المستوى أيضاً، فتبقى الخطة وما يُدرَّس متطابقين */
+  private async savePlanItem(sectionSubjectId: string) {
+    const x = await this.prisma.sectionSubject.findUniqueOrThrow({ where: { id: sectionSubjectId }, include: { section: { include: { year: true } } } });
+    if (!x.section.year.isCurrent) return;
+    const key = { gradeLevelId: x.section.gradeLevelId, subjectId: x.subjectId };
+    const data = { weeklyPeriods: x.weeklyPeriods, coefficient: x.coefficient };
+    await this.prisma.gradeSubject.upsert({ where: { gradeLevelId_subjectId: key }, update: data, create: { ...key, ...data } });
   }
 
   async updateSectionSubject(actor: AuthUser, id: string, dto: UpdateSectionSubjectDto) {
     const r = await this.prisma.sectionSubject.update({ where: { id }, data: dto });
+    await this.savePlanItem(id);
     await this.audit.log({ userId: actor.id, action: 'SECTION_SUBJECT_UPDATED', entity: 'SectionSubject', entityId: id, details: { ...dto } });
     return r;
   }
@@ -583,15 +419,16 @@ export class ClassesService {
       this.prisma.homework.count({ where: { sectionSubjectId: id } }),
     ]);
     if (a || h) throw new ConflictException('لا يمكن إزالة مادة لها تقييمات أو واجبات مسجلة');
-    await this.prisma.sectionSubject.delete({ where: { id } });
+    const removed = await this.prisma.sectionSubject.delete({ where: { id }, include: { section: { include: { year: true } } } });
+    if (removed.section.year.isCurrent) await this.prisma.gradeSubject.deleteMany({ where: { gradeLevelId: removed.section.gradeLevelId, subjectId: removed.subjectId } });
     await this.audit.log({ userId: actor.id, action: 'SECTION_SUBJECT_REMOVED', entity: 'SectionSubject', entityId: id });
-    return { message: 'تمت إزالة المادة من الشعبة' };
+    return { message: 'تمت إزالة المادة من المستوى' };
   }
 
-  // ---------------------------------------------------- التسجيل في الشعب
+  // ---------------------------------------------------- التسجيل في المستويات
   async enroll(actor: AuthUser, dto: EnrollDto) {
     const section = await this.prisma.section.findUnique({ where: { id: dto.sectionId }, include: { _count: { select: { enrollments: true } } } });
-    if (!section) throw new NotFoundException('الشعبة غير موجودة');
+    if (!section) throw new NotFoundException('المستوى غير موجود');
     await this.scope.assertYearWritable(section.yearId);
     const students = await this.prisma.student.findMany({ where: { id: { in: dto.studentIds } }, select: { id: true, status: true } });
     if (students.length !== dto.studentIds.length) throw new BadRequestException('بعض الطلاب غير موجودين');
@@ -599,7 +436,7 @@ export class ClassesService {
     const existing = await this.prisma.enrollment.findMany({ where: { yearId: section.yearId, studentId: { in: dto.studentIds } } });
     const newcomers = dto.studentIds.filter((id) => !existing.some((e) => e.studentId === id && e.sectionId === section.id));
     if (section._count.enrollments + newcomers.length > section.capacity) {
-      throw new BadRequestException(`تتجاوز الشعبة سعتها (${section.capacity} طالباً)`);
+      throw new BadRequestException(`يتجاوز المستوى سعته (${section.capacity} طالباً)`);
     }
     await this.prisma.$transaction(
       dto.studentIds.map((studentId) =>
@@ -611,11 +448,11 @@ export class ClassesService {
       ),
     );
     await this.audit.log({ userId: actor.id, action: 'STUDENTS_ENROLLED', entity: 'Section', entityId: section.id, details: { studentIds: dto.studentIds } });
-    return { message: `تم تسجيل ${dto.studentIds.length} طالب في الشعبة` };
+    return { message: `تم تسجيل ${dto.studentIds.length} طالب في المستوى` };
   }
 
   // ---------------------------------------------------- توزيع الأساتذة
-  /** الإسنادات مع التصفية حسب الحلقة أو الصف أو الشعبة أو المادة أو المعلم، وعدد الحصص الموضوعة في الجدول لكل إسناد */
+  /** الإسنادات مع التصفية حسب المرحلة أو المستوى أو المادة أو المعلم، وعدد الحصص الموضوعة في الجدول لكل إسناد */
   async assignments(q: AssignmentsQuery) {
     const yearId = await this.scope.resolveYearId(q.yearId);
     const search = q.search?.trim();
@@ -651,15 +488,17 @@ export class ClassesService {
     return rows.map((r) => ({ ...r, scheduledPeriods: pm.get(key(r.teacherId, r.sectionSubjectId)) ?? 0 }));
   }
 
-  /** بيانات قوائم الاختيار المتتالية: الصفوف بحلقاتها، وشعب كل صف في السنة، ومواد كل شعبة ومعلموها */
+  /** بيانات قوائم الاختيار المتتالية: المستويات بمراحلها ومواد كل مستوى ومعلموها */
   async assignmentOptions(yearId?: string) {
     const yid = await this.scope.resolveYearId(yearId);
     const grades = await this.prisma.gradeLevel.findMany({
       orderBy: { number: 'asc' },
       include: {
+        learningLevel: { select: { stage: { select: { name: true } } } },
         subjects: { select: { subjectId: true } },
         sections: {
           where: { yearId: yid },
+          orderBy: { name: 'asc' },
           include: {
             subjects: {
               include: { subject: { select: { id: true, name: true } }, assignments: { select: { id: true, teacherId: true, teacher: { select: { user: { select: { fullName: true } } } } } } },
@@ -676,9 +515,9 @@ export class ClassesService {
         number: g.number,
         name: g.name,
         stage: g.stage,
-        stageLabel: STAGE_LABEL[g.stage],
+        stageLabel: g.learningLevel?.stage.name ?? g.stage,
         curriculum: g.subjects.map((s) => s.subjectId),
-        sections: this.sortSections(g.sections).map((s) => ({
+        sections: g.sections.map((s) => ({
           id: s.id,
           name: s.name,
           subjects: s.subjects.map((ss) => ({
@@ -693,7 +532,7 @@ export class ClassesService {
     };
   }
 
-  /** توزيع المهام: إسناد معلم لمادة أو أكثر في صف أو أكثر وشعبة أو أكثر، مع التحقق من توافق الشعبة مع الصف والحلقة */
+  /** توزيع المهام: إسناد معلم لمادة أو أكثر في مستوى أو أكثر، مع التحقق من توافق المستوى مع المرحلة */
   async bulkAssign(actor: AuthUser, teacherId: string, dto: BulkAssignDto) {
     const teacher = await this.prisma.teacher.findUnique({ where: { id: teacherId }, include: { user: { select: { fullName: true } } } });
     if (!teacher) throw new NotFoundException('المعلم غير موجود');
@@ -708,26 +547,26 @@ export class ClassesService {
     if (inactive.length) throw new BadRequestException(`مواد موقوفة: ${inactive.map((s) => s.name).join('، ')}`);
 
     const grades = await this.prisma.gradeLevel.findMany({ where: { id: { in: dto.gradeLevelIds } }, include: { subjects: true } });
-    if (grades.length !== new Set(dto.gradeLevelIds).size) throw new BadRequestException('بعض الصفوف غير موجودة');
+    if (grades.length !== new Set(dto.gradeLevelIds).size) throw new BadRequestException('بعض المستويات غير موجودة');
     if (dto.stages?.length) {
       const wrong = grades.filter((g) => !dto.stages!.includes(g.stage));
-      if (wrong.length) throw new BadRequestException(`الصفوف التالية لا تتبع الحلقة المختارة: ${wrong.map((g) => g.name).join('، ')}`);
+      if (wrong.length) throw new BadRequestException(`المستويات التالية لا تتبع المرحلة المختارة: ${wrong.map((g) => g.name).join('، ')}`);
     }
 
     const sections = await this.prisma.section.findMany({ where: { id: { in: dto.sectionIds } }, include: { gradeLevel: true, subjects: true } });
-    if (sections.length !== new Set(dto.sectionIds).size) throw new BadRequestException('بعض الشعب غير موجودة');
+    if (sections.length !== new Set(dto.sectionIds).size) throw new BadRequestException('بعض المستويات غير موجودة');
     const mismatched = sections.filter((s) => s.yearId !== yearId || !dto.gradeLevelIds.includes(s.gradeLevelId));
     if (mismatched.length) {
-      throw new BadRequestException(`الشعب التالية لا تتبع الصفوف المختارة في هذه السنة: ${mismatched.map((s) => `${s.gradeLevel.name} ${s.name}`).join('، ')}`);
+      throw new BadRequestException(`المستويات التالية لا تتبع المستويات المختارة في هذه السنة: ${mismatched.map((s) => `${groupName(s)}`).join('، ')}`);
     }
     const withoutSection = grades.filter((g) => !sections.some((s) => s.gradeLevelId === g.id));
-    if (withoutSection.length) throw new BadRequestException(`اختر شعبة واحدة على الأقل من: ${withoutSection.map((g) => g.name).join('، ')}`);
+    if (withoutSection.length) throw new BadRequestException(`اختر مستوى واحداً على الأقل من: ${withoutSection.map((g) => g.name).join('، ')}`);
 
-    // تحديد المادة المقررة في كل شعبة (أو إضافتها إن طُلب ذلك)
+    // تحديد المادة المقررة في كل مستوى (أو إضافتها إن طُلب ذلك)
     const targets: string[] = [];
     const skipped: string[] = [];
     const addedToSections: string[] = [];
-    for (const sec of this.sortSections(sections).sort((a, b) => a.gradeLevel.number - b.gradeLevel.number)) {
+    for (const sec of [...sections].sort((a, b) => a.gradeLevel.number - b.gradeLevel.number)) {
       for (const subj of subjects) {
         const ss = sec.subjects.find((x) => x.subjectId === subj.id);
         if (ss) {
@@ -736,9 +575,9 @@ export class ClassesService {
           const cur = grades.find((g) => g.id === sec.gradeLevelId)?.subjects.find((x) => x.subjectId === subj.id);
           const created = await this.prisma.sectionSubject.create({ data: { sectionId: sec.id, subjectId: subj.id, weeklyPeriods: cur?.weeklyPeriods ?? 2, coefficient: cur?.coefficient ?? 1 } });
           targets.push(created.id);
-          addedToSections.push(`${subj.name} ← ${sec.gradeLevel.name} ${sec.name}`);
+          addedToSections.push(`${subj.name} ← ${groupName(sec)}`);
         } else {
-          skipped.push(`${subj.name} غير مقررة في ${sec.gradeLevel.name} ${sec.name}`);
+          skipped.push(`${subj.name} غير مقررة في ${groupName(sec)}`);
         }
       }
     }
@@ -762,8 +601,8 @@ export class ClassesService {
     await this.notifyTeacherAssigned(teacherId, fresh);
     const parts = [`تم إسناد ${fresh.length} مهمة جديدة إلى ${teacher.user.fullName}`];
     if (have.size) parts.push(`${have.size} مسندة مسبقاً`);
-    if (addedToSections.length) parts.push(`أُضيفت المادة إلى ${addedToSections.length} شعبة`);
-    if (skipped.length) parts.push(`تُخطّي ${skipped.length} (المادة غير مقررة في الشعبة)`);
+    if (addedToSections.length) parts.push(`أُضيفت المادة إلى ${addedToSections.length} مستوى`);
+    if (skipped.length) parts.push(`تُخطّي ${skipped.length} (المادة غير مقررة في المستوى)`);
     return { message: parts.join(' — '), created: fresh.length, existing: have.size, skipped, addedToSections };
   }
 
@@ -777,17 +616,17 @@ export class ClassesService {
     if (teacherId === a.teacherId && ssId === a.sectionSubjectId) return { message: 'لا توجد تغييرات' };
 
     const target = await this.prisma.sectionSubject.findUnique({ where: { id: ssId }, include: { section: { include: { gradeLevel: true } }, subject: true } });
-    if (!target) throw new NotFoundException('المادة غير موجودة في الشعبة');
+    if (!target) throw new NotFoundException('المادة غير موجودة في المستوى');
     if (target.section.yearId !== a.sectionSubject.section.yearId) throw new BadRequestException('لا يمكن نقل الإسناد إلى سنة دراسية أخرى');
     const t = await this.prisma.teacher.findUnique({ where: { id: teacherId } });
     if (!t || t.archivedAt) throw new BadRequestException('المعلم غير موجود أو مؤرشف');
     if (await this.prisma.teachingAssignment.findFirst({ where: { teacherId, sectionSubjectId: ssId, NOT: { id } } })) {
-      throw new ConflictException('هذا المعلم مسند مسبقاً لهذه المادة في هذه الشعبة');
+      throw new ConflictException('هذا المعلم مسند مسبقاً لهذه المادة في هذا المستوى');
     }
 
     const entries = await this.prisma.timetableEntry.findMany({ where: { teacherId: a.teacherId, sectionSubjectId: a.sectionSubjectId } });
     if (entries.length && ssId !== a.sectionSubjectId) {
-      throw new ConflictException(`للإسناد ${entries.length} حصة في الجدول. لا يمكن تغيير المادة أو الشعبة قبل حذف هذه الحصص من الجدول`);
+      throw new ConflictException(`للإسناد ${entries.length} حصة في الجدول. لا يمكن تغيير المادة أو المستوى قبل حذف هذه الحصص من الجدول`);
     }
     if (entries.length && teacherId !== a.teacherId) {
       // نقل الحصص إلى المعلم الجديد بشرط عدم تعارضها مع حصصه
@@ -796,7 +635,7 @@ export class ClassesService {
         include: { section: { include: { gradeLevel: true } } },
       });
       if (clashes.length) {
-        throw new ConflictException(`تعارض في جدول المعلم الجديد: ${clashes.map((c) => `${DAY_NAMES[c.day] ?? c.day} الحصة ${c.periodNo} (${c.section.gradeLevel.name} ${c.section.name})`).join('، ')}`);
+        throw new ConflictException(`تعارض في جدول المعلم الجديد: ${clashes.map((c) => `${DAY_NAMES[c.day] ?? c.day} الحصة ${c.periodNo} (${groupName(c.section)})`).join('، ')}`);
       }
     }
     await this.prisma.$transaction([
@@ -812,16 +651,16 @@ export class ClassesService {
       details: { before: { teacherId: a.teacherId, sectionSubjectId: a.sectionSubjectId }, after: { teacherId, sectionSubjectId: ssId }, movedPeriods: entries.length },
     });
     await this.notifyTeacherAssigned(teacherId, [ssId]);
-    return { message: `تم تعديل الإسناد: ${target.subject.name} — ${target.section.gradeLevel.name} ${target.section.name}${entries.length ? ` (نُقلت ${entries.length} حصة)` : ''}` };
+    return { message: `تم تعديل الإسناد: ${target.subject.name} — ${groupName(target.section)}${entries.length ? ` (نُقلت ${entries.length} حصة)` : ''}` };
   }
 
-  // ---------------------------------------------------- المادة: صفوفها وشعبها
-  /** تحديد الصفوف التي تُدرَّس فيها المادة (منهاج الصفوف). لا يغيّر الشعب القائمة */
+  // ---------------------------------------------------- المادة: مستوياتها
+  /** تحديد المستويات التي تُدرَّس فيها المادة في خطتها وفي السنة الحالية معاً. لا تُزال من مستوى سُجّلت لها فيه بيانات */
   async setSubjectGrades(actor: AuthUser, subjectId: string, dto: SubjectGradesDto) {
     const subject = await this.prisma.subject.findUnique({ where: { id: subjectId }, include: { gradeSubjects: true } });
     if (!subject) throw new NotFoundException('المادة غير موجودة');
     const ids = [...new Set(dto.gradeLevelIds)];
-    if ((await this.prisma.gradeLevel.count({ where: { id: { in: ids } } })) !== ids.length) throw new BadRequestException('بعض الصفوف غير موجودة');
+    if ((await this.prisma.gradeLevel.count({ where: { id: { in: ids } } })) !== ids.length) throw new BadRequestException('بعض المستويات غير موجودة');
     const current = new Set(subject.gradeSubjects.map((g) => g.gradeLevelId));
     const added = ids.filter((g) => !current.has(g));
     const removed = [...current].filter((g) => !ids.includes(g));
@@ -829,54 +668,21 @@ export class ClassesService {
       this.prisma.gradeSubject.deleteMany({ where: { subjectId, gradeLevelId: { in: removed } } }),
       this.prisma.gradeSubject.createMany({ data: added.map((gradeLevelId) => ({ subjectId, gradeLevelId, weeklyPeriods: 2, coefficient: 1 })), skipDuplicates: true }),
     ]);
+    const kept = await this.applyPlan({ subjectId });
     await this.audit.log({ userId: actor.id, action: 'SUBJECT_GRADES_UPDATED', entity: 'Subject', entityId: subjectId, details: { added, removed } });
-    return { message: `تم تحديث صفوف مادة ${subject.name}: ${ids.length} صف. تُطبَّق على الشعب الجديدة، ويمكن إضافتها للشعب الحالية من «شعب المادة»`, added: added.length, removed: removed.length };
-  }
-
-  /** تحديد الشعب التي تُدرَّس فيها المادة في سنة: يضيفها للشعب المختارة ويزيلها من غيرها إن لم تكن لها بيانات */
-  async setSubjectSections(actor: AuthUser, subjectId: string, dto: SubjectSectionsDto) {
-    const subject = await this.prisma.subject.findUnique({ where: { id: subjectId } });
-    if (!subject) throw new NotFoundException('المادة غير موجودة');
-    const yearId = await this.scope.resolveYearId(dto.yearId);
-    await this.scope.assertYearWritable(yearId);
-    const ids = [...new Set(dto.sectionIds)];
-    const sections = await this.prisma.section.findMany({ where: { id: { in: ids } }, include: { gradeLevel: { include: { subjects: { where: { subjectId } } } } } });
-    if (sections.length !== ids.length || sections.some((s) => s.yearId !== yearId)) throw new BadRequestException('بعض الشعب غير موجودة في هذه السنة');
-    const current = await this.prisma.sectionSubject.findMany({ where: { subjectId, section: { yearId } }, include: { section: { include: { gradeLevel: true } } } });
-    const have = new Set(current.map((c) => c.sectionId));
-    const toAdd = sections.filter((s) => !have.has(s.id));
-    const toRemove = current.filter((c) => !ids.includes(c.sectionId));
-    const blocked: string[] = [];
-    for (const c of toRemove) {
-      const [a, h, att] = await Promise.all([
-        this.prisma.assessment.count({ where: { sectionSubjectId: c.id } }),
-        this.prisma.homework.count({ where: { sectionSubjectId: c.id } }),
-        this.prisma.attendanceSession.count({ where: { sectionSubjectId: c.id } }),
-      ]);
-      if (a || h || att) blocked.push(`${c.section.gradeLevel.name} ${c.section.name}`);
-    }
-    if (blocked.length) throw new ConflictException(`لا يمكن إزالة المادة من الشعب التالية لوجود تقييمات أو واجبات أو حضور مسجل: ${blocked.join('، ')}`);
-    await this.prisma.$transaction([
-      this.prisma.sectionSubject.deleteMany({ where: { id: { in: toRemove.map((r) => r.id) } } }),
-      this.prisma.sectionSubject.createMany({
-        data: toAdd.map((s) => ({ sectionId: s.id, subjectId, weeklyPeriods: s.gradeLevel.subjects[0]?.weeklyPeriods ?? 2, coefficient: s.gradeLevel.subjects[0]?.coefficient ?? 1 })),
-        skipDuplicates: true,
-      }),
-    ]);
-    await this.audit.log({ userId: actor.id, action: 'SUBJECT_SECTIONS_UPDATED', entity: 'Subject', entityId: subjectId, details: { yearId, added: toAdd.map((s) => s.id), removed: toRemove.map((r) => r.sectionId) } });
-    return { message: `مادة ${subject.name}: أُضيفت إلى ${toAdd.length} شعبة وأُزيلت من ${toRemove.length}`, added: toAdd.length, removed: toRemove.length };
+    return { message: `تم تحديث مستويات مادة ${subject.name}: ${ids.length}${kept.length ? `. بقيت في ${kept.join('، ')} لأن لها فيه علامات أو واجبات أو حضوراً` : ''}`, added: added.length, removed: removed.length };
   }
 
   async assign(actor: AuthUser, dto: AssignmentDto) {
     const ss = await this.prisma.sectionSubject.findUnique({ where: { id: dto.sectionSubjectId }, include: { section: true } });
-    if (!ss) throw new NotFoundException('المادة غير موجودة في الشعبة');
+    if (!ss) throw new NotFoundException('المادة غير موجودة في المستوى');
     await this.scope.assertYearWritable(ss.section.yearId);
     const t = await this.prisma.teacher.findUnique({ where: { id: dto.teacherId } });
     if (!t || t.archivedAt) throw new BadRequestException('الأستاذ غير موجود أو مؤرشف');
     const qualified = await this.prisma.teacherSubject.findUnique({ where: { teacherId_subjectId: { teacherId: dto.teacherId, subjectId: ss.subjectId } } });
     if (!qualified) throw new BadRequestException('الأستاذ غير معتمد لتدريس هذه المادة. اربطه بالمادة أولاً من صفحة المواد أو من ملف الأستاذ');
     if (await this.prisma.teachingAssignment.findUnique({ where: { teacherId_sectionSubjectId: dto } })) {
-      throw new ConflictException('الأستاذ مسند مسبقاً لهذه المادة في هذه الشعبة');
+      throw new ConflictException('الأستاذ مسند مسبقاً لهذه المادة في هذا المستوى');
     }
     const a = await this.prisma.teachingAssignment.create({ data: dto });
     await this.audit.log({ userId: actor.id, action: 'TEACHER_ASSIGNED', entity: 'TeachingAssignment', entityId: a.id, details: { ...dto } });
@@ -892,7 +698,7 @@ export class ClassesService {
       this.prisma.sectionSubject.findMany({ where: { id: { in: sectionSubjectIds } }, include: { subject: true, section: { include: { gradeLevel: true } } } }),
     ]);
     if (!t || !list.length) return;
-    const names = list.map((s) => `${s.subject.name} — ${s.section.gradeLevel.name} ${s.section.name}`);
+    const names = list.map((s) => `${s.subject.name} — ${groupName(s.section)}`);
     await this.notify.notify([t.userId], {
       type: 'ASSIGNMENT',
       title: list.length === 1 ? 'تكليف تدريسي جديد' : `${list.length} تكليفات تدريسية جديدة`,
@@ -908,31 +714,23 @@ export class ClassesService {
     await this.scope.assertYearWritable(a.sectionSubject.section.yearId);
     const where = { teacherId: a.teacherId, sectionSubjectId: a.sectionSubjectId };
     const inTimetable = await this.prisma.timetableEntry.count({ where });
-    if (inTimetable && !removePeriods) throw new ConflictException(`للمعلم ${inTimetable} حصة في الجدول لهذه المادة في هذه الشعبة. احذفها من الجدول أولاً أو احذف الإسناد مع حصصه`);
+    if (inTimetable && !removePeriods) throw new ConflictException(`للمعلم ${inTimetable} حصة في الجدول لهذه المادة في هذا المستوى. احذفها من الجدول أولاً أو احذف الإسناد مع حصصه`);
     await this.prisma.$transaction([this.prisma.timetableEntry.deleteMany({ where }), this.prisma.teachingAssignment.delete({ where: { id } })]);
     await this.audit.log({ userId: actor.id, action: 'TEACHER_UNASSIGNED', entity: 'TeachingAssignment', entityId: id, details: { teacherId: a.teacherId, sectionSubjectId: a.sectionSubjectId, removedPeriods: inTimetable } });
     return { message: inTimetable ? `تم إلغاء الإسناد وحذف ${inTimetable} حصة من الجدول` : 'تم إلغاء الإسناد' };
   }
 }
 
-@ApiTags('الصفوف والشعب والمواد')
+@ApiTags('المستويات والمواد')
 @Controller()
 export class ClassesController {
   constructor(private s: ClassesService) {}
 
   @Get('grade-levels') @RequirePermissions('classes.view')
   gradeLevels(@Query('yearId') yearId?: string) { return this.s.gradeLevels(yearId); }
-  @Patch('grade-levels/:id') @RequirePermissions('classes.manage')
-  updateGrade(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: GradeLevelDto) { return this.s.updateGradeLevel(u, id, dto); }
   @Put('grade-levels/:id/subjects') @RequirePermissions('subjects.manage')
   curriculum(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CurriculumDto) { return this.s.setCurriculum(u, id, dto); }
-  /** ضبط عدد شعب الصف في سنة دراسية */
-  @Put('grade-levels/:id/sections-count') @RequirePermissions('classes.manage')
-  sectionCount(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SectionCountDto) { return this.s.setSectionCount(u, id, dto); }
-  /** تطبيق توزيع الشعب المعتمد على السنة (إضافة الناقص فقط) */
-  @Post('sections/apply-distribution') @RequirePermissions('classes.manage')
-  applyDistribution(@CurrentUser() u: AuthUser, @Body() dto: ApplyDistributionDto) { return this.s.applyDistribution(u, dto); }
-  /** ملخص توزيع الشعب والمواد والمعلمين */
+  /** ملخص توزيع المستويات والمواد والمعلمين */
   @Get('staffing') @RequirePermissions('assignments.manage')
   staffing(@Query('yearId') yearId?: string) { return this.s.staffing(yearId); }
 
@@ -951,24 +749,18 @@ export class ClassesController {
   @Delete('subjects/:id') @RequirePermissions('subjects.manage')
   deleteSubject(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.deleteSubject(u, id); }
 
-  /** الشعب: الإدارة ترى الكل، الأستاذ شعبه فقط، ولي الأمر شعب أبنائه فقط */
+  /** المستويات: الإدارة ترى الكل، الأستاذ مستوياته فقط، ولي الأمر مستويات أبنائه فقط */
   @Get('sections')
   sections(@CurrentUser() u: AuthUser, @Query() q: SectionsQuery) { return this.s.sections(u, q); }
   @Get('sections/:id')
   section(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.section(u, id); }
   @Get('sections/:id/students') @RequirePermissions('students.view')
   sectionStudents(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.sectionStudents(u, id); }
-  @Post('sections') @RequirePermissions('classes.manage')
-  createSection(@CurrentUser() u: AuthUser, @Body() dto: SectionDto) { return this.s.createSection(u, dto); }
   @Patch('sections/:id') @RequirePermissions('classes.manage')
   updateSection(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSectionDto) { return this.s.updateSection(u, id, dto); }
-  @Delete('sections/:id') @RequirePermissions('classes.manage')
-  deleteSection(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.deleteSection(u, id); }
 
   @Post('sections/:id/subjects') @RequirePermissions('classes.manage')
   addSubject(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SectionSubjectDto) { return this.s.addSectionSubject(u, id, dto); }
-  @Post('sections/:id/sync-subjects') @RequirePermissions('classes.manage')
-  sync(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.syncSectionSubjects(u, id); }
   @Patch('section-subjects/:id') @RequirePermissions('classes.manage')
   updateSS(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSectionSubjectDto) { return this.s.updateSectionSubject(u, id, dto); }
   @Delete('section-subjects/:id') @RequirePermissions('classes.manage')
@@ -988,13 +780,11 @@ export class ClassesController {
   /** بيانات قوائم الاختيار لتوزيع المهام */
   @Get('assignment-options') @RequirePermissions('assignments.manage')
   assignmentOptions(@Query('yearId') yearId?: string) { return this.s.assignmentOptions(yearId); }
-  /** توزيع المهام على معلم: مواد × صفوف × شعب */
+  /** توزيع المهام على معلم: مواد × مستويات */
   @Post('teachers/:id/assignments') @RequirePermissions('assignments.manage')
   bulkAssign(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: BulkAssignDto) { return this.s.bulkAssign(u, id, dto); }
   @Put('subjects/:id/grades') @RequirePermissions('subjects.manage')
   subjectGrades(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SubjectGradesDto) { return this.s.setSubjectGrades(u, id, dto); }
-  @Put('subjects/:id/sections') @RequirePermissions('classes.manage')
-  subjectSections(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SubjectSectionsDto) { return this.s.setSubjectSections(u, id, dto); }
 }
 
 @Module({ controllers: [ClassesController], providers: [ClassesService] })

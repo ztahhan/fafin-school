@@ -1,6 +1,7 @@
 'use client';
 import { useApi } from '@/lib/hooks';
 import { SSOption } from './assessments';
+import { sectionLabel } from './pickers';
 
 export interface MyTeaching {
   sectionSubjects: {
@@ -13,11 +14,11 @@ export interface MyTeaching {
   homeroom: { id: string; name: string; gradeLevel: { name: string } }[];
 }
 
-/** المواد والشعب المسندة للأستاذ في السنة الحالية */
+/** المواد والمستويات المسندة للأستاذ في السنة الحالية */
 export function useMyTeaching() {
   return useApi<MyTeaching>('/my/teaching');
 }
 
 export function teachingOptions(t: MyTeaching | null): SSOption[] {
-  return (t?.sectionSubjects ?? []).map((s) => ({ id: s.id, label: `${s.subject.name} — ${s.section.gradeLevel.name} ${s.section.name}` }));
+  return (t?.sectionSubjects ?? []).map((s) => ({ id: s.id, label: `${s.subject.name} — ${sectionLabel(s.section)}` }));
 }

@@ -18,30 +18,23 @@ export function useTeacherOptions() {
 }
 
 export interface SectionEdit {
-  id?: string;
-  gradeLevelId: string;
-  name: string;
+  id: string;
   capacity: number;
   room: string | null;
   homeroomTeacherId: string | null;
 }
 
-export function SectionForm({ initial, grades, yearId, onClose, onSaved }: { initial: SectionEdit; grades?: { id: string; name: string }[]; yearId?: string; onClose: () => void; onSaved: () => void }) {
+/** بيانات المستوى في السنة: المشرف والقاعة والسعة */
+export function SectionForm({ initial, onClose, onSaved }: { initial: SectionEdit; onClose: () => void; onSaved: () => void }) {
   const fb = useFeedback();
   const teachers = useTeacherOptions();
-  const [f, setF] = useState({ ...initial, room: initial.room ?? '', homeroomTeacherId: initial.homeroomTeacherId ?? '' });
+  const [f, setF] = useState({ capacity: initial.capacity, room: initial.room ?? '', homeroomTeacherId: initial.homeroomTeacherId ?? '' });
   const [saving, setSaving] = useState(false);
   const save = async () => {
     setSaving(true);
     try {
-      const body = { name: f.name, capacity: Number(f.capacity), room: f.room || undefined, homeroomTeacherId: f.homeroomTeacherId || null };
-      if (initial.id) {
-        await api.patch(`/sections/${initial.id}`, body);
-        fb.success(tx('تم حفظ الشعبة'));
-      } else {
-        await api.post('/sections', { ...body, gradeLevelId: f.gradeLevelId, yearId });
-        fb.success(tx('تم إنشاء الشعبة ونسخ مواد منهاج الصف إليها'));
-      }
+      await api.patch(`/sections/${initial.id}`, { capacity: Number(f.capacity), room: f.room, homeroomTeacherId: f.homeroomTeacherId || null });
+      fb.success(tx('تم حفظ المستوى'));
       onSaved();
       onClose();
     } catch (e) {
@@ -51,23 +44,15 @@ export function SectionForm({ initial, grades, yearId, onClose, onSaved }: { ini
     }
   };
   return (
-    <Modal open onClose={onClose} title={initial.id ? tx('تعديل الشعبة') : tx('شعبة جديدة')} footer={<><Button onClick={save} loading={saving}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
+    <Modal open onClose={onClose} title={tx('تعديل المشرف والقاعة')} footer={<><Button onClick={save} loading={saving}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        {!initial.id && grades && (
-          <Field label={tx('الصف')} required className="sm:col-span-2">
-            <Select value={f.gradeLevelId} onChange={(e) => setF({ ...f, gradeLevelId: e.target.value })} placeholder={tx('اختر الصف')} options={grades.map((g) => ({ value: g.id, label: g.name }))} />
-          </Field>
-        )}
-        <Field label={tx('اسم الشعبة')} required>
-          <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={tx('أ')} />
-        </Field>
         <Field label={tx('السعة')}>
-          <Input type="number" min={1} max={100} value={f.capacity} onChange={(e) => setF({ ...f, capacity: Number(e.target.value) })} />
+          <Input type="number" min={1} max={1000} value={f.capacity} onChange={(e) => setF({ ...f, capacity: Number(e.target.value) })} />
         </Field>
         <Field label={tx('القاعة')}>
           <Input value={f.room} onChange={(e) => setF({ ...f, room: e.target.value })} />
         </Field>
-        <Field label={tx('مربي الصف')}>
+        <Field label={tx('المشرف')}>
           <Select value={f.homeroomTeacherId} onChange={(e) => setF({ ...f, homeroomTeacherId: e.target.value })} placeholder={tx('— بدون —')} options={teachers} />
         </Field>
       </div>

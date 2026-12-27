@@ -229,7 +229,7 @@ function YearsTab() {
                 padded={false}
               >
                 <div className="px-4 py-2 text-sm text-slate-500">
-                  {tx('من {0} إلى {1} · {2} شعبة · {3} طالب مسجل', fmtDate(y.startDate), fmtDate(y.endDate), y._count?.sections ?? 0, y._count?.enrollments ?? 0)}
+                  {tx('من {0} إلى {1} · {2} مستوى · {3} طالب مسجل', fmtDate(y.startDate), fmtDate(y.endDate), y._count?.sections ?? 0, y._count?.enrollments ?? 0)}
                 </div>
                 <Table>
                   <thead>

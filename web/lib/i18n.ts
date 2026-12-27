@@ -53,7 +53,7 @@ const SPECIALIZATIONS_AR = flip(SPECIALIZATIONS);
 const SEPARATORS = /( - | — |، | ?\(|\) ?|(?<=\S)-(?=\S))/;
 
 /** أسماء قد تعود في الحفظ: ترجمة متبادلة حرفياً */
-const NAME_KEYS = new Set(['name', 'subjectName', 'gradeName', 'sectionName', 'relation']);
+const NAME_KEYS = new Set(['name', 'subjectName', 'gradeName', 'sectionName', 'stageLabel', 'relation']);
 /** حقول للعرض فقط يركّبها الخادم، مثل «الصف الأول - أ» */
 const VIEW_KEYS = new Set(['subject', 'section', 'classes', 'label', 'typeLabel', 'categoryLabel']);
 const view = (s: string) =>

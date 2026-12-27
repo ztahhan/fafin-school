@@ -2,9 +2,10 @@
 import { tx } from '@/lib/i18n';
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { useApi } from '@/lib/hooks';
 import { GENDER_LABELS } from '@/lib/format';
 import { useFeedback } from './feedback';
-import { SectionSelect } from './pickers';
+import { SectionSelect, useCurrentYear } from './pickers';
 import type { StudentFull } from './student';
 import { PhoneInput } from './phone';
 import { inputCls, Button, Field, Input, Modal, Select, Textarea } from './ui';
@@ -27,6 +28,15 @@ export function StudentForm({ initial, onClose, onSaved }: { initial?: StudentFu
     healthNotes: initial?.healthNotes ?? '',
     sectionId: '',
   });
+  // المستوى المناسب للعمر في السنة الدراسية؛ من هو خارج 4–12 يأخذ أقرب مستوى
+  const levels = useApi<{ age: number | null; sections: { id: string }[] }[]>(initial ? null : '/grade-levels');
+  const year = useCurrentYear();
+  const forAge = (birthDate: string) => {
+    if (!birthDate || !year || !levels.data) return '';
+    const age = Number(year.startDate.slice(0, 4)) - Number(birthDate.slice(0, 4));
+    const usable = levels.data.filter((l) => l.age != null && l.sections.length);
+    return usable.length ? usable.reduce((b, l) => (Math.abs(l.age! - age) < Math.abs(b.age! - age) ? l : b)).sections[0].id : '';
+  };
   const [saving, setSaving] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
@@ -88,7 +98,7 @@ export function StudentForm({ initial, onClose, onSaved }: { initial?: StudentFu
           <Select value={f.gender} onChange={set('gender')} placeholder={tx('اختر')} options={Object.entries(GENDER_LABELS).map(([value, label]) => ({ value, label }))} />
         </Field>
         <Field label={tx('تاريخ الميلاد')}>
-          <Input type="date" value={f.birthDate} onChange={set('birthDate')} />
+          <Input type="date" value={f.birthDate} onChange={(e) => setF({ ...f, birthDate: e.target.value, sectionId: forAge(e.target.value) || f.sectionId })} />
         </Field>
         <Field label={tx('مكان الميلاد')}>
           <Input value={f.birthPlace} onChange={set('birthPlace')} />
@@ -109,7 +119,7 @@ export function StudentForm({ initial, onClose, onSaved }: { initial?: StudentFu
           <Input value={f.studentNumber} onChange={set('studentNumber')} dir="ltr" />
         </Field>
         {!initial && (
-          <Field label={tx('الشعبة (السنة الحالية)')} className="sm:col-span-2">
+          <Field label={tx('المستوى (السنة الحالية)')} hint={tx('يُختار تلقائياً حسب العمر، ويمكنك تغييره')} className="sm:col-span-2">
             <SectionSelect value={f.sectionId} onChange={(v) => setF({ ...f, sectionId: v })} placeholder={tx('بدون — يمكن التسجيل لاحقاً')} />
           </Field>
         )}

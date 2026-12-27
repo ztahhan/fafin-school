@@ -9,7 +9,7 @@ const periodsLabel = (n: number, t: T) => (n === 1 ? t('حصة واحدة') : n 
 
 const BARS = ['bg-brand-700', 'bg-dot', 'bg-sun', 'bg-mint'];
 
-/** مواد كل صف كما هي في منهاج المنصة الآن */
+/** مراحل المنصة ومستوياتها حسب العمر، ومواد كل مستوى كما هي في منهاج المنصة الآن */
 export function GradeExplorer({ grades }: { grades: SiteGrade[] }) {
   const t = useT();
   const [id, setId] = useState(grades[0].id);
@@ -18,13 +18,16 @@ export function GradeExplorer({ grades }: { grades: SiteGrade[] }) {
   return (
     <div className="grid gap-10 lg:grid-cols-[300px_1fr] lg:gap-16">
       <div className="space-y-6">
-        {(['CYCLE1', 'CYCLE2'] as const).map((stage) => (
-          <div key={stage} role="group" aria-label={t(stage === 'CYCLE1' ? 'الحلقة الأولى' : 'الحلقة الثانية')}>
-            <h3 className="mb-3 font-display text-xl font-bold text-ink">{t(stage === 'CYCLE1' ? 'الحلقة الأولى' : 'الحلقة الثانية')}</h3>
-            <div className="grid grid-cols-6 gap-2 lg:grid-cols-4">
-              {grades.filter((x) => x.stage === stage).map((x) => (
-                <button key={x.id} type="button" onClick={() => setId(x.id)} aria-pressed={x.id === id} aria-label={x.name} className={`aspect-square rounded-2xl font-display text-2xl font-extrabold tabular transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink ${x.id === id ? 'bg-brand-700 text-white' : 'bg-brand-50 text-brand-800 hover:bg-brand-100'}`}>
-                  {x.number}
+        {[...new Map(grades.map((x) => [x.stage.name, x.stage])).values()].map((stage) => (
+          <div key={stage.name} role="group" aria-label={stage.name}>
+            <h3 className="mb-3 font-display text-xl font-bold text-ink">
+              {stage.name} <span className="text-base font-medium text-slate-600">{t(stage.maxAge > 10 ? 'من {0} إلى {1} سنة' : 'من {0} إلى {1} سنوات', stage.minAge, stage.maxAge)}</span>
+            </h3>
+            <div className="grid grid-cols-3 gap-2">
+              {grades.filter((x) => x.stage.name === stage.name).map((x) => (
+                <button key={x.id} type="button" onClick={() => setId(x.id)} aria-pressed={x.id === id} aria-label={`${x.name}، ${t('عمر {0}', x.age)}`} className={`rounded-2xl py-3 text-center font-display transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink ${x.id === id ? 'bg-brand-700 text-white' : 'bg-brand-50 text-brand-800 hover:bg-brand-100'}`}>
+                  <span className="block text-3xl font-extrabold leading-none tabular">{x.age}</span>
+                  <span className="mt-1 block text-sm font-medium">{t(x.age > 10 ? 'سنة' : 'سنوات')}</span>
                 </button>
               ))}
             </div>
@@ -34,7 +37,7 @@ export function GradeExplorer({ grades }: { grades: SiteGrade[] }) {
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="font-display text-3xl font-extrabold text-ink">{g.name}</h3>
-          <Link href={`/join?grade=${g.id}`} className="site-btn bg-brand-700 text-white hover:bg-brand-800">{t('سجّل في هذا الصف')}</Link>
+          <Link href={`/join?grade=${g.id}`} className="site-btn bg-brand-700 text-white hover:bg-brand-800">{t('سجّل في هذا المستوى')}</Link>
         </div>
         <ul className="mt-6 space-y-3" aria-live="polite">
           {g.subjects.map((s, n) => (
@@ -47,7 +50,7 @@ export function GradeExplorer({ grades }: { grades: SiteGrade[] }) {
             </li>
           ))}
         </ul>
-        {!g.subjects.length && <p className="mt-6 text-slate-600">{t('لم تُحدَّد مواد هذا الصف بعد.')}</p>}
+        {!g.subjects.length && <p className="mt-6 text-slate-600">{t('لم تُحدَّد مواد هذا المستوى بعد.')}</p>}
       </div>
     </div>
   );

@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const name = t('منصة حرف التعليمية');
   return {
     title: { default: name, template: `%s | ${name}` },
-    description: t('منصة حرف التعليمية من الصف الأول حتى الثاني عشر: المواد، طلب التسجيل، ومتابعة الأبناء'),
+    description: t('منصة حرف التعليمية من عمر 4 سنوات حتى 12 سنة: المواد، طلب التسجيل، ومتابعة الأبناء'),
   };
 }
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#2B4BD8' };

@@ -162,7 +162,7 @@ export class HomeworkService {
     if (user.role === 'PARENT') throw new ForbiddenException(NO_ACCESS);
     await this.scope.assertSectionSubjectAccess(user, h.sectionSubjectId, 'write');
     const enrolled = new Set((await this.prisma.enrollment.findMany({ where: { sectionId: h.sectionSubject.sectionId } })).map((e) => e.studentId));
-    if (dto.items.some((i) => !enrolled.has(i.studentId))) throw new BadRequestException('أحد الطلاب غير مسجل في الشعبة');
+    if (dto.items.some((i) => !enrolled.has(i.studentId))) throw new BadRequestException('أحد الطلاب غير مسجل في المستوى');
     await this.prisma.$transaction(
       dto.items.map((i) =>
         this.prisma.homeworkStatus.upsert({

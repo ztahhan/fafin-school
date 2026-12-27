@@ -18,17 +18,18 @@ export async function createApp() {
 
 export type Fixtures = Awaited<ReturnType<typeof createFixtures>>;
 
-/** بيانات اختبار ثابتة: سنة حالية بفصلين، شعبتان في الصف الأول، أستاذان، ثلاثة طلاب، وليّا أمر */
+/** بيانات اختبار ثابتة: سنة حالية بفصلين، مستويان فيهما طلاب، أستاذان، ثلاثة طلاب، وليّا أمر */
 export async function createFixtures(prisma: PrismaClient) {
   const hash = await bcrypt.hash(PASSWORD, 10);
   const year = await prisma.academicYear.create({ data: { name: 'TEST-2026', startDate: new Date('2026-09-01'), endDate: new Date('2027-07-15'), isCurrent: true } });
   const t1 = await prisma.term.create({ data: { yearId: year.id, name: 'الفصل الأول', order: 1, weight: 50, startDate: new Date('2026-09-01'), endDate: new Date('2027-01-31'), isCurrent: true } });
   const t2 = await prisma.term.create({ data: { yearId: year.id, name: 'الفصل الثاني', order: 2, weight: 50, startDate: new Date('2027-02-01'), endDate: new Date('2027-07-15') } });
   const grade1 = await prisma.gradeLevel.findUniqueOrThrow({ where: { number: 1 } });
+  const grade2 = await prisma.gradeLevel.findUniqueOrThrow({ where: { number: 2 } });
   const math = await prisma.subject.findUniqueOrThrow({ where: { code: 'MATH' } });
   const arabic = await prisma.subject.findUniqueOrThrow({ where: { code: 'AR' } });
-  const secA = await prisma.section.create({ data: { yearId: year.id, gradeLevelId: grade1.id, name: 'أ' } });
-  const secB = await prisma.section.create({ data: { yearId: year.id, gradeLevelId: grade1.id, name: 'ب' } });
+  const secA = await prisma.section.create({ data: { yearId: year.id, gradeLevelId: grade1.id } });
+  const secB = await prisma.section.create({ data: { yearId: year.id, gradeLevelId: grade2.id } });
   const ssAMath = await prisma.sectionSubject.create({ data: { sectionId: secA.id, subjectId: math.id, weeklyPeriods: 5, coefficient: 2 } });
   const ssAAr = await prisma.sectionSubject.create({ data: { sectionId: secA.id, subjectId: arabic.id, weeklyPeriods: 5, coefficient: 2 } });
   const ssBMath = await prisma.sectionSubject.create({ data: { sectionId: secB.id, subjectId: math.id, weeklyPeriods: 5, coefficient: 2 } });
@@ -72,7 +73,7 @@ export async function createFixtures(prisma: PrismaClient) {
   const parent1 = await prisma.guardian.create({ data: { user: { create: { username: 'parent1', role: 'PARENT', fullName: 'ولي أمر 1', passwordHash: hash } }, students: { create: { studentId: s1.id, relation: 'الأب' } } }, include: { user: true } });
   const parent2 = await prisma.guardian.create({ data: { user: { create: { username: 'parent2', role: 'PARENT', fullName: 'ولي أمر 3', passwordHash: hash } }, students: { create: { studentId: s3.id, relation: 'الأب' } } }, include: { user: true } });
 
-  return { year, t1, t2, secA, secB, ssAMath, ssAAr, ssBMath, admin2, teacher1, teacher2, s1, s2, s3, parent1, parent2, grade1, math, arabic };
+  return { year, t1, t2, secA, secB, ssAMath, ssAAr, ssBMath, admin2, teacher1, teacher2, s1, s2, s3, parent1, parent2, grade1, grade2, math, arabic };
 }
 
 export async function login(app: NestExpressApplication, username: string, password = PASSWORD) {

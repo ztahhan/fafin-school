@@ -9,7 +9,7 @@ import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { ASSESSMENT_STATUS, ASSESSMENT_TYPES, fmtDate } from '@/lib/format';
 import { AssessmentForm, SSOption, statusColor } from './assessments';
-import { SectionSelect, TermSelect } from './pickers';
+import { SectionSelect, TermSelect, sectionLabel } from './pickers';
 import { Badge, Button, Card, DataState, Select, Table, Td, Th } from './ui';
 
 interface Row {
@@ -43,9 +43,9 @@ export function AssessmentList({ base, defaultStatus = '', options }: { base: st
         <Select className="w-44" value={status} onChange={(e) => setStatus(e.target.value)} placeholder={tx('كل الحالات')} options={Object.entries(ASSESSMENT_STATUS).map(([value, label]) => ({ value, label }))} />
         <TermSelect className="w-40" value={termId} onChange={setTermId} placeholder={tx('كل الفصول')} />
         {me.role === 'ADMIN' ? (
-          <SectionSelect className="w-52" value={sectionId} onChange={setSectionId} placeholder={tx('كل الشعب')} />
+          <SectionSelect className="w-52" value={sectionId} onChange={setSectionId} placeholder={tx('كل المستويات')} />
         ) : (
-          options && <Select className="w-64" value={ssId} onChange={(e) => setSsId(e.target.value)} placeholder={tx('كل المواد والشعب')} options={options.map((o) => ({ value: o.id, label: o.label }))} />
+          options && <Select className="w-64" value={ssId} onChange={(e) => setSsId(e.target.value)} placeholder={tx('كل المواد والمستويات')} options={options.map((o) => ({ value: o.id, label: o.label }))} />
         )}
         <div className="flex-1" />
         {canCreate && (
@@ -61,7 +61,7 @@ export function AssessmentList({ base, defaultStatus = '', options }: { base: st
               <tr>
                 <Th>{tx('التقييم')}</Th>
                 <Th>{tx('المادة')}</Th>
-                <Th>{tx('الشعبة')}</Th>
+                <Th>{tx('المستوى')}</Th>
                 <Th>{tx('الفصل')}</Th>
                 <Th>{tx('التاريخ')}</Th>
                 <Th>{tx('العلامة / الوزن')}</Th>
@@ -80,7 +80,7 @@ export function AssessmentList({ base, defaultStatus = '', options }: { base: st
                     <div className="text-xs text-slate-400">{ASSESSMENT_TYPES[a.type] ?? a.type}</div>
                   </Td>
                   <Td>{a.sectionSubject.subject.name}</Td>
-                  <Td>{a.sectionSubject.section.gradeLevel.name} — {a.sectionSubject.section.name}</Td>
+                  <Td>{sectionLabel(a.sectionSubject.section)}</Td>
                   <Td>{a.term.name}</Td>
                   <Td>{fmtDate(a.date)}</Td>
                   <Td>{a.maxScore} / {a.weight}%</Td>

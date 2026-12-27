@@ -74,7 +74,7 @@ export class AttendanceService {
     };
   }
 
-  /** حفظ الحضور: جلسة واحدة لكل شعبة/تاريخ/حصة، وسجل واحد لكل طالب في الجلسة (لا تكرار) */
+  /** حفظ الحضور: جلسة واحدة لكل مستوى/تاريخ/حصة، وسجل واحد لكل طالب في الجلسة (لا تكرار) */
   async save(user: AuthUser, dto: SheetDto) {
     const section = await this.assertCanRecord(user, dto.sectionId);
     await this.scope.assertYearWritable(section.yearId);
@@ -84,10 +84,10 @@ export class AttendanceService {
     const ids = dto.records.map((r) => r.studentId);
     if (new Set(ids).size !== ids.length) throw new BadRequestException('يوجد طالب مكرر في القائمة');
     const enrolled = new Set((await this.prisma.enrollment.findMany({ where: { sectionId: dto.sectionId } })).map((e) => e.studentId));
-    if (ids.some((id) => !enrolled.has(id))) throw new BadRequestException('أحد الطلاب غير مسجل في هذه الشعبة');
+    if (ids.some((id) => !enrolled.has(id))) throw new BadRequestException('أحد الطلاب غير مسجل في هذا المستوى');
     if (dto.sectionSubjectId) {
       const ss = await this.prisma.sectionSubject.findUnique({ where: { id: dto.sectionSubjectId } });
-      if (!ss || ss.sectionId !== dto.sectionId) throw new BadRequestException('المادة لا تتبع هذه الشعبة');
+      if (!ss || ss.sectionId !== dto.sectionId) throw new BadRequestException('المادة لا تتبع هذا المستوى');
     }
 
     const newlyAbsent: { studentId: string; status: AttendanceStatus }[] = [];

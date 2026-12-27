@@ -5,7 +5,7 @@ import { Role } from '@prisma/client';
  * الصلاحية تحدد "ماذا" يستطيع المستخدم فعله، أما "على أي بيانات" فيحدده
  * نطاق البيانات (Data Scope) في ScopeService حسب الدور:
  *  - الإدارة: كل البيانات
- *  - الأستاذ: الشعب والمواد المسندة إليه فقط
+ *  - الأستاذ: المستويات والمواد المسندة إليه فقط
  *  - ولي الأمر: أبناؤه المرتبطون بحسابه فقط
  */
 export const PERMISSIONS = {
@@ -17,10 +17,10 @@ export const PERMISSIONS = {
   'teachers.manage': { group: 'الأساتذة', label: 'إدارة الأساتذة' },
   'guardians.view': { group: 'أولياء الأمور', label: 'عرض أولياء الأمور' },
   'guardians.manage': { group: 'أولياء الأمور', label: 'إدارة أولياء الأمور' },
-  'classes.view': { group: 'الصفوف والمواد', label: 'عرض الصفوف والشعب' },
-  'classes.manage': { group: 'الصفوف والمواد', label: 'إدارة الصفوف والشعب' },
-  'subjects.manage': { group: 'الصفوف والمواد', label: 'إدارة المواد' },
-  'assignments.manage': { group: 'الصفوف والمواد', label: 'توزيع الأساتذة' },
+  'classes.view': { group: 'المستويات والمواد', label: 'عرض المستويات' },
+  'classes.manage': { group: 'المستويات والمواد', label: 'إدارة المستويات' },
+  'subjects.manage': { group: 'المستويات والمواد', label: 'إدارة المواد' },
+  'assignments.manage': { group: 'المستويات والمواد', label: 'توزيع الأساتذة' },
   'timetable.view': { group: 'الجدول', label: 'عرض الجدول الدراسي' },
   'timetable.manage': { group: 'الجدول', label: 'إنشاء وتعديل الجدول' },
   'assessments.view': { group: 'العلامات', label: 'عرض التقييمات والعلامات' },

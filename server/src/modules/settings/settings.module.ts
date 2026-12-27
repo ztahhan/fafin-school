@@ -9,6 +9,7 @@ import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { IsPhone } from '../../common/phone';
 import { toDateOnly } from '../../common/utils';
+import { ensureLevelGroups } from '../../core/levels';
 
 class SettingsDto {
   @IsOptional() @IsString() @MaxLength(150) schoolName?: string;
@@ -85,7 +86,11 @@ export class SettingsService {
     const end = toDateOnly(dto.endDate);
     if (end <= start) throw new BadRequestException('تاريخ النهاية يجب أن يكون بعد تاريخ البداية');
     const count = await this.prisma.academicYear.count();
-    const y = await this.prisma.academicYear.create({ data: { name: dto.name, startDate: start, endDate: end, isCurrent: count === 0 } });
+    const y = await this.prisma.$transaction(async (tx) => {
+      const year = await tx.academicYear.create({ data: { name: dto.name, startDate: start, endDate: end, isCurrent: count === 0 } });
+      await ensureLevelGroups(tx, year.id);
+      return year;
+    });
     await this.audit.log({ userId: actor.id, action: 'YEAR_CREATED', entity: 'AcademicYear', entityId: y.id, details: { name: y.name } });
     return y;
   }

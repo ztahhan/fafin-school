@@ -10,6 +10,7 @@ import { fmtDateTime } from '@/lib/format';
 import { TeacherForm, TeacherRow } from '@/components/teacher-form';
 import { TeacherAssignModal } from '@/components/teacher-assign';
 import { Badge, Button, Card, Checkbox, DataState, PageHeader, SearchInput, Table, Td, Th } from '@/components/ui';
+import { sectionLabel } from '@/components/pickers';
 
 export default function TeachersPage() {
   const { can } = useSession();
@@ -24,7 +25,7 @@ export default function TeachersPage() {
     <div>
       <PageHeader
         title={tx('إدارة الأساتذة')}
-        subtitle={tx('أضف المعلم أولاً، ثم وزّع عليه المواد والصفوف والشعب من زر «توزيع المهام»')}
+        subtitle={tx('أضف المعلم أولاً، ثم وزّع عليه المواد والمستويات من زر «توزيع المهام»')}
         actions={
           can('teachers.manage') && (
             <Button onClick={() => setCreating(true)}>
@@ -69,7 +70,7 @@ export default function TeachersPage() {
                       <div className="flex max-w-md flex-wrap gap-1">
                         {t.assignments.slice(0, 6).map((a) => (
                           <span key={a.id} className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px]">
-                            {a.sectionSubject.subject.name} · {a.sectionSubject.section.gradeLevel.name} {a.sectionSubject.section.name}
+                            {a.sectionSubject.subject.name} · {sectionLabel(a.sectionSubject.section)}
                           </span>
                         ))}
                         {t.assignments.length > 6 && <span className="text-xs text-slate-400">+{t.assignments.length - 6}</span>}

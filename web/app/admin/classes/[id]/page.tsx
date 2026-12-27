@@ -2,13 +2,13 @@
 import { tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { use, useState } from 'react';
-import { CalendarDays, Pencil, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
+import { CalendarDays, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { GENDER_LABELS, STUDENT_STATUS } from '@/lib/format';
 import { useFeedback } from '@/components/feedback';
-import { StudentPicker } from '@/components/pickers';
+import { sectionLabel, StudentPicker } from '@/components/pickers';
 import { SectionForm } from '@/components/section-form';
 import { Badge, Button, Card, DataState, Field, Input, LinkButton, Modal, PageHeader, Select, StatCard, Table, Tabs, Td, Th } from '@/components/ui';
 
@@ -71,12 +71,12 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
           <div className="space-y-4">
             <PageHeader
               back="/admin/classes"
-              title={tx('{0} — الشعبة {1}', s.gradeLevel.name, s.name)}
-              subtitle={tx('السنة {0} · مربي الصف: {1}{2}', s.year.name, s.homeroomTeacher?.user.fullName ?? tx('غير محدد'), s.room ? tx(' · القاعة {0}', s.room) : '')}
+              title={sectionLabel(s)}
+              subtitle={tx('السنة {0} · مشرف المستوى: {1}{2}', s.year.name, s.homeroomTeacher?.user.fullName ?? tx('غير محدد'), s.room ? tx(' · القاعة {0}', s.room) : '')}
               actions={
                 <>
                   <LinkButton href={`/admin/timetable?section=${s.id}`}>
-                    <CalendarDays className="h-4 w-4" /> {tx('جدول الشعبة')}
+                    <CalendarDays className="h-4 w-4" /> {tx('جدول المستوى')}
                   </LinkButton>
                   {manage && (
                     <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -107,16 +107,13 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
                 actions={
                   manage && (
                     <div className="flex gap-2">
-                      <Button size="sm" variant="secondary" onClick={() => run(() => api.post(`/sections/${s.id}/sync-subjects`), tx('تمت المزامنة'))}>
-                        <RefreshCw className="h-3.5 w-3.5" /> {tx('مزامنة مع منهاج الصف')}
-                      </Button>
                       <Button size="sm" onClick={() => setAddSubject(true)}>
                         <Plus className="h-3.5 w-3.5" /> {tx('إضافة مادة')}
                       </Button>
                     </div>
                   )
                 }
-                title={tx('مواد الشعبة')}
+                title={tx('مواد المستوى')}
               >
                 <Table>
                   <thead>
@@ -183,7 +180,7 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
                                     className="text-red-600"
                                     aria-label={tx('إزالة')}
                                     onClick={async () => {
-                                      if (!(await fb.confirm({ title: tx('إزالة المادة'), message: tx('إزالة {0} من الشعبة؟ لا يمكن إزالة مادة لها تقييمات أو واجبات.', ss.subject.name), danger: true, confirmText: tx('إزالة') }))) return;
+                                      if (!(await fb.confirm({ title: tx('إزالة المادة'), message: tx('إزالة {0} من المستوى؟ لا يمكن إزالة مادة لها تقييمات أو واجبات.', ss.subject.name), danger: true, confirmText: tx('إزالة') }))) return;
                                       run(() => api.del(`/section-subjects/${ss.id}`), tx('تمت الإزالة'));
                                     }}
                                   >
@@ -206,7 +203,7 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
               </Card>
             )}
             {tab === 'students' && (
-              <Card padded={false} title={tx('طلاب الشعبة')} actions={can('students.manage') && writable && <Button size="sm" onClick={() => setEnrollOpen(true)}><Plus className="h-3.5 w-3.5" /> {tx('تسجيل طلاب')}</Button>}>
+              <Card padded={false} title={tx('طلاب المستوى')} actions={can('students.manage') && writable && <Button size="sm" onClick={() => setEnrollOpen(true)}><Plus className="h-3.5 w-3.5" /> {tx('تسجيل طلاب')}</Button>}>
                 <DataState {...students} empty={(d) => d.length === 0}>
                   {(rows) => (
                     <Table>
@@ -270,7 +267,7 @@ function AddSubject({ sectionId, options, onClose, onSaved }: { sectionId: strin
   const save = async () => {
     try {
       await api.post(`/sections/${sectionId}/subjects`, f);
-      fb.success(tx('تمت إضافة المادة للشعبة'));
+      fb.success(tx('تمت إضافة المادة للمستوى'));
       onSaved();
       onClose();
     } catch (e) {
@@ -278,7 +275,7 @@ function AddSubject({ sectionId, options, onClose, onSaved }: { sectionId: strin
     }
   };
   return (
-    <Modal open onClose={onClose} title={tx('إضافة مادة للشعبة')} footer={<><Button onClick={save} disabled={!f.subjectId}>{tx('إضافة')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
+    <Modal open onClose={onClose} title={tx('إضافة مادة للمستوى')} footer={<><Button onClick={save} disabled={!f.subjectId}>{tx('إضافة')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label={tx('المادة')} required className="sm:col-span-3">
           <Select value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })} placeholder={tx('اختر المادة')} options={options.map((o) => ({ value: o.id, label: o.name }))} />
@@ -312,15 +309,15 @@ function EnrollModal({ sectionId, yearName, onClose, onSaved }: { sectionId: str
     }
   };
   return (
-    <Modal open onClose={onClose} title={tx('تسجيل طلاب في الشعبة')} size="lg" footer={<><Button onClick={save} loading={saving} disabled={!picked.length}>{tx('تسجيل ({0})', picked.length)}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
+    <Modal open onClose={onClose} title={tx('تسجيل طلاب في المستوى')} size="lg" footer={<><Button onClick={save} loading={saving} disabled={!picked.length}>{tx('تسجيل ({0})', picked.length)}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="space-y-3">
-        <p className="text-sm text-slate-500">{tx('ابحث عن الطلاب وأضفهم. الطالب المسجل في شعبة أخرى في سنة {0} سيُنقل إلى هذه الشعبة.', yearName)}</p>
+        <p className="text-sm text-slate-500">{tx('ابحث عن الطلاب وأضفهم. الطالب المسجل في مستوى آخر في سنة {0} يُنقل إلى هذا المستوى.', yearName)}</p>
         <StudentPicker exclude={picked.map((p) => p.id)} onPick={(s) => setPicked([...picked, s])} />
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {picked.map((p) => (
             <li key={p.id} className="flex items-center justify-between px-3 py-2 text-sm">
               <span>
-                {p.fullName} {p.section && <span className="text-xs text-amber-700">{tx('(حالياً: {0} {1})', p.section.gradeLevel.name, p.section.name)}</span>}
+                {p.fullName} {p.section && <span className="text-xs text-amber-700">{tx('(حالياً: {0})', sectionLabel(p.section))}</span>}
               </span>
               <button onClick={() => setPicked(picked.filter((x) => x.id !== p.id))} className="text-red-500" aria-label={tx('إزالة')}>
                 <X className="h-4 w-4" />

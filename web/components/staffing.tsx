@@ -81,7 +81,7 @@ export function SubjectTeachersModal({ subject, onClose, onSaved }: { subject: S
       }
     >
       <p className="mb-3 text-sm text-slate-500">
-        {tx('حدّد المعلمين المعتمدين لتدريس هذه المادة. لا يمكن إسناد المادة في أي شعبة إلا لمعلم معتمد لها، ولا يُلغى اعتماد معلم ما دام مسنداً للمادة في السنة الحالية.')}
+        {tx('حدّد المعلمين المعتمدين لتدريس هذه المادة. لا يمكن إسناد المادة في أي مستوى إلا لمعلم معتمد لها، ولا يُلغى اعتماد معلم ما دام مسنداً للمادة في السنة الحالية.')}
         {subject.requiredTeachers != null && <> {tx('العدد المطلوب:')} <b>{subject.requiredTeachers}</b>.</>}
       </p>
       <SearchInput value={search} onChange={setSearch} placeholder={tx('بحث بالاسم أو الاختصاص…')} className="mb-3" />
@@ -154,7 +154,7 @@ export function TeacherSubjectsModal({ teacherId, teacherName, onClose, onSaved 
         </>
       }
     >
-      <p className="mb-3 text-sm text-slate-500">{tx('المواد التي يمكن إسنادها لهذا المعلم في الشعب.')}</p>
+      <p className="mb-3 text-sm text-slate-500">{tx('المواد التي يمكن إسنادها لهذا المعلم في المستويات.')}</p>
       {!picked || subjects.loading ? (
         <Loading />
       ) : (

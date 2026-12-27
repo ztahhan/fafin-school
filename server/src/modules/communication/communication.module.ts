@@ -19,7 +19,7 @@ class AnnouncementDto {
   @IsOptional() @IsBoolean() pinned?: boolean;
 }
 
-export const AUDIENCE_LABELS: Record<Audience, string> = { ALL: 'الجميع', TEACHERS: 'الأساتذة', PARENTS: 'أولياء الأمور', GRADE: 'صف محدد', SECTION: 'شعبة محددة' };
+export const AUDIENCE_LABELS: Record<Audience, string> = { ALL: 'الجميع', TEACHERS: 'الأساتذة', PARENTS: 'أولياء الأمور', GRADE: 'مستوى محدد', SECTION: 'مستوى محدد' };
 
 // =================================================================== الرسائل
 class NewConversationDto {
@@ -89,11 +89,11 @@ export class CommunicationService {
   }
 
   async createAnnouncement(user: AuthUser, dto: AnnouncementDto) {
-    if (dto.audience === 'SECTION' && !dto.sectionId) throw new BadRequestException('اختر الشعبة');
-    if (dto.audience === 'GRADE' && !dto.gradeLevelId) throw new BadRequestException('اختر الصف');
+    if (dto.audience === 'SECTION' && !dto.sectionId) throw new BadRequestException('اختر المستوى');
+    if (dto.audience === 'GRADE' && !dto.gradeLevelId) throw new BadRequestException('اختر المستوى');
     if (user.role !== 'ADMIN') {
-      // الأستاذ ينشر لشعبه فقط
-      if (dto.audience !== 'SECTION') throw new ForbiddenException('يمكن للأستاذ نشر الإعلانات لشعبه فقط');
+      // الأستاذ ينشر لمستوياته فقط
+      if (dto.audience !== 'SECTION') throw new ForbiddenException('يمكن للأستاذ نشر الإعلانات لمستوياته فقط');
       const ids = await this.scope.teacherSectionIds(user.teacherId!);
       if (!ids.includes(dto.sectionId!)) throw new ForbiddenException(NO_ACCESS);
       dto.pinned = false;

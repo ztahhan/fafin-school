@@ -6,7 +6,7 @@ import { api, qs } from '@/lib/api';
 import { useApi, useDebounced } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { useFeedback } from '@/components/feedback';
-import { SectionSelect } from '@/components/pickers';
+import { SectionSelect, sectionLabel } from '@/components/pickers';
 import { NotesList, StudentAttendance, StudentFull, StudentGrades, StudentInfo } from '@/components/student';
 import { StudentForm } from '@/components/student-form';
 import { TranscriptReport } from '@/components/reports';
@@ -32,7 +32,7 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
             title={s.fullName}
             subtitle={
               <span>
-                {tx('رقم الطالب {0} · {1}', s.studentNumber, s.enrollments.find((e) => e.year.isCurrent) ? `${s.enrollments.find((e) => e.year.isCurrent)!.section.gradeLevel.name} — ${s.enrollments.find((e) => e.year.isCurrent)!.section.name}` : tx('غير مسجل في شعبة'))}
+                {tx('رقم الطالب {0} · {1}', s.studentNumber, s.enrollments.find((e) => e.year.isCurrent) ? `${sectionLabel(s.enrollments.find((e) => e.year.isCurrent)!.section)}` : tx('غير مسجل في مستوى'))}
               </span>
             }
             actions={
@@ -43,7 +43,7 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
                       <Pencil className="h-4 w-4" /> {tx('تعديل')}
                     </Button>
                     <Button variant="secondary" onClick={() => setModal('move')} disabled={s.status !== 'ACTIVE'}>
-                      <ArrowLeftRight className="h-4 w-4" /> {tx('تسجيل / نقل شعبة')}
+                      <ArrowLeftRight className="h-4 w-4" /> {tx('تسجيل / نقل مستوى')}
                     </Button>
                   </>
                 )}
@@ -219,8 +219,8 @@ function MoveModal({ studentId, onClose, onDone }: { studentId: string; onClose:
     }
   };
   return (
-    <Modal open onClose={onClose} title={tx('تسجيل / نقل إلى شعبة')} size="sm" footer={<><Button onClick={save} disabled={!sectionId}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
-      <Field label={tx('الشعبة في السنة الحالية')}>
+    <Modal open onClose={onClose} title={tx('تسجيل / نقل إلى مستوى')} size="sm" footer={<><Button onClick={save} disabled={!sectionId}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
+      <Field label={tx('المستوى في السنة الحالية')}>
         <SectionSelect value={sectionId} onChange={setSectionId} />
       </Field>
     </Modal>

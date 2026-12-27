@@ -5,6 +5,7 @@ import { BookOpen, CalendarDays, CheckCircle2, ClipboardList, GraduationCap, Lay
 import { useApi } from '@/lib/hooks';
 import { fmtDateTime, isoDate } from '@/lib/format';
 import { Badge, Card, DataState, Empty, LinkButton, PageHeader, StatCard } from '@/components/ui';
+import { sectionLabel } from '@/components/pickers';
 
 interface TeacherDash {
   year: { name: string };
@@ -23,7 +24,7 @@ export default function TeacherDashboard() {
         <div className="space-y-5">
           <PageHeader title={tx('لوحة الأستاذ')} subtitle={tx('السنة الدراسية {0}', d.year.name)} />
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            <StatCard label={tx('المواد والشعب')} value={d.counts.classes} icon={<Layers className="h-5 w-5" />} href="/teacher/classes" />
+            <StatCard label={tx('المواد والمستويات')} value={d.counts.classes} icon={<Layers className="h-5 w-5" />} href="/teacher/classes" />
             <StatCard label={tx('طلابي')} value={d.counts.students} icon={<GraduationCap className="h-5 w-5" />} color="blue" href="/teacher/students" />
             <StatCard label={tx('حصص اليوم')} value={d.counts.todayPeriods} icon={<CalendarDays className="h-5 w-5" />} color="purple" href="/teacher/attendance" />
             <StatCard label={tx('تقييمات مسودة')} value={d.counts.drafts} icon={<ClipboardList className="h-5 w-5" />} color="amber" href="/teacher/assessments" />
@@ -40,7 +41,7 @@ export default function TeacherDashboard() {
                       <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 font-bold text-brand-700">{e.periodNo}</span>
                       <div className="flex-1">
                         <div className="font-medium">{e.sectionSubject.subject.name}</div>
-                        <div className="text-xs text-slate-500">{e.section.gradeLevel.name} — {e.section.name}</div>
+                        <div className="text-xs text-slate-500">{sectionLabel(e.section)}</div>
                       </div>
                       {e.recorded ? (
                         <Badge color="green"><CheckCircle2 className="me-1 h-3 w-3" /> {tx('سُجّل الحضور')}</Badge>
@@ -72,13 +73,13 @@ export default function TeacherDashboard() {
             </Card>
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card title={tx('موادي وشعبي')} padded={false}>
+            <Card title={tx('موادي ومستوياتي')} padded={false}>
               <ul className="divide-y divide-slate-100">
                 {d.classes.map((c) => (
                   <li key={c.id}>
                     <Link href={`/teacher/classes/${c.id}`} className="flex items-center justify-between px-4 py-2.5 hover:bg-slate-50">
                       <span className="font-medium">{c.subject.name}</span>
-                      <span className="text-sm text-slate-500">{tx('{0} — {1} · {2} طالب', c.section.gradeLevel.name, c.section.name, c.section._count.enrollments)}</span>
+                      <span className="text-sm text-slate-500">{tx('{0} · {1} طالب', sectionLabel(c.section), c.section._count.enrollments)}</span>
                     </Link>
                   </li>
                 ))}
@@ -94,7 +95,7 @@ export default function TeacherDashboard() {
                       <Link href={`/teacher/homework/${h.id}`} className="flex items-center justify-between px-4 py-2.5 hover:bg-slate-50">
                         <span>
                           <BookOpen className="me-1 inline h-4 w-4 text-brand-600" />
-                          {h.title} <span className="text-xs text-slate-400">({h.sectionSubject.subject.name} — {h.sectionSubject.section.gradeLevel.name} {h.sectionSubject.section.name})</span>
+                          {h.title} <span className="text-xs text-slate-400">({h.sectionSubject.subject.name} — {sectionLabel(h.sectionSubject.section)})</span>
                         </span>
                         <span className="text-xs text-slate-500">{fmtDateTime(h.dueDate)}</span>
                       </Link>

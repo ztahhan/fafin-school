@@ -7,6 +7,7 @@ import { NO_ACCESS, ScopeService } from '../../core/scope.service';
 import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { DAY_NAMES } from '../../common/utils';
+import { groupName } from '../../core/levels';
 
 class EntryDto {
   @IsUUID() sectionSubjectId: string;
@@ -73,10 +74,10 @@ export class TimetableService {
 
   async create(actor: AuthUser, dto: EntryDto) {
     const ss = await this.prisma.sectionSubject.findUnique({ where: { id: dto.sectionSubjectId }, include: { section: { include: { gradeLevel: true } }, subject: true } });
-    if (!ss) throw new NotFoundException('المادة غير موجودة في الشعبة');
+    if (!ss) throw new NotFoundException('المادة غير موجودة في المستوى');
     await this.scope.assertYearWritable(ss.section.yearId);
     const assigned = await this.prisma.teachingAssignment.findUnique({ where: { teacherId_sectionSubjectId: { teacherId: dto.teacherId, sectionSubjectId: ss.id } } });
-    if (!assigned) throw new BadRequestException('الأستاذ غير مسند لهذه المادة في هذه الشعبة. أسنده أولاً من صفحة توزيع الأساتذة');
+    if (!assigned) throw new BadRequestException('الأستاذ غير مسند لهذه المادة في هذا المستوى. أسنده أولاً من صفحة توزيع الأساتذة');
     const { days, periods } = await this.meta();
     if (!days.some((d) => d.day === dto.day)) throw new BadRequestException('اليوم المختار ليس من أيام الدوام');
     if (!periods.some((p) => p.number === dto.periodNo)) throw new BadRequestException('رقم الحصة غير معرّف في جدول الحصص');
@@ -87,14 +88,14 @@ export class TimetableService {
       include: { sectionSubject: { include: { subject: true } } },
     });
     if (sectionClash) {
-      throw new ConflictException(`تعارض: الشعبة لديها حصة ${sectionClash.sectionSubject.subject.name} يوم ${DAY_NAMES[dto.day]} الحصة ${dto.periodNo}`);
+      throw new ConflictException(`تعارض: للمستوى حصة ${sectionClash.sectionSubject.subject.name} يوم ${DAY_NAMES[dto.day]} الحصة ${dto.periodNo}`);
     }
     const teacherClash = await this.prisma.timetableEntry.findUnique({
       where: { teacherId_yearId_day_periodNo: { teacherId: dto.teacherId, yearId: ss.section.yearId, day: dto.day, periodNo: dto.periodNo } },
       include: { section: { include: { gradeLevel: true } } },
     });
     if (teacherClash) {
-      throw new ConflictException(`تعارض: الأستاذ لديه حصة في ${teacherClash.section.gradeLevel.name} - شعبة ${teacherClash.section.name} في الوقت نفسه`);
+      throw new ConflictException(`تعارض: الأستاذ لديه حصة في ${groupName(teacherClash.section)} في الوقت نفسه`);
     }
     const e = await this.prisma.timetableEntry.create({
       data: { yearId: ss.section.yearId, sectionId: ss.sectionId, sectionSubjectId: ss.id, teacherId: dto.teacherId, day: dto.day, periodNo: dto.periodNo, room: dto.room ?? ss.section.room },

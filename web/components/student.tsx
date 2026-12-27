@@ -9,6 +9,7 @@ import { ASSESSMENT_STATUS, ATTENDANCE_LABELS, fmtDate, fmtDateTime, fmtNum, GEN
 import { useFeedback } from './feedback';
 import { PhoneText } from './phone';
 import { Badge, Button, Card, Checkbox, DataState, Empty, Field, Modal, Select, StatCard, Table, Td, Textarea, Th } from './ui';
+import { sectionLabel } from './pickers';
 
 // ===================================================================== العلامات
 export interface StudentGradesData {
@@ -32,7 +33,7 @@ export function StudentGrades({ studentId }: { studentId: string }) {
   return (
     <DataState {...q}>
       {(d) => {
-        if (!d.enrollment) return <Empty text={tx('الطالب غير مسجل في شعبة خلال السنة الحالية')} />;
+        if (!d.enrollment) return <Empty text={tx('الطالب غير مسجل في مستوى خلال السنة الحالية')} />;
         const r = d.result;
         return (
           <div className="space-y-4">
@@ -41,7 +42,7 @@ export function StudentGrades({ studentId }: { studentId: string }) {
               {d.terms.map((t) => (
                 <StatCard key={t.id} label={tx('معدل {0}', t.name)} value={<span className={scoreColor(r?.termOverall[t.id], d.passMark)}>{fmtNum(r?.termOverall[t.id])}</span>} />
               ))}
-              {d.rank && <StatCard label={tx('الترتيب في الشعبة')} value={d.rank.rank ? `${d.rank.rank} / ${d.rank.of}` : '—'} />}
+              {d.rank && <StatCard label={tx('الترتيب في المستوى')} value={d.rank.rank ? `${d.rank.rank} / ${d.rank.of}` : '—'} />}
             </div>
             {me.role === 'PARENT' && <p className="text-xs text-slate-500">{tx('تظهر هنا العلامات المعتمدة من الإدارة فقط.')}</p>}
             {me.role !== 'PARENT' && <p className="text-xs text-slate-500">{tx('المعدلات تشمل العلامات غير المعتمدة بعد (مسودة/بانتظار الاعتماد).')}</p>}
@@ -441,12 +442,12 @@ export function StudentInfo({ s }: { s: StudentFull }) {
       </Card>
       <div className="space-y-4">
         <Card title={tx('السجل الدراسي')}>
-          {s.enrollments.length === 0 && <p className="text-sm text-slate-400">{tx('غير مسجل في أي شعبة')}</p>}
+          {s.enrollments.length === 0 && <p className="text-sm text-slate-400">{tx('غير مسجل في أي مستوى')}</p>}
           <ul className="space-y-2 text-sm">
             {s.enrollments.map((e) => (
               <li key={e.id} className="flex items-center justify-between">
                 <span>
-                  {e.section.gradeLevel.name} — {e.section.name}
+                  {sectionLabel(e.section)}
                 </span>
                 <span className="flex items-center gap-1 text-xs text-slate-500">
                   {e.year.name} {e.year.isCurrent && <Badge color="brand">{tx('الحالية')}</Badge>} {e.year.status === 'ARCHIVED' && <Badge>{tx('مؤرشفة')}</Badge>}

@@ -30,12 +30,12 @@ export class DashboardService {
       this.prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 8, include: { user: { select: { fullName: true } } } }),
       this.prisma.homework.count({ where: { dueDate: { gte: new Date(), lte: new Date(Date.now() + 7 * 86400000) } } }),
       year
-        ? this.prisma.gradeLevel.findMany({ orderBy: { number: 'asc' }, select: { name: true, stage: true, defaultSections: true, sections: { where: { yearId: year.id }, select: { _count: { select: { enrollments: true } } } } } })
+        ? this.prisma.gradeLevel.findMany({ orderBy: { number: 'asc' }, select: { name: true, stage: true, learningLevel: { select: { age: true } }, sections: { where: { yearId: year.id }, select: { _count: { select: { enrollments: true } } } } } })
         : [],
     ]);
     const pendingCount = await this.prisma.assessment.count({ where: { status: 'SUBMITTED' } });
     const unenrolled = year ? await this.prisma.student.count({ where: { status: 'ACTIVE', enrollments: { none: { yearId: year.id } } } }) : 0;
-    // إجماليات التوزيع: المواد، المواد المقررة على الشعب بلا معلم، المعلمون بلا مواد
+    // إجماليات التوزيع: المواد، المواد المقررة على المستويات بلا معلم، المعلمون بلا مواد
     const [subjects, sectionSubjects, uncovered, teachersWithoutSubjects, linkedSubjects] = await Promise.all([
       this.prisma.subject.count({ where: { isActive: true } }),
       year ? this.prisma.sectionSubject.count({ where: { section: { yearId: year.id } } }) : 0,
@@ -49,7 +49,7 @@ export class DashboardService {
       counts: { students, teachers, guardians, sections, subjects, sectionSubjects, uncovered, subjectsShort, teachersWithoutSubjects, pendingApprovals: pendingCount, todaySessions, todayAbsent, homeworkWeek, unenrolled },
       pending,
       recentAudit,
-      byGrade: byGrade.map((g) => ({ name: g.name, stage: g.stage, defaultSections: g.defaultSections, students: g.sections.reduce((a, s) => a + s._count.enrollments, 0), sections: g.sections.length })),
+      byGrade: byGrade.map((g) => ({ name: g.name, stage: g.stage, age: g.learningLevel?.age ?? null, students: g.sections.reduce((a, s) => a + s._count.enrollments, 0), sections: g.sections.length })),
     };
   }
 

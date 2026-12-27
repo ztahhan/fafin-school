@@ -7,6 +7,7 @@ import { useApi } from '@/lib/hooks';
 import { isoDate } from '@/lib/format';
 import { AttendancePage } from '@/components/attendance-page';
 import { Loading, cn } from '@/components/ui';
+import { sectionLabel } from '@/components/pickers';
 
 interface TodayEntry {
   id: string;
@@ -52,7 +53,7 @@ function Inner() {
                 <div className="font-semibold">
                   {tx('الحصة {0}: {1}', e.periodNo, e.sectionSubject.subject.name)} {e.recorded && <CheckCircle2 className="inline h-4 w-4 text-emerald-600" />}
                 </div>
-                <div className="text-xs text-slate-500">{e.section.gradeLevel.name} — {e.section.name}</div>
+                <div className="text-xs text-slate-500">{sectionLabel(e.section)}</div>
               </button>
             );
           })}

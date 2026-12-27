@@ -14,10 +14,10 @@ export async function JoinForm({ grades, programs, grade, program }: { grades: S
       </div>
       <Row label={t('اسم الطالب')}><input name="studentName" className={input} required maxLength={100} /></Row>
       {!!grades.length && (
-        <Row label={t('الصف')} hint={t('اختياري')}>
+        <Row label={t('عمر الطالب ومستواه')} hint={t('اختياري')}>
           <select name="gradeLevelId" className={input} defaultValue={grades.some((g) => g.id === grade) ? grade : ''}>
             <option value="">{t('لم أحدد بعد')}</option>
-            {grades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            {grades.map((g) => <option key={g.id} value={g.id}>{t(g.age > 10 ? '{0} سنة: {1}' : '{0} سنوات: {1}', g.age, g.name)}</option>)}
           </select>
         </Row>
       )}

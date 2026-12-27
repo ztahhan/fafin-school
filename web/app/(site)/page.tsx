@@ -14,7 +14,7 @@ const MOMENTS = [
 ];
 
 const STEPS = [
-  { title: 'أرسل الطلب', text: 'اسمك ورقمك واسم الطالب وصفّه. لا تحتاج إلى حساب.' },
+  { title: 'أرسل الطلب', text: 'اسمك ورقمك واسم الطالب وعمره. لا تحتاج إلى حساب.' },
   { title: 'نتصل بك', text: 'تتواصل معك الإدارة على رقمك للإجابة عن أسئلتك وإكمال التسجيل.' },
   { title: 'تستلم حسابك', text: 'بعد القبول تعطيك الإدارة اسم مستخدم وكلمة مرور لمتابعة طفلك.' },
 ];
@@ -34,10 +34,10 @@ export default async function HomePage() {
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-6 md:grid-cols-[1.05fr_1fr] md:pb-24 md:pt-10">
           <div>
             <h1 className="font-display text-[clamp(3rem,7.5vw,5.75rem)] font-extrabold leading-[1.08] text-ink">{t('نقطة واحدة تغيّر الحرف')}</h1>
-            <p className="mt-6 max-w-md text-xl leading-relaxed text-ink">{t('وانتباه صغير في وقته يغيّر يوم طفلك. في منصة حرف التعليمية، من الصف الأول حتى الثاني عشر، نتابع التفاصيل معك.')}</p>
+            <p className="mt-6 max-w-md text-xl leading-relaxed text-ink">{t('وانتباه صغير في وقته يغيّر يوم طفلك. في منصة حرف التعليمية، من عمر 4 حتى 12 سنة، نتابع التفاصيل معك.')}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/join" className="site-btn site-btn-lg bg-ink text-white hover:bg-brand-800">{t('سجّل طفلك')}</Link>
-              <Link href="#grades" className="site-btn site-btn-lg bg-white text-ink hover:bg-brand-50">{t('شاهد مواد صفّه')}</Link>
+              <Link href="#grades" className="site-btn site-btn-lg bg-white text-ink hover:bg-brand-50">{t('شاهد مواد عمره')}</Link>
             </div>
           </div>
           <LetterPlay />
@@ -64,7 +64,7 @@ export default async function HomePage() {
         <section id="grades" className="scroll-mt-6">
           <div className="mx-auto max-w-6xl px-5 py-20 md:py-28">
             <h2 className="site-h2">{t('ماذا يدرس طفلك هذا العام؟')}</h2>
-            <p className="mb-12 mt-4 max-w-xl text-lg text-slate-600">{t('اختر الصف لترى مواده وعدد حصصها في الأسبوع، كما هي في الخطة الدراسية الآن.')}</p>
+            <p className="mb-12 mt-4 max-w-xl text-lg text-slate-600">{t('اختر عمر طفلك لترى مستواه ومواده وعدد حصصها في الأسبوع، كما هي في الخطة الدراسية الآن.')}</p>
             <GradeExplorer grades={d.grades} />
           </div>
         </section>

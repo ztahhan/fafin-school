@@ -31,7 +31,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             <p className="mt-4 text-slate-300">{t('نقطة واحدة تغيّر الحرف.')}</p>
           </div>
           <nav className="flex flex-col gap-2.5" aria-label={t('روابط الموقع')}>
-            <Link href="/#grades" className="hover:underline">{t('الصفوف والمواد')}</Link>
+            <Link href="/#grades" className="hover:underline">{t('المستويات والمواد')}</Link>
             <Link href="/join" className="hover:underline">{t('طلب تسجيل')}</Link>
             <Link href="/teach" className="hover:underline">{t('انضم كمعلم')}</Link>
             <Link href="/login" className="hover:underline">{t('دخول المنصة')}</Link>

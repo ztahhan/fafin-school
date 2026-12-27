@@ -12,6 +12,7 @@ import { round, toDateOnly } from '../../common/utils';
 import { AssessmentsModule } from '../assessments/assessments.module';
 import { GradingService } from '../assessments/grading.service';
 import { sendExcel } from './excel';
+import { groupName } from '../../core/levels';
 
 const fmt = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v);
 
@@ -68,11 +69,11 @@ export class ReportsService {
     rows.push({ subject: 'الترتيب', year: t.result?.rank ? `${t.result.rank} من ${t.classSize}` : '—' });
     await this.audit.log({ userId: user.id, action: 'REPORT_EXPORTED', entity: 'Student', entityId: studentId, details: { report: 'transcript' } });
     return sendExcel(res, `كشف-علامات-${t.student.fullName}`, [
-      { name: 'كشف العلامات', title: `كشف علامات الطالب: ${t.student.fullName} (${t.student.studentNumber})`, subtitle: `${t.enrollment?.section.gradeLevel.name ?? ''} - شعبة ${t.enrollment?.section.name ?? ''} — ${t.year?.name ?? ''}`, columns: cols, rows },
+      { name: 'كشف العلامات', title: `كشف علامات الطالب: ${t.student.fullName} (${t.student.studentNumber})`, subtitle: `${t.enrollment ? groupName(t.enrollment.section) : ''} — ${t.year?.name ?? ''}`, columns: cols, rows },
     ]);
   }
 
-  // ------------------------------------------------------------ تقرير الشعبة
+  // ------------------------------------------------------------ تقرير المستوى
   async sectionGrades(user: AuthUser, sectionId: string, approvedOnly: boolean) {
     const section = await this.scope.assertSectionAccess(user, sectionId);
     if (user.role === 'PARENT') throw new ForbiddenException(NO_ACCESS);
@@ -133,8 +134,8 @@ export class ReportsService {
         result: r.passed === null ? '—' : r.passed ? 'ناجح' : 'راسب',
       }));
     const statsRows = d.stats.subjects.map((s) => ({ subject: s.subject, avg: fmt(s.average), pass: s.passRate === null ? '—' : `${s.passRate}%`, max: fmt(s.max), min: fmt(s.min) }));
-    const title = `${d.section.gradeLevel.name} - شعبة ${d.section.name} — ${d.section.year.name}`;
-    return sendExcel(res, `نتائج-${d.section.gradeLevel.name}-${d.section.name}`, [
+    const title = `${groupName(d.section)} — ${d.section.year.name}`;
+    return sendExcel(res, `نتائج-${groupName(d.section)}`, [
       { name: 'النتائج', title: `نتائج ${title}`, columns: cols, rows },
       {
         name: 'إحصائيات المواد',
@@ -181,7 +182,7 @@ export class ReportsService {
         studentId: e.studentId,
         fullName: e.student.fullName,
         studentNumber: e.student.studentNumber,
-        section: `${e.section.gradeLevel.name} - ${e.section.name}`,
+        section: `${groupName(e.section)}`,
         present, absent, late, excused, total,
         rate: total ? round(((present + late) / total) * 100, 1) : null,
       };
@@ -200,7 +201,7 @@ export class ReportsService {
         title: 'تقرير الحضور والغياب',
         subtitle: `من ${d.from.toISOString().slice(0, 10)} إلى ${d.to.toISOString().slice(0, 10)}`,
         columns: [
-          { header: 'رقم الطالب', key: 'studentNumber', width: 12 }, { header: 'الاسم', key: 'fullName', width: 28 }, { header: 'الشعبة', key: 'section', width: 20 },
+          { header: 'رقم الطالب', key: 'studentNumber', width: 12 }, { header: 'الاسم', key: 'fullName', width: 28 }, { header: 'المستوى', key: 'section', width: 20 },
           { header: 'حضور', key: 'present', width: 9 }, { header: 'غياب', key: 'absent', width: 9 }, { header: 'تأخر', key: 'late', width: 9 }, { header: 'مبرر', key: 'excused', width: 9 }, { header: 'نسبة الحضور %', key: 'rate', width: 13 },
         ],
         rows: d.rows,
@@ -232,7 +233,7 @@ export class ReportsService {
           fullName: t.user.fullName,
           specialization: t.specialization,
           assignments: t.assignments.length,
-          classes: t.assignments.map((a) => `${a.sectionSubject.subject.name} (${a.sectionSubject.section.gradeLevel.name}-${a.sectionSubject.section.name})`).join('، '),
+          classes: t.assignments.map((a) => `${a.sectionSubject.subject.name} (${groupName(a.sectionSubject.section)})`).join('، '),
           weeklyPeriods: weekly,
           assessmentsDraft: c('DRAFT'),
           assessmentsSubmitted: c('SUBMITTED'),
@@ -257,7 +258,7 @@ export class ReportsService {
         const vals = r.results.map((x) => x.subjects.find((s) => s.sectionSubjectId === ss.id)?.year).filter((v): v is number => v !== null && v !== undefined);
         const e = bySubject.get(ss.subjectId) ?? { subject: ss.subject.name, values: [], sections: [] };
         e.values.push(...vals);
-        e.sections.push({ section: `${sec.gradeLevel.name} - ${sec.name}`, average: vals.length ? round(vals.reduce((a, b) => a + b, 0) / vals.length) : null, passRate: vals.length ? round((vals.filter((v) => v >= settings.passMark).length / vals.length) * 100, 1) : null });
+        e.sections.push({ section: `${groupName(sec)}`, average: vals.length ? round(vals.reduce((a, b) => a + b, 0) / vals.length) : null, passRate: vals.length ? round((vals.filter((v) => v >= settings.passMark).length / vals.length) * 100, 1) : null });
         bySubject.set(ss.subjectId, e);
       }
     }
@@ -293,7 +294,7 @@ export class ReportsService {
         id: h.id,
         title: h.title,
         subject: h.sectionSubject.subject.name,
-        section: `${h.sectionSubject.section.gradeLevel.name} - ${h.sectionSubject.section.name}`,
+        section: `${groupName(h.sectionSubject.section)}`,
         teacher: h.teacher?.user.fullName ?? '—',
         dueDate: h.dueDate,
         students,
@@ -333,7 +334,7 @@ export class ReportsService {
       guardians,
       pendingApprovals: pending,
       unassignedSubjects: unassigned,
-      sections: sections.map((s) => ({ id: s.id, name: `${s.gradeLevel.name} - ${s.name}`, stage: s.gradeLevel.stage, students: s._count.enrollments, capacity: s.capacity, subjects: s._count.subjects, homeroom: s.homeroomTeacher?.user.fullName ?? null })),
+      sections: sections.map((s) => ({ id: s.id, name: `${groupName(s)}`, students: s._count.enrollments, capacity: s.capacity, subjects: s._count.subjects, homeroom: s.homeroomTeacher?.user.fullName ?? null })),
       topAbsentees: absentees.map((a) => ({ studentId: a.studentId, fullName: absStudents.find((s) => s.id === a.studentId)?.fullName, absences: a._count })),
     };
   }
@@ -371,7 +372,7 @@ export class ReportsController {
       columns: [
         { header: 'الأستاذ', key: 'fullName', width: 24 }, { header: 'الاختصاص', key: 'specialization' }, { header: 'عدد الإسنادات', key: 'assignments', width: 12 }, { header: 'حصص أسبوعية', key: 'weeklyPeriods', width: 12 },
         { header: 'تقييمات مسودة', key: 'assessmentsDraft', width: 12 }, { header: 'بانتظار الاعتماد', key: 'assessmentsSubmitted', width: 14 }, { header: 'معتمدة', key: 'assessmentsApproved', width: 10 },
-        { header: 'الواجبات', key: 'homework', width: 10 }, { header: 'جلسات حضور', key: 'attendanceSessions', width: 12 }, { header: 'متوسط علامات الطلاب %', key: 'studentsAverage', width: 18 }, { header: 'المواد والشعب', key: 'classes', width: 50 },
+        { header: 'الواجبات', key: 'homework', width: 10 }, { header: 'جلسات حضور', key: 'attendanceSessions', width: 12 }, { header: 'متوسط علامات الطلاب %', key: 'studentsAverage', width: 18 }, { header: 'المواد والمستويات', key: 'classes', width: 50 },
       ],
       rows,
     }]);
@@ -397,7 +398,7 @@ export class ReportsController {
     return sendExcel(res, 'تقرير-الواجبات', [{
       name: 'الواجبات', title: 'تقرير الواجبات',
       columns: [
-        { header: 'الواجب', key: 'title', width: 28 }, { header: 'المادة', key: 'subject' }, { header: 'الشعبة', key: 'section', width: 20 }, { header: 'الأستاذ', key: 'teacher', width: 20 },
+        { header: 'الواجب', key: 'title', width: 28 }, { header: 'المادة', key: 'subject' }, { header: 'المستوى', key: 'section', width: 20 }, { header: 'الأستاذ', key: 'teacher', width: 20 },
         { header: 'موعد التسليم', key: 'due', width: 14 }, { header: 'الطلاب', key: 'students', width: 9 }, { header: 'سلّموا', key: 'submitted', width: 9 }, { header: 'متأخر', key: 'late', width: 9 }, { header: 'لم يسلّم', key: 'missing', width: 9 }, { header: 'نسبة الإنجاز %', key: 'completion', width: 13 },
       ],
       rows: rows.map((r) => ({ ...r, due: new Date(r.dueDate).toISOString().slice(0, 10) })),
@@ -410,7 +411,7 @@ export class ReportsController {
     if (format !== 'xlsx') return d;
     if (!hasPermission(u, 'reports.export')) throw new ForbiddenException('ليس لديك صلاحية تصدير التقارير');
     return sendExcel(res, 'التقرير-الإداري', [
-      { name: 'الشعب', title: `التقرير الإداري — ${d.year.name}`, columns: [{ header: 'الشعبة', key: 'name', width: 22 }, { header: 'الطلاب', key: 'students' }, { header: 'السعة', key: 'capacity' }, { header: 'المواد', key: 'subjects' }, { header: 'مربي الصف', key: 'homeroom', width: 22 }], rows: d.sections },
+      { name: 'المستويات', title: `التقرير الإداري — ${d.year.name}`, columns: [{ header: 'المستوى', key: 'name', width: 22 }, { header: 'الطلاب', key: 'students' }, { header: 'السعة', key: 'capacity' }, { header: 'المواد', key: 'subjects' }, { header: 'مشرف المستوى', key: 'homeroom', width: 22 }], rows: d.sections },
       { name: 'الأكثر غياباً', title: 'الطلاب الأكثر غياباً', columns: [{ header: 'الطالب', key: 'fullName', width: 28 }, { header: 'عدد الغيابات', key: 'absences' }], rows: d.topAbsentees },
     ]);
   }

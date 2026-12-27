@@ -13,6 +13,7 @@ import { PhoneText } from './phone';
 import { StudentLearning } from './learning/student';
 import { StudentQuran } from './learning/quran';
 import { Button, Card, DataState, PageHeader, Tabs } from './ui';
+import { sectionLabel } from './pickers';
 
 /** ملف الطالب للأستاذ (ضمن نطاقه) ولولي الأمر (لأبنائه فقط) — الخادم يفرض النطاق */
 export function StudentProfile({ id, back }: { id: string; back: string }) {
@@ -36,7 +37,7 @@ export function StudentProfile({ id, back }: { id: string; back: string }) {
         const current = s.enrollments.find((e) => e.year.isCurrent);
         return (
           <div className="space-y-4">
-            <PageHeader back={back} title={s.fullName} subtitle={`${s.studentNumber}${current ? ` · ${current.section.gradeLevel.name} — ${current.section.name}` : ''}`} />
+            <PageHeader back={back} title={s.fullName} subtitle={`${s.studentNumber}${current ? ` · ${sectionLabel(current.section)}` : ''}`} />
             <Tabs tabs={tabs} value={tab} onChange={setTab} />
             {tab === 'info' && (
               <div className="grid gap-4 lg:grid-cols-3">

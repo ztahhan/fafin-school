@@ -2,7 +2,6 @@ import { clientLang, tx } from './i18n';
 export const ROLE_LABELS: Record<string, string> = { ADMIN: tx('الإدارة'), TEACHER: tx('أستاذ'), PARENT: tx('ولي أمر') };
 export const GENDER_LABELS: Record<string, string> = { MALE: tx('ذكر'), FEMALE: tx('أنثى') };
 export const STUDENT_STATUS: Record<string, string> = { ACTIVE: tx('فعّال'), ARCHIVED: tx('مؤرشف'), TRANSFERRED: tx('منقول'), GRADUATED: tx('متخرج') };
-export const STAGE_LABELS: Record<string, string> = { CYCLE1: tx('الحلقة الأولى'), CYCLE2: tx('الحلقة الثانية') };
 export const ASSESSMENT_TYPES: Record<string, string> = {
   QUIZ: tx('اختبار قصير'),
   ORAL: tx('شفهي'),
@@ -16,7 +15,7 @@ export const ASSESSMENT_STATUS: Record<string, string> = { DRAFT: tx('مسودة
 export const ATTENDANCE_LABELS: Record<string, string> = { PRESENT: tx('حاضر'), ABSENT: tx('غائب'), LATE: tx('متأخر'), EXCUSED: tx('غياب مبرر') };
 export const HOMEWORK_STATUS: Record<string, string> = { PENDING: tx('لم يُحدد'), SUBMITTED: tx('سلّم'), LATE: tx('سلّم متأخراً'), MISSING: tx('لم يسلّم') };
 export const NOTE_CATEGORIES: Record<string, string> = { ACADEMIC: tx('أكاديمية'), BEHAVIOR: tx('سلوكية'), POSITIVE: tx('إيجابية'), HEALTH: tx('صحية'), GENERAL: tx('عامة') };
-export const AUDIENCE_LABELS: Record<string, string> = { ALL: tx('الجميع'), TEACHERS: tx('الأساتذة'), PARENTS: tx('أولياء الأمور'), GRADE: tx('صف محدد'), SECTION: tx('شعبة محددة') };
+export const AUDIENCE_LABELS: Record<string, string> = { ALL: tx('الجميع'), TEACHERS: tx('الأساتذة'), PARENTS: tx('أولياء الأمور'), GRADE: tx('مستوى محدد'), SECTION: tx('مستوى محدد') };
 export const DAY_NAMES = [tx('الأحد'), tx('الاثنين'), tx('الثلاثاء'), tx('الأربعاء'), tx('الخميس'), tx('الجمعة'), tx('السبت')];
 
 export const AUDIT_ACTIONS: Record<string, string> = {
@@ -41,28 +40,29 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   TERM_SET_CURRENT: tx('تعيين الفصل الحالي'),
   TERM_DELETED: tx('حذف فصل'),
   PERIODS_UPDATED: tx('تعديل جدول الحصص'),
-  GRADE_LEVEL_UPDATED: tx('تعديل صف'),
-  CURRICULUM_UPDATED: tx('تعديل منهاج صف'),
+  GRADE_LEVEL_UPDATED: tx('تعديل مستوى'),
+  CURRICULUM_UPDATED: tx('تعديل خطة مستوى'),
+  LEVELS_REPLACED_GRADES: tx('اعتماد المستويات بدل الصفوف والشعب'),
   SUBJECT_CREATED: tx('إضافة مادة'),
   SUBJECT_UPDATED: tx('تعديل مادة'),
   SUBJECT_DELETED: tx('حذف مادة'),
   SUBJECT_DEACTIVATED: tx('إيقاف مادة'),
-  SECTION_CREATED: tx('إنشاء شعبة'),
-  SECTION_COUNT_CHANGED: tx('تعديل عدد شعب صف'),
-  SECTION_DISTRIBUTION_APPLIED: tx('تطبيق توزيع الشعب'),
+  SECTION_CREATED: tx('إنشاء مجموعة مستوى'),
+  SECTION_COUNT_CHANGED: tx('تعديل توزيع الطلاب'),
+  SECTION_DISTRIBUTION_APPLIED: tx('تعديل توزيع الطلاب'),
   SUBJECT_TEACHERS_UPDATED: tx('تعديل معلمي مادة'),
   TEACHER_TASKS_ASSIGNED: tx('توزيع مهام على معلم'),
   ASSIGNMENT_UPDATED: tx('تعديل إسناد'),
-  SUBJECT_GRADES_UPDATED: tx('تعديل صفوف مادة'),
-  SUBJECT_SECTIONS_UPDATED: tx('تعديل شعب مادة'),
+  SUBJECT_GRADES_UPDATED: tx('تعديل مستويات مادة'),
+  SUBJECT_SECTIONS_UPDATED: tx('تعديل مستويات مادة'),
   TEACHER_SUBJECTS_UPDATED: tx('تعديل مواد معلم'),
-  SECTION_UPDATED: tx('تعديل شعبة'),
-  SECTION_DELETED: tx('حذف شعبة'),
-  SECTION_SUBJECT_ADDED: tx('إضافة مادة لشعبة'),
-  SECTION_SUBJECT_UPDATED: tx('تعديل مادة شعبة'),
-  SECTION_SUBJECT_REMOVED: tx('إزالة مادة من شعبة'),
-  SECTION_SUBJECTS_SYNCED: tx('مزامنة مواد الشعبة'),
-  STUDENTS_ENROLLED: tx('تسجيل طلاب في شعبة'),
+  SECTION_UPDATED: tx('تعديل مستوى'),
+  SECTION_DELETED: tx('حذف مجموعة مستوى'),
+  SECTION_SUBJECT_ADDED: tx('إضافة مادة لمستوى'),
+  SECTION_SUBJECT_UPDATED: tx('تعديل مادة مستوى'),
+  SECTION_SUBJECT_REMOVED: tx('إزالة مادة من مستوى'),
+  SECTION_SUBJECTS_SYNCED: tx('مزامنة مواد المستوى'),
+  STUDENTS_ENROLLED: tx('تسجيل طلاب في مستوى'),
   TEACHER_ASSIGNED: tx('إسناد أستاذ'),
   TEACHER_UNASSIGNED: tx('إلغاء إسناد أستاذ'),
   STUDENT_CREATED: tx('إضافة طالب'),

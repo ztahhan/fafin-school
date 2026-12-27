@@ -13,6 +13,7 @@ import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { toDateOnly } from '../../common/utils';
 import { FilesModule, FilesService, MEDIA_LIMIT } from '../files/files.module';
+import { syncLevelsAndGroups } from '../../core/levels';
 
 const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 /** قائمة نصوص قصيرة: تُحذف الأسطر الفارغة */
@@ -215,19 +216,28 @@ export class CurriculumService {
   async updateStage(u: AuthUser, id: string, d: StageDto) {
     this.checkAges(d);
     const s = await this.prisma.ageStage.update({ where: { id }, data: { ...d, goals: d.goals ?? undefined } });
+    await this.prisma.$transaction(syncLevelsAndGroups);
     await this.audit.log({ userId: u.id, action: 'CURRICULUM_UPDATE', entity: 'AgeStage', entityId: id, details: { name: s.name } });
     return s;
   }
 
   async createLevel(u: AuthUser, d: LevelDto) {
     const last = await this.prisma.learningLevel.aggregate({ _max: { order: true } });
-    const l = await this.prisma.learningLevel.create({ data: { ...d, order: (last._max.order ?? 0) + 1 } });
+    const l = await this.prisma.$transaction(async (tx) => {
+      const level = await tx.learningLevel.create({ data: { ...d, order: (last._max.order ?? 0) + 1 } });
+      await syncLevelsAndGroups(tx);
+      return level;
+    });
     await this.audit.log({ userId: u.id, action: 'CURRICULUM_CREATE', entity: 'LearningLevel', entityId: l.id, details: { name: l.name } });
     return l;
   }
 
   async updateLevel(u: AuthUser, id: string, d: LevelDto) {
-    const l = await this.prisma.learningLevel.update({ where: { id }, data: d });
+    const l = await this.prisma.$transaction(async (tx) => {
+      const level = await tx.learningLevel.update({ where: { id }, data: d });
+      await syncLevelsAndGroups(tx);
+      return level;
+    });
     await this.audit.log({ userId: u.id, action: 'CURRICULUM_UPDATE', entity: 'LearningLevel', entityId: id, details: { name: l.name } });
     return l;
   }
@@ -236,7 +246,15 @@ export class CurriculumService {
   async remove(u: AuthUser, entity: 'AgeStage' | 'LearningLevel' | 'CurriculumUnit' | 'Lesson' | 'Quiz' | 'WeeklyChallenge', id: string) {
     const p = this.prisma;
     if (entity === 'AgeStage') await p.ageStage.delete({ where: { id } });
-    if (entity === 'LearningLevel') await p.learningLevel.delete({ where: { id } });
+    if (entity === 'LearningLevel') {
+      const inUse = await p.section.count({ where: { gradeLevel: { learningLevelId: id }, OR: [{ enrollments: { some: {} } }, { attendance: { some: {} } }, { subjects: { some: { OR: [{ assessments: { some: {} } }, { homework: { some: {} } }] } } }] } });
+      if (inUse) throw new ConflictException('في هذا المستوى طلاب أو علامات أو حضور، فلا يمكن حذفه. أخفِه بدلاً من ذلك');
+      await p.$transaction([
+        p.section.deleteMany({ where: { gradeLevel: { learningLevelId: id } } }),
+        p.gradeLevel.deleteMany({ where: { learningLevelId: id } }),
+        p.learningLevel.delete({ where: { id } }),
+      ]);
+    }
     if (entity === 'WeeklyChallenge') await p.weeklyChallenge.delete({ where: { id } });
     if (entity === 'Quiz') await p.quiz.delete({ where: { id } });
     if (entity === 'CurriculumUnit' || entity === 'Lesson') {
@@ -531,6 +549,7 @@ export class CurriculumService {
         ...d.ids.map((id, i) => p.learningLevel.update({ where: { id }, data: { order: -(i + 1) } })),
         ...d.ids.map((id, i) => p.learningLevel.update({ where: { id }, data: { order: i + 1 } })),
       ]);
+      await p.$transaction(syncLevelsAndGroups);
     } else {
       await p.$transaction(
         d.ids.map((id, order) => {

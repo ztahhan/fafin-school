@@ -8,7 +8,7 @@ import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { ASSESSMENT_STATUS, ASSESSMENT_TYPES, AUDIT_ACTIONS, fmtDate, fmtDateTime, fmtNum, isoDate } from '@/lib/format';
 import { useFeedback } from './feedback';
-import { useYears } from './pickers';
+import { useYears, sectionLabel } from './pickers';
 import { Badge, Button, Card, Checkbox, DataState, Field, Input, Loading, Modal, PageHeader, Select, StatCard, Table, Td, Th, cn } from './ui';
 
 export const statusColor = (s: string) => (s === 'APPROVED' ? 'green' : s === 'SUBMITTED' ? 'amber' : 'gray') as 'green' | 'amber' | 'gray';
@@ -146,7 +146,7 @@ export function AssessmentEditor({ id, backHref }: { id: string; backHref: strin
       <PageHeader
         back={backHref}
         title={a.title}
-        subtitle={`${a.sectionSubject.subject.name} — ${a.sectionSubject.section.gradeLevel.name} ${a.sectionSubject.section.name} — ${a.term.name}`}
+        subtitle={`${a.sectionSubject.subject.name} — ${sectionLabel(a.sectionSubject.section)} — ${a.term.name}`}
         actions={
           <>
             <Badge color={statusColor(a.status)}>{ASSESSMENT_STATUS[a.status]}</Badge>
@@ -363,7 +363,7 @@ export function AssessmentForm({ initial, options, onClose, onSaved, defaultSS }
     >
       <div className="grid gap-3 sm:grid-cols-2">
         {!initial?.id && options && (
-          <Field label={tx('المادة والشعبة')} required className="sm:col-span-2">
+          <Field label={tx('المادة والمستوى')} required className="sm:col-span-2">
             <Select value={f.sectionSubjectId} onChange={(e) => setF({ ...f, sectionSubjectId: e.target.value })} placeholder={tx('اختر')} options={options.map((o) => ({ value: o.id, label: o.label }))} />
           </Field>
         )}
@@ -392,7 +392,7 @@ export function AssessmentForm({ initial, options, onClose, onSaved, defaultSS }
   );
 }
 
-/** سجل العلامات لمادة في شعبة */
+/** سجل العلامات لمادة في مستوى */
 export function Gradebook({ sectionSubjectId, assessmentHref }: { sectionSubjectId: string; assessmentHref: (id: string) => string }) {
   const q = useApi<{
     sectionSubject: { subject: { name: string }; section: { name: string; gradeLevel: { name: string } } };
@@ -405,7 +405,7 @@ export function Gradebook({ sectionSubjectId, assessmentHref }: { sectionSubject
   return (
     <DataState {...q}>
       {(d) => (
-        <Card padded={false} title={tx('سجل العلامات — {0} ({1} {2})', d.sectionSubject.subject.name, d.sectionSubject.section.gradeLevel.name, d.sectionSubject.section.name)}>
+        <Card padded={false} title={tx('سجل العلامات — {0} ({1})', d.sectionSubject.subject.name, sectionLabel(d.sectionSubject.section))}>
           <Table>
             <thead>
               <tr>

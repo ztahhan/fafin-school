@@ -68,9 +68,10 @@ export class SiteService {
     const [s, grades, programs] = await Promise.all([
       this.prisma.schoolSettings.findUnique({ where: { id: 1 }, select: { schoolName: true, address: true, phone: true, email: true, whatsapp: true } }),
       this.prisma.gradeLevel.findMany({
+        where: { learningLevel: { isActive: true } },
         orderBy: { number: 'asc' },
         select: {
-          id: true, number: true, name: true, stage: true,
+          id: true, number: true, name: true, learningLevel: { select: { age: true, stage: { select: { name: true, minAge: true, maxAge: true } } } },
           subjects: { where: { subject: { isActive: true } }, orderBy: { weeklyPeriods: 'desc' }, select: { weeklyPeriods: true, subject: { select: { name: true } } } },
         },
       }),
@@ -78,7 +79,7 @@ export class SiteService {
     ]);
     return {
       school: s ?? { schoolName: 'منصة حرف التعليمية', address: null, phone: null, email: null, whatsapp: null },
-      grades: grades.map((g) => ({ ...g, subjects: g.subjects.map((x) => ({ name: x.subject.name, weeklyPeriods: x.weeklyPeriods })) })),
+      grades: grades.map(({ learningLevel: l, ...g }) => ({ ...g, age: l!.age, stage: l!.stage, subjects: g.subjects.map((x) => ({ name: x.subject.name, weeklyPeriods: x.weeklyPeriods })) })),
       programs,
     };
   }
@@ -92,7 +93,7 @@ export class SiteService {
       where: { phone: data.phone, studentName: data.studentName, programId: data.programId ?? null, status: 'NEW', createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } },
     });
     if (same) return done;
-    if (data.gradeLevelId && !(await this.prisma.gradeLevel.count({ where: { id: data.gradeLevelId } }))) throw new NotFoundException('الصف المختار غير موجود');
+    if (data.gradeLevelId && !(await this.prisma.gradeLevel.count({ where: { id: data.gradeLevelId } }))) throw new NotFoundException('المستوى المختار غير موجود');
     if (data.programId && !(await this.prisma.program.count({ where: { id: data.programId, isPublished: true } }))) throw new NotFoundException('الدورة المختارة لم تعد متاحة');
     await this.prisma.inquiry.create({ data });
     await this.notify.notify(await this.notify.adminUserIds(), {

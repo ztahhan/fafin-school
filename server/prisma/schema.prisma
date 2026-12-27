@@ -157,18 +157,18 @@ model PeriodSlot {
 // الصفوف والشعب والمواد
 // ---------------------------------------------------------------
 
-enum Stage {
-  CYCLE1 // الحلقة الأولى
-  CYCLE2 // الحلقة الثانية
-}
-
+/// المستوى التعليمي في الجانب الإداري (الطلاب، المعلمون، الجدول، العلامات). يتبع LearningLevel ويُزامَن معه
 model GradeLevel {
   id              String         @id @default(uuid())
+  /// ترتيب المستوى
   number          Int            @unique
   name            String
-  stage           Stage
-  /// عدد الشعب المعتمد للصف (يُطبَّق على السنة الدراسية من صفحة الصفوف والشعب)
-  defaultSections Int            @default(2)
+  /// رمز المرحلة العمرية (AgeStage.code)
+  stage           String
+  learningLevelId String?        @unique
+  learningLevel   LearningLevel? @relation(fields: [learningLevelId], references: [id], onDelete: Restrict)
+  /// غير مستخدم منذ إلغاء الشعب
+  defaultSections Int            @default(1)
   sections        Section[]
   subjects        GradeSubject[]
   announcements   Announcement[]
@@ -219,14 +219,15 @@ model GradeSubject {
   @@unique([gradeLevelId, subjectId])
 }
 
+/// طلاب المستوى في سنة دراسية: مجموعة واحدة بلا اسم لكل مستوى، تُنشأ تلقائياً
 model Section {
   id                String              @id @default(uuid())
   yearId            String
   year              AcademicYear        @relation(fields: [yearId], references: [id], onDelete: Restrict)
   gradeLevelId      String
   gradeLevel        GradeLevel          @relation(fields: [gradeLevelId], references: [id], onDelete: Restrict)
-  name              String
-  capacity          Int                 @default(35)
+  name              String              @default("")
+  capacity          Int                 @default(200)
   room              String?
   homeroomTeacherId String?
   homeroomTeacher   Teacher?            @relation("Homeroom", fields: [homeroomTeacherId], references: [id], onDelete: SetNull)
@@ -768,6 +769,7 @@ model LearningLevel {
   /// الترتيب العام عبر المراحل، وعليه يُبنى الانتقال بين المستويات
   order         Int                   @unique
   isActive      Boolean               @default(true)
+  gradeLevel    GradeLevel?
   units         CurriculumUnit[]
   studentLevels StudentSubjectLevel[]
   questions     Question[]

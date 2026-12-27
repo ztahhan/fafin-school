@@ -145,7 +145,7 @@ export class PeopleService {
     return { message: archive ? 'تمت أرشفة الأستاذ وإيقاف حسابه مع الاحتفاظ بكل بياناته' : 'تمت استعادة الأستاذ وتفعيل حسابه' };
   }
 
-  /** المواد والشعب المسندة للأستاذ الحالي */
+  /** المواد والمستويات المسندة للأستاذ الحالي */
   async myTeaching(user: AuthUser) {
     const yearId = await this.scope.resolveYearId();
     const ss = await this.prisma.sectionSubject.findMany({
@@ -237,7 +237,7 @@ export class PeopleService {
     return { message: 'تم فك ارتباط الطالب بولي الأمر' };
   }
 
-  /** أبناء ولي الأمر الحالي مع شعبهم */
+  /** أبناء ولي الأمر الحالي مع مستوياتهم */
   async myChildren(user: AuthUser) {
     const yearId = await this.scope.resolveYearId().catch(() => undefined);
     const rows = await this.prisma.studentGuardian.findMany({

@@ -27,7 +27,9 @@ export interface Year {
   _count?: { sections: number; enrollments: number };
 }
 
-export const sectionLabel = (s: { name: string; gradeLevel: { name: string } }) => `${s.gradeLevel.name} — ${s.name}`;
+/** مجموعة إضافية في المستوى نفسه (من بيانات قديمة)؛ المجموعة الأصلية بلا اسم */
+export const groupLabel = (name: string) => tx('مجموعة {0}', name);
+export const sectionLabel = (s: { name: string; gradeLevel: { name: string } }) => (s.name ? `${s.gradeLevel.name} — ${groupLabel(s.name)}` : s.gradeLevel.name);
 
 export function useSections(yearId?: string) {
   return useApi<SectionLite[]>(`/sections${qs({ yearId })}`);
@@ -40,7 +42,7 @@ export function useCurrentYear() {
   return data?.find((y) => y.isCurrent) ?? null;
 }
 
-export function SectionSelect({ value, onChange, placeholder = tx('اختر الشعبة'), yearId, className }: { value: string; onChange: (id: string) => void; placeholder?: string; yearId?: string; className?: string }) {
+export function SectionSelect({ value, onChange, placeholder = tx('اختر المستوى'), yearId, className }: { value: string; onChange: (id: string) => void; placeholder?: string; yearId?: string; className?: string }) {
   const { data } = useSections(yearId);
   return <Select className={className} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} options={(data ?? []).map((s) => ({ value: s.id, label: sectionLabel(s) }))} />;
 }
@@ -92,7 +94,7 @@ export function StudentPicker({ onPick, exclude = [], placeholder = tx('ابحث
               >
                 <span>{h.fullName}</span>
                 <span className="text-xs text-slate-400">
-                  {h.studentNumber} {h.section ? `· ${h.section.gradeLevel.name} ${h.section.name}` : ''}
+                  {h.studentNumber} {h.section ? `· ${sectionLabel(h.section)}` : ''}
                 </span>
               </button>
             ))}

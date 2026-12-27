@@ -8,7 +8,7 @@ import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { DAY_NAMES } from '@/lib/format';
 import { useFeedback } from '@/components/feedback';
-import { SectionSelect } from '@/components/pickers';
+import { SectionSelect, sectionLabel } from '@/components/pickers';
 import { useTeacherOptions } from '@/components/section-form';
 import { TimetableGrid, TTData, TTEntry } from '@/components/timetable';
 import { Button, Card, DataState, Field, Input, Loading, Modal, PageHeader, Select } from '@/components/ui';
@@ -40,7 +40,7 @@ function Timetable() {
     <div>
       <PageHeader
         title={tx('الجدول الدراسي')}
-        subtitle={tx('يمنع النظام تعارض الحصص للأستاذ أو للشعبة في نفس اليوم والحصة')}
+        subtitle={tx('يمنع النظام تعارض الحصص للأستاذ أو للمستوى في نفس اليوم والحصة')}
         actions={
           <Button variant="secondary" onClick={() => window.print()}>
             <Printer className="h-4 w-4" /> {tx('طباعة')}
@@ -48,7 +48,7 @@ function Timetable() {
         }
       />
       <div className="no-print mb-4 flex flex-wrap items-center gap-3">
-        <Select className="w-40" value={mode} onChange={(e) => setMode(e.target.value as 'section' | 'teacher')} options={[{ value: 'section', label: tx('جدول شعبة') }, { value: 'teacher', label: tx('جدول أستاذ') }]} />
+        <Select className="w-40" value={mode} onChange={(e) => setMode(e.target.value as 'section' | 'teacher')} options={[{ value: 'section', label: tx('جدول مستوى') }, { value: 'teacher', label: tx('جدول أستاذ') }]} />
         {mode === 'section' ? (
           <SectionSelect className="w-60" value={sectionId} onChange={setSectionId} />
         ) : (
@@ -59,7 +59,7 @@ function Timetable() {
       {mode === 'teacher' && teacherId && <TeacherTimetable key={teacherId} teacherId={teacherId} title={teachers.find((t) => t.value === teacherId)?.label ?? ''} />}
       {((mode === 'section' && !sectionId) || (mode === 'teacher' && !teacherId)) && (
         <Card>
-          <p className="text-sm text-slate-500">{tx('اختر {0} لعرض الجدول.', mode === 'section' ? tx('شعبة') : tx('أستاذاً'))}</p>
+          <p className="text-sm text-slate-500">{tx('اختر {0} لعرض الجدول.', mode === 'section' ? tx('مستوى') : tx('أستاذاً'))}</p>
         </Card>
       )}
     </div>
@@ -90,7 +90,7 @@ function SectionTimetable({ sectionId, manage }: { sectionId: string; manage: bo
     <DataState {...tt}>
       {(data) => (
         <div className="print-area space-y-4">
-          <Card title={sec.data ? tx('جدول {0} — {1}', sec.data.gradeLevel.name, sec.data.name) : tx('جدول الشعبة')}>
+          <Card title={sec.data ? tx('جدول {0}', sectionLabel(sec.data)) : tx('جدول المستوى')}>
             <TimetableGrid data={data} mode="section" onAdd={writable ? (day, period) => setSlot({ day, period }) : undefined} onDelete={writable ? del : undefined} />
           </Card>
           {sec.data && (
@@ -155,7 +155,7 @@ function AddEntry({ section, slot, onClose, onSaved }: { section: SectionFull; s
   return (
     <Modal open onClose={onClose} title={tx('إضافة حصة — {0}، الحصة {1}', DAY_NAMES[slot.day], slot.period)} footer={<><Button onClick={save} loading={saving} disabled={!ssId}>{tx('إضافة')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="space-y-3">
-        {assigned.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{tx('لا توجد مواد مسندة لأساتذة في هذه الشعبة. أسند الأساتذة أولاً من صفحة توزيع الأساتذة.')}</p>}
+        {assigned.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{tx('لا توجد مواد مسندة لأساتذة في هذا المستوى. أسند الأساتذة أولاً من صفحة توزيع الأساتذة.')}</p>}
         <Field label={tx('المادة')} required hint={tx('تظهر فقط المواد المسندة إلى أستاذ')}>
           <Select
             value={ssId}

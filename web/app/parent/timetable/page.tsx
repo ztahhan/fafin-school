@@ -9,7 +9,7 @@ export default function ParentTimetablePage() {
   const [child, setChild] = useState('');
   return (
     <div>
-      <PageHeader title={tx('الجدول الدراسي')} subtitle={tx('الجدول الأسبوعي لشعبة ابنك')} />
+      <PageHeader title={tx('الجدول الدراسي')} subtitle={tx('الجدول الأسبوعي لمستوى ابنك')} />
       <ChildTabs value={child} onChange={setChild} />
       {child && <ChildTimetable studentId={child} />}
     </div>

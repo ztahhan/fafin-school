@@ -66,7 +66,7 @@ export function UserPermissionsModal({ userId, onClose }: { userId: string; onCl
       <DataState {...q}>
         {(u) => (
           <div className="max-h-[60vh] overflow-y-auto">
-            <p className="mb-3 text-sm text-slate-500">{tx('الافتراضي يتبع صلاحيات الدور. يمكن منح صلاحية إضافية أو سحب صلاحية لهذا المستخدم فقط. نطاق البيانات (الشعب والأبناء) يبقى مطبقاً دائماً.')}</p>
+            <p className="mb-3 text-sm text-slate-500">{tx('الافتراضي يتبع صلاحيات الدور. يمكن منح صلاحية إضافية أو سحب صلاحية لهذا المستخدم فقط. نطاق البيانات (المستويات والأبناء) يبقى مطبقاً دائماً.')}</p>
             <Table>
               <thead>
                 <tr>

@@ -13,7 +13,7 @@ export function SiteHeader({ hasPrograms }: { hasPrograms: boolean }) {
   const pathname = usePathname();
   const links = [
     { href: '/#follow', label: t('متابعة الأهل') },
-    { href: '/#grades', label: t('الصفوف والمواد') },
+    { href: '/#grades', label: t('المستويات والمواد') },
     ...(hasPrograms ? [{ href: '/programs', label: t('الدورات') }] : []),
     { href: '/#faq', label: t('أسئلة شائعة') },
   ];

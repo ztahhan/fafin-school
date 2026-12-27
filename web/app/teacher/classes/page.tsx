@@ -4,21 +4,22 @@ import Link from 'next/link';
 import { Star, Users } from 'lucide-react';
 import { useMyTeaching } from '@/components/teaching';
 import { Badge, Card, DataState, Empty, PageHeader } from '@/components/ui';
+import { sectionLabel } from '@/components/pickers';
 
 export default function TeacherClassesPage() {
   const q = useMyTeaching();
   return (
     <div>
-      <PageHeader title={tx('صفوفي وموادي')} subtitle={tx('المواد والشعب المسندة إليك في السنة الحالية')} />
+      <PageHeader title={tx('مستوياتي وموادي')} subtitle={tx('المواد والمستويات المسندة إليك في السنة الحالية')} />
       <DataState {...q}>
         {(t) => (
           <div className="space-y-5">
             {t.homeroom.length > 0 && (
-              <Card title={<span className="flex items-center gap-2"><Star className="h-4 w-4 text-amber-500" /> {tx('أنت مربي صف')}</span>}>
+              <Card title={<span className="flex items-center gap-2"><Star className="h-4 w-4 text-amber-500" /> {tx('أنت مشرف مستوى')}</span>}>
                 <div className="flex flex-wrap gap-2">
                   {t.homeroom.map((h) => (
                     <Link key={h.id} href={`/teacher/students?section=${h.id}`} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-900 hover:bg-amber-100">
-                      {h.gradeLevel.name} — {h.name}
+                      {sectionLabel(h)}
                     </Link>
                   ))}
                 </div>
@@ -34,7 +35,7 @@ export default function TeacherClassesPage() {
                       <div className="text-lg font-bold text-slate-800 group-hover:text-brand-700">{s.subject.name}</div>
                       <Badge color="brand">{tx('{0} حصص/أسبوع', s.weeklyPeriods)}</Badge>
                     </div>
-                    <div className="text-sm text-slate-600">{tx('{0} — الشعبة {1}', s.section.gradeLevel.name, s.section.name)}</div>
+                    <div className="text-sm text-slate-600">{sectionLabel(s.section)}</div>
                     <div className="mt-3 flex items-center gap-1 text-xs text-slate-500">
                       <Users className="h-3.5 w-3.5" /> {tx('{0} طالب · المعامل {1}', s.section._count.enrollments, s.coefficient)}
                     </div>

@@ -8,6 +8,7 @@ import { isoDate } from '@/lib/format';
 import { AssessmentForm, Gradebook } from '@/components/assessments';
 import { teachingOptions, useMyTeaching } from '@/components/teaching';
 import { Button, Card, DataState, LinkButton, PageHeader } from '@/components/ui';
+import { sectionLabel } from '@/components/pickers';
 
 export default function TeacherClassPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -24,7 +25,7 @@ export default function TeacherClassPage({ params }: { params: Promise<{ id: str
           <div className="space-y-4">
             <PageHeader
               back="/teacher/classes"
-              title={`${ss.subject.name} — ${ss.section.gradeLevel.name} ${ss.section.name}`}
+              title={`${ss.subject.name} — ${sectionLabel(ss.section)}`}
               subtitle={tx('{0} طالب · {1} حصص أسبوعياً · المعامل {2}', ss.section._count.enrollments, ss.weeklyPeriods, ss.coefficient)}
               actions={
                 <>

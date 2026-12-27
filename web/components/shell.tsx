@@ -49,7 +49,7 @@ const NAV: Record<Role, NavGroup[]> = {
     {
       title: tx('الشؤون الأكاديمية'),
       items: [
-        { href: '/admin/classes', label: tx('الصفوف والشعب'), icon: I(Layers), perm: 'classes.view' },
+        { href: '/admin/classes', label: tx('المراحل والمستويات'), icon: I(Layers), perm: 'classes.view' },
         { href: '/admin/subjects', label: tx('المواد الدراسية'), icon: I(BookOpen), perm: 'subjects.manage' },
         { href: '/admin/timetable', label: tx('الجدول الدراسي'), icon: I(CalendarDays), perm: 'timetable.view' },
       ],
@@ -95,7 +95,7 @@ const NAV: Record<Role, NavGroup[]> = {
     {
       items: [
         { href: '/teacher', label: tx('لوحة التحكم'), icon: I(Home) },
-        { href: '/teacher/classes', label: tx('صفوفي وموادي'), icon: I(Layers), perm: 'classes.view' },
+        { href: '/teacher/classes', label: tx('مستوياتي وموادي'), icon: I(Layers), perm: 'classes.view' },
         { href: '/teacher/students', label: tx('طلابي'), icon: I(GraduationCap), perm: 'students.view' },
         { href: '/teacher/timetable', label: tx('جدولي'), icon: I(CalendarDays), perm: 'timetable.view' },
       ],

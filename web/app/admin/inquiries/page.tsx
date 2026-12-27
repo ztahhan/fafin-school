@@ -51,7 +51,7 @@ export default function InquiriesPage() {
         <DataState {...q} empty={(d) => !d.items.length}>
           {(d) => (
             <Table>
-              <thead><tr><Th>{tx('الطالب')}</Th><Th>{tx('ولي الأمر')}</Th><Th>{tx('الصف / الدورة')}</Th><Th>{tx('الرسالة')}</Th><Th>{tx('التاريخ')}</Th><Th>{tx('الحالة')}</Th><Th /></tr></thead>
+              <thead><tr><Th>{tx('الطالب')}</Th><Th>{tx('ولي الأمر')}</Th><Th>{tx('المستوى / الدورة')}</Th><Th>{tx('الرسالة')}</Th><Th>{tx('التاريخ')}</Th><Th>{tx('الحالة')}</Th><Th /></tr></thead>
               <tbody>
                 {d.items.map((r) => (
                   <tr key={r.id}>

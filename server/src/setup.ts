@@ -57,7 +57,7 @@ export function configureApp(app: NestExpressApplication, opts: { swagger?: bool
   if (opts.swagger) {
     const config = new DocumentBuilder()
       .setTitle('واجهة برمجة منصة حرف التعليمية')
-      .setDescription('توثيق API لإدارة منصة حرف التعليمية (الحلقة الأولى والثانية). جميع المسارات تتطلب تسجيل الدخول ما عدا /auth/login.')
+      .setDescription('توثيق API لإدارة منصة حرف التعليمية (التأسيس والبناء والتمكين). جميع المسارات تتطلب تسجيل الدخول ما عدا /auth/login.')
       .setVersion('1.0')
       .addBearerAuth()
       .addCookieAuth('fafin_token')

@@ -281,18 +281,18 @@ function WeeklyReport({ studentId, name }: { studentId: string; name: string }) 
 
 interface Group { active: number; average: number | null; byLevel: { id: string; name: string; count: number }[]; students: { id: string; fullName: string; level: { id: string; name: string } | null; levelSource: string | null; lessons: number; mastered: number; average: number | null; lastActivity: string | null }[] }
 
-/** أداء شعبة في مادة، مع تصفية بحسب المستوى */
+/** أداء مستوى في مادة، مع تصفية بحسب المستوى */
 export function GroupLearning({ sectionId, curriculumId }: { sectionId: string; curriculumId: string }) {
   const { base } = useSession();
   const [level, setLevel] = useState('');
   const q = useApi<Group>(sectionId && curriculumId ? `/learning/group${qs({ sectionId, curriculumId })}` : null);
-  if (!sectionId || !curriculumId) return <Empty text={tx('اختر الشعبة والمادة لعرض الطلاب حسب المستوى')} />;
+  if (!sectionId || !curriculumId) return <Empty text={tx('اختر المستوى والمادة لعرض تقدّم الطلاب')} />;
   return (
     <DataState {...q}>
       {(d) => (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
-            <StatCard label={tx('طالب في الشعبة')} value={d.students.length} />
+            <StatCard label={tx('طالب في المستوى')} value={d.students.length} />
             <StatCard label={tx('بدأوا التعلم')} value={d.active} />
             <StatCard label={tx('متوسط المجموعة')} value={d.average == null ? '—' : `${d.average}%`} />
           </div>
