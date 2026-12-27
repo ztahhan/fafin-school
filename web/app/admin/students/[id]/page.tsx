@@ -11,6 +11,8 @@ import { NotesList, StudentAttendance, StudentFull, StudentGrades, StudentInfo }
 import { StudentForm } from '@/components/student-form';
 import { TranscriptReport } from '@/components/reports';
 import { PhoneText } from '@/components/phone';
+import { StudentLearning } from '@/components/learning/student';
+import { StudentQuran } from '@/components/learning/quran';
 import { Badge, Button, Card, DataState, Field, Input, Modal, PageHeader, SearchInput, Select, Tabs, Textarea } from '@/components/ui';
 
 export default function StudentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -18,7 +20,7 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
   const { can } = useSession();
   const fb = useFeedback();
   const q = useApi<StudentFull>(`/students/${id}`);
-  const [tab, setTab] = useState('info');
+  const [tab, setTab] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('tab')) ?? 'info');
   const [modal, setModal] = useState<'' | 'edit' | 'archive' | 'link' | 'move'>('');
 
   return (
@@ -80,6 +82,7 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
             onChange={setTab}
             tabs={[
               { value: 'info', label: tx('البيانات') },
+              ...(can('learning.view') ? [{ value: 'learning', label: tx('التعلّم') }, { value: 'quran', label: tx('القرآن') }] : []),
               { value: 'grades', label: tx('العلامات') },
               { value: 'attendance', label: tx('الحضور') },
               { value: 'notes', label: tx('الملاحظات') },
@@ -118,6 +121,8 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
               )}
             </>
           )}
+          {tab === 'learning' && <StudentLearning studentId={id} />}
+          {tab === 'quran' && <StudentQuran studentId={id} />}
           {tab === 'grades' && <StudentGrades studentId={id} />}
           {tab === 'attendance' && <StudentAttendance studentId={id} />}
           {tab === 'notes' && <NotesList query={qs({ studentId: id })} canAdd studentId={id} />}

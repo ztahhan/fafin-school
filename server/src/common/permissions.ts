@@ -34,6 +34,10 @@ export const PERMISSIONS = {
   'attendance.record': { group: 'الحضور', label: 'تسجيل الحضور والغياب' },
   'notes.view': { group: 'الملاحظات', label: 'عرض الملاحظات' },
   'notes.manage': { group: 'الملاحظات', label: 'إضافة الملاحظات' },
+  'curriculum.manage': { group: 'المناهج والتعلم', label: 'إدارة المناهج واعتماد المحتوى' },
+  'curriculum.contribute': { group: 'المناهج والتعلم', label: 'إضافة دروس واختبارات للمراجعة' },
+  'learning.view': { group: 'المناهج والتعلم', label: 'عرض التعلم وأكاديمية القرآن' },
+  'learning.assess': { group: 'المناهج والتعلم', label: 'تحديد المستويات وتقييم الطلاب' },
   'announcements.view': { group: 'التواصل', label: 'عرض الإعلانات' },
   'announcements.manage': { group: 'التواصل', label: 'نشر الإعلانات' },
   'messages.use': { group: 'التواصل', label: 'استخدام الرسائل' },
@@ -67,6 +71,7 @@ export const ADMIN_ONLY_PERMISSIONS: Permission[] = [
   'subjects.manage',
   'assignments.manage',
   'timetable.manage',
+  'curriculum.manage',
 ];
 
 export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {
@@ -85,6 +90,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'attendance.record',
     'notes.view',
     'notes.manage',
+    'curriculum.contribute',
+    'learning.view',
+    'learning.assess',
     'announcements.view',
     'announcements.manage',
     'messages.use',
@@ -98,6 +106,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'homework.view',
     'attendance.view',
     'notes.view',
+    'learning.view',
     'announcements.view',
     'messages.use',
     'reports.view',

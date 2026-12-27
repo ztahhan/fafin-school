@@ -131,6 +131,26 @@ export class ScopeService {
     if (!ok) throw new ForbiddenException(NO_ACCESS);
   }
 
+  /** هل يدرّس الأستاذ مادة بهذا الرمز (اختصاصاً أو إسناداً)؟ */
+  async teachesSubject(teacherId: string, subjectId: string) {
+    const [a, b] = await Promise.all([
+      this.prisma.teacherSubject.count({ where: { teacherId, subjectId } }),
+      this.prisma.teachingAssignment.count({ where: { teacherId, sectionSubject: { subjectId } } }),
+    ]);
+    return a + b > 0;
+  }
+
+  async isQuranTeacher(teacherId: string) {
+    const quran = await this.prisma.subject.findUnique({ where: { code: 'QURAN' }, select: { id: true } });
+    return !!quran && this.teachesSubject(teacherId, quran.id);
+  }
+
+  /** تسجيل صوت الطفل: ولي أمره، والإدارة، ومعلم القرآن الذي يقع الطالب في نطاقه فقط */
+  async assertRecitationAccess(user: AuthUser, studentId: string) {
+    await this.assertStudentAccess(user, studentId);
+    if (user.role === 'TEACHER' && !(user.permissions.includes('learning.assess') && (await this.isQuranTeacher(user.teacherId!)))) throw new ForbiddenException(NO_ACCESS);
+  }
+
   /** شرط Prisma يقصر قائمة الطلاب على نطاق المستخدم */
   async studentScopeWhere(user: AuthUser): Promise<Prisma.StudentWhereInput> {
     if (user.role === 'ADMIN') return {};

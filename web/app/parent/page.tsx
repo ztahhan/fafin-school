@@ -48,7 +48,7 @@ export default function ParentHome() {
                       <div className="text-xs font-normal text-slate-500">{c.section ? tx('{0} — الشعبة {1}', c.section.gradeLevel.name, c.section.name) : tx('غير مسجل في شعبة')} · {c.studentNumber}</div>
                     </div>
                   }
-                  actions={<LinkButton size="sm" href={`/parent/children/${c.id}`}>{tx('الملف الكامل')}</LinkButton>}
+                  actions={<><LinkButton size="sm" variant="primary" href={`/parent/children/${c.id}?tab=learning`}>{tx('التعلّم')}</LinkButton><LinkButton size="sm" href={`/parent/children/${c.id}`}>{tx('الملف الكامل')}</LinkButton></>}
                 >
                   <div className="mb-4 grid grid-cols-3 gap-2 text-center">
                     <Link href="/parent/attendance" className="rounded-lg bg-red-50 p-2 hover:bg-red-100">

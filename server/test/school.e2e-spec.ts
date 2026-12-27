@@ -3,6 +3,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { client, createApp, createFixtures, Fixtures, login, PASSWORD, todayIso } from './helpers';
+import { resetDb } from './reset-db';
 
 /**
  * اختبارات تكامل على قاعدة fafin_test: المصادقة، الصلاحيات ونطاق البيانات،
@@ -19,6 +20,7 @@ describe('Fafin school platform (e2e)', () => {
   let p2: ReturnType<typeof client>;
 
   beforeAll(async () => {
+    await resetDb();
     app = await createApp();
     f = await createFixtures(prisma);
     admin = client(app, await login(app, 'admin2'));
@@ -26,7 +28,7 @@ describe('Fafin school platform (e2e)', () => {
     t2 = client(app, await login(app, 'teacher2'));
     p1 = client(app, await login(app, 'parent1'));
     p2 = client(app, await login(app, 'parent2'));
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await prisma.$disconnect();

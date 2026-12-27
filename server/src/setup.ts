@@ -36,6 +36,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
 export function configureApp(app: NestExpressApplication, opts: { swagger?: boolean } = {}) {
   app.setGlobalPrefix('api');
+  app.useBodyParser('json', { limit: '400kb' }); // درس كامل بأسئلته أكبر من الحد الافتراضي
   app.set('trust proxy', 'loopback');
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
   app.use(cookieParser());

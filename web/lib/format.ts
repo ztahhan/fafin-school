@@ -107,6 +107,23 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   ANNOUNCEMENT_PINNED: tx('تثبيت إعلان'),
   ANNOUNCEMENT_DELETED: tx('حذف إعلان'),
   REPORT_EXPORTED: tx('تصدير تقرير'),
+  CURRICULUM_CREATE: tx('إضافة إلى المناهج'),
+  CURRICULUM_UPDATE: tx('تعديل المناهج'),
+  CURRICULUM_DELETE: tx('حذف من المناهج'),
+  CURRICULUM_APPROVE: tx('اعتماد محتوى تعليمي'),
+  LEARNING_LEVEL: tx('تحديد مستوى طالب'),
+  LEARNING_ASSESS: tx('تقييم مهارة طالب'),
+  QURAN_CREATE: tx('إضافة إلى أكاديمية القرآن'),
+  QURAN_UPDATE: tx('تعديل في أكاديمية القرآن'),
+  QURAN_DELETE: tx('حذف من أكاديمية القرآن'),
+  QURAN_APPROVE: tx('اعتماد محتوى قرآني'),
+  QURAN_TRACK: tx('تعديل خطة القرآن لطالب'),
+  QURAN_MEMORIZATION: tx('تسجيل حفظ أو مراجعة'),
+  CONSENT_GRANT: tx('موافقة ولي أمر على التسجيل الصوتي'),
+  CONSENT_REVOKE: tx('سحب موافقة التسجيل الصوتي'),
+  RECITATION_SUBMIT: tx('إرسال تلاوة'),
+  RECITATION_GRADE: tx('تقييم تلاوة'),
+  RECITATION_DELETE: tx('حذف تلاوة'),
 };
 
 const dateLocale = clientLang() === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn';

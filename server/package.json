@@ -10,9 +10,9 @@
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "tsx prisma/seed-base.ts",
-    "demo:setup": "tsx scripts/with-demo-env.ts prisma migrate deploy && tsx scripts/with-demo-env.ts tsx prisma/seed-base.ts && tsx scripts/with-demo-env.ts tsx prisma/seed-demo.ts",
-    "demo:reset": "tsx scripts/with-demo-env.ts prisma migrate reset --force --skip-seed && tsx scripts/with-demo-env.ts tsx prisma/seed-base.ts && tsx scripts/with-demo-env.ts tsx prisma/seed-demo.ts",
+    "db:seed": "tsx prisma/seed-base.ts && tsx prisma/seed-curriculum.ts",
+    "demo:setup": "tsx scripts/with-demo-env.ts prisma migrate deploy && tsx scripts/with-demo-env.ts tsx prisma/seed-base.ts && tsx scripts/with-demo-env.ts tsx prisma/seed-curriculum.ts && tsx scripts/with-demo-env.ts tsx prisma/seed-demo.ts",
+    "demo:reset": "tsx scripts/with-demo-env.ts prisma migrate reset --force --skip-seed && tsx scripts/with-demo-env.ts tsx prisma/seed-base.ts && tsx scripts/with-demo-env.ts tsx prisma/seed-curriculum.ts && tsx scripts/with-demo-env.ts tsx prisma/seed-demo.ts",
     "start:demo": "tsx scripts/with-demo-env.ts nest start --watch",
     "test": "jest --runInBand",
     "test:e2e": "tsx scripts/with-test-env.ts prisma migrate deploy && tsx scripts/with-test-env.ts jest --runInBand --config test/jest-e2e.json"

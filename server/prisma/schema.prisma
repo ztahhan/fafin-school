@@ -48,6 +48,7 @@ model User {
   attachments         Attachment[]
   approvedAssessments Assessment[]              @relation("AssessmentApprover")
   attendanceTaken     AttendanceSession[]
+  approvedLessons     Lesson[]
 
   @@index([role])
 }
@@ -117,13 +118,13 @@ enum YearStatus {
 }
 
 model AcademicYear {
-  id          String       @id @default(uuid())
-  name        String       @unique
-  startDate   DateTime     @db.Date
-  endDate     DateTime     @db.Date
-  isCurrent   Boolean      @default(false)
-  status      YearStatus   @default(ACTIVE)
-  createdAt   DateTime     @default(now())
+  id          String           @id @default(uuid())
+  name        String           @unique
+  startDate   DateTime         @db.Date
+  endDate     DateTime         @db.Date
+  isCurrent   Boolean          @default(false)
+  status      YearStatus       @default(ACTIVE)
+  createdAt   DateTime         @default(now())
   terms       Term[]
   sections    Section[]
   enrollments Enrollment[]
@@ -162,30 +163,34 @@ enum Stage {
 }
 
 model GradeLevel {
-  id            String         @id @default(uuid())
-  number        Int            @unique
-  name          String
-  stage         Stage
+  id              String         @id @default(uuid())
+  number          Int            @unique
+  name            String
+  stage           Stage
   /// عدد الشعب المعتمد للصف (يُطبَّق على السنة الدراسية من صفحة الصفوف والشعب)
-  defaultSections Int          @default(2)
-  sections      Section[]
-  subjects      GradeSubject[]
-  announcements Announcement[]
-  inquiries     Inquiry[]
+  defaultSections Int            @default(2)
+  sections        Section[]
+  subjects        GradeSubject[]
+  announcements   Announcement[]
+  inquiries       Inquiry[]
 }
 
 model Subject {
-  id               String           @id @default(uuid())
+  id               String                @id @default(uuid())
   name             String
-  code             String           @unique
+  code             String                @unique
   description      String?
-  isActive         Boolean          @default(true)
+  isActive         Boolean               @default(true)
   /// عدد المعلمين المطلوب للمادة (للتخطيط ومتابعة النقص)
   requiredTeachers Int?
-  createdAt        DateTime         @default(now())
+  createdAt        DateTime              @default(now())
   gradeSubjects    GradeSubject[]
   sectionSubjects  SectionSubject[]
   teachers         TeacherSubject[]
+  curricula        Curriculum[]
+  studentLevels    StudentSubjectLevel[]
+  skillAssessments SkillAssessment[]
+  attempts         LearningAttempt[]
 }
 
 /// المعلمون المعتمدون لتدريس مادة (لا يُسند معلم لمادة في شعبة إلا إذا كان معتمداً لها)
@@ -311,33 +316,43 @@ enum StudentStatus {
 }
 
 model Student {
-  id             String             @id @default(uuid())
-  studentNumber  String             @unique
-  firstName      String
-  fatherName     String
-  lastName       String
-  motherName     String?
-  fullName       String
-  gender         Gender
-  birthDate      DateTime?          @db.Date
-  birthPlace     String?
-  nationality    String?
-  nationalId     String?
-  address        String?
-  phone          String?
-  healthNotes    String?
-  enrollmentDate DateTime           @default(now()) @db.Date
-  status         StudentStatus      @default(ACTIVE)
-  archivedAt     DateTime?
-  archiveReason  String?
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
-  enrollments    Enrollment[]
-  guardians      StudentGuardian[]
-  scores         Score[]
-  attendance     AttendanceRecord[]
-  notes          StudentNote[]
-  homework       HomeworkStatus[]
+  id               String                 @id @default(uuid())
+  studentNumber    String                 @unique
+  firstName        String
+  fatherName       String
+  lastName         String
+  motherName       String?
+  fullName         String
+  gender           Gender
+  birthDate        DateTime?              @db.Date
+  birthPlace       String?
+  nationality      String?
+  nationalId       String?
+  address          String?
+  phone            String?
+  healthNotes      String?
+  enrollmentDate   DateTime               @default(now()) @db.Date
+  status           StudentStatus          @default(ACTIVE)
+  archivedAt       DateTime?
+  archiveReason    String?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  enrollments      Enrollment[]
+  guardians        StudentGuardian[]
+  scores           Score[]
+  attendance       AttendanceRecord[]
+  notes            StudentNote[]
+  homework         HomeworkStatus[]
+  subjectLevels    StudentSubjectLevel[]
+  lessonProgress   LessonProgress[]
+  attempts         LearningAttempt[]
+  skillAssessments SkillAssessment[]
+  points           StudentPoint[]
+  badges           StudentBadge[]
+  consents         StudentConsent[]
+  quranTrack       StudentQuranTrack?
+  memorization     MemorizationRecord[]
+  recitations      RecitationSubmission[]
 
   @@index([fullName])
   @@index([status])
@@ -699,16 +714,574 @@ model Notification {
 // ---------------------------------------------------------------
 
 model Attachment {
-  id           String    @id @default(uuid())
+  id           String                @id @default(uuid())
   originalName String
-  storedName   String    @unique
+  storedName   String                @unique
   mimeType     String
   size         Int
   uploadedById String?
-  uploadedBy   User?     @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  uploadedBy   User?                 @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   homeworkId   String?
-  homework     Homework? @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  homework     Homework?             @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
   messageId    String?
-  message      Message?  @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  createdAt    DateTime  @default(now())
+  message      Message?              @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  lessonId     String?
+  lesson       Lesson?               @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  createdAt    DateTime              @default(now())
+  blob         AttachmentBlob?
+  recitation   RecitationSubmission?
+  quranAudio   QuranAudio?
+}
+
+/// محتوى وسائط التعلم وتسجيلات التلاوة. يُحفظ في القاعدة لأن قرص الاستضافة المجانية يُمحى مع كل نشر
+model AttachmentBlob {
+  attachmentId String     @id
+  attachment   Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+  data         Bytes
+}
+
+// ---------------------------------------------------------------
+// المناهج: المرحلة ← المستوى ← المادة (إصدار المنهج) ← الفصل ← الوحدة ← الدرس
+// ---------------------------------------------------------------
+
+/// المرحلة العمرية (التأسيس، البناء، التمكين) وتُضاف مراحل أخرى من لوحة الإدارة
+model AgeStage {
+  id          String            @id @default(uuid())
+  code        String            @unique
+  name        String
+  minAge      Int
+  maxAge      Int
+  description String?
+  goals       String[]
+  order       Int
+  isActive    Boolean           @default(true)
+  levels      LearningLevel[]
+  challenges  WeeklyChallenge[]
+}
+
+model LearningLevel {
+  id            String                @id @default(uuid())
+  stageId       String
+  stage         AgeStage              @relation(fields: [stageId], references: [id], onDelete: Restrict)
+  name          String
+  age           Int
+  /// الترتيب العام عبر المراحل، وعليه يُبنى الانتقال بين المستويات
+  order         Int                   @unique
+  isActive      Boolean               @default(true)
+  units         CurriculumUnit[]
+  studentLevels StudentSubjectLevel[]
+  questions     Question[]
+  attempts      LearningAttempt[]
+
+  @@index([stageId])
+}
+
+enum CurriculumStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+/// إصدار من منهج مادة. للقرآن إصدارات مستقلة لكل رواية
+model Curriculum {
+  id          String           @id @default(uuid())
+  subjectId   String
+  subject     Subject          @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  narrationId String?
+  narration   QuranNarration?  @relation(fields: [narrationId], references: [id], onDelete: Restrict)
+  title       String
+  version     Int              @default(1)
+  status      CurriculumStatus @default(DRAFT)
+  /// المراجع التي بُني عليها المنهج
+  source      String?
+  notes       String?
+  order       Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  units       CurriculumUnit[]
+  quizzes     Quiz[]
+
+  @@index([subjectId, status])
+}
+
+enum QuranTrackType {
+  READING
+  MEMORIZATION
+  TAJWEED
+  RECITATION
+}
+
+model CurriculumUnit {
+  id           String          @id @default(uuid())
+  curriculumId String
+  curriculum   Curriculum      @relation(fields: [curriculumId], references: [id], onDelete: Cascade)
+  levelId      String
+  level        LearningLevel   @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  termNo       Int             @default(1)
+  /// محور القرآن (للمنهج القرآني فقط)
+  track        QuranTrackType?
+  title        String
+  description  String?
+  objectives   String[]
+  order        Int             @default(0)
+  isVisible    Boolean         @default(true)
+  lessons      Lesson[]
+  quizzes      Quiz[]
+
+  @@index([curriculumId, levelId, order])
+}
+
+enum ContentStatus {
+  DRAFT // هيكل قيد الإعداد
+  REVIEW // مكتوب وينتظر المراجعة
+  APPROVED // معتمد ويظهر للأهل
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model Lesson {
+  id              String            @id @default(uuid())
+  unitId          String
+  unit            CurriculumUnit    @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  title           String
+  summary         String?
+  objectives      String[]
+  skills          String[]
+  prerequisites   String[]
+  content         String?
+  videoUrl        String?
+  difficulty      Difficulty        @default(EASY)
+  durationMinutes Int               @default(20)
+  masteryCriteria String?
+  masteryPercent  Int               @default(80)
+  source          String?
+  order           Int               @default(0)
+  status          ContentStatus     @default(DRAFT)
+  isVisible       Boolean           @default(true)
+  /// المختص الذي راجع المحتوى (إلزامي لمحتوى القرآن)
+  reviewerName    String?
+  approvedById    String?
+  approvedBy      User?             @relation(fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt      DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  activities      LessonActivity[]
+  questions       Question[]
+  attachments     Attachment[]
+  progress        LessonProgress[]
+  attempts        LearningAttempt[]
+
+  @@index([unitId, order])
+  @@index([status])
+}
+
+enum ActivityType {
+  HANDS_ON // نشاط يُنفَّذ بعيداً عن الشاشة
+  MATCH // وصل كل عنصر بما يناسبه
+  ORDER // سحب العناصر إلى ترتيبها
+}
+
+model LessonActivity {
+  id           String       @id @default(uuid())
+  lessonId     String
+  lesson       Lesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  type         ActivityType
+  title        String
+  instructions String?
+  /// MATCH: "يمين=يسار" لكل عنصر، ORDER: العناصر بترتيبها الصحيح
+  items        String[]
+  order        Int          @default(0)
+
+  @@index([lessonId])
+}
+
+enum QuizKind {
+  UNIT
+  PLACEMENT
+}
+
+/// اختبار وحدة، أو اختبار تحديد مستوى لمادة (أسئلته موزعة على المستويات)
+model Quiz {
+  id           String            @id @default(uuid())
+  curriculumId String
+  curriculum   Curriculum        @relation(fields: [curriculumId], references: [id], onDelete: Cascade)
+  unitId       String?
+  unit         CurriculumUnit?   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  kind         QuizKind
+  title        String
+  passPercent  Int               @default(60)
+  status       ContentStatus     @default(DRAFT)
+  createdAt    DateTime          @default(now())
+  questions    Question[]
+  attempts     LearningAttempt[]
+
+  @@index([curriculumId, kind])
+}
+
+enum QuestionType {
+  CHOICE
+  TRUE_FALSE
+  INPUT
+}
+
+enum QuestionPurpose {
+  EXERCISE // تمرين مع تصحيح فوري
+  ASSESSMENT // سؤال تقييم يُحتسب في الإتقان
+}
+
+model Question {
+  id          String          @id @default(uuid())
+  lessonId    String?
+  lesson      Lesson?         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  quizId      String?
+  quiz        Quiz?           @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  /// مستوى السؤال في اختبار تحديد المستوى
+  levelId     String?
+  level       LearningLevel?  @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  purpose     QuestionPurpose @default(ASSESSMENT)
+  type        QuestionType
+  prompt      String
+  options     String[]
+  answer      String
+  explanation String?
+  order       Int             @default(0)
+
+  @@index([lessonId])
+  @@index([quizId])
+}
+
+// ---------------------------------------------------------------
+// تقدم الطالب: مستوى مستقل لكل مادة، مع حفظ تاريخ التقييمات
+// ---------------------------------------------------------------
+
+enum LevelSource {
+  PLACEMENT
+  TEACHER
+  ADMIN
+}
+
+/// كل تغيير سطر جديد؛ السطر الحالي isCurrent والباقي تاريخ
+model StudentSubjectLevel {
+  id        String        @id @default(uuid())
+  studentId String
+  student   Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject       @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  levelId   String
+  level     LearningLevel @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  source    LevelSource
+  note      String?
+  setById   String?
+  isCurrent Boolean       @default(true)
+  createdAt DateTime      @default(now())
+
+  @@index([studentId, subjectId, isCurrent])
+}
+
+model LessonProgress {
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lessonId    String
+  lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  bestPercent Int       @default(0)
+  attempts    Int       @default(0)
+  masteredAt  DateTime?
+  startedAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@id([studentId, lessonId])
+}
+
+enum AttemptKind {
+  LESSON
+  UNIT
+  PLACEMENT
+}
+
+/// كل محاولة تقييم تُحفظ ولا تُستبدل
+model LearningAttempt {
+  id               String         @id @default(uuid())
+  studentId        String
+  student          Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId        String
+  subject          Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  kind             AttemptKind
+  lessonId         String?
+  lesson           Lesson?        @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  quizId           String?
+  quiz             Quiz?          @relation(fields: [quizId], references: [id], onDelete: SetNull)
+  title            String
+  correct          Int
+  total            Int
+  percent          Int
+  suggestedLevelId String?
+  suggestedLevel   LearningLevel? @relation(fields: [suggestedLevelId], references: [id], onDelete: SetNull)
+  answers          Json
+  createdAt        DateTime       @default(now())
+
+  @@index([studentId, createdAt])
+}
+
+enum Skill {
+  READING
+  MATH
+  ENGLISH
+  SCIENCE
+  GENERAL
+  QURAN_READING
+  QURAN_MEMORIZATION
+  QURAN_TAJWEED
+}
+
+/// تقييم يكتبه المعلم بعد مشاهدة أداء الطفل
+model SkillAssessment {
+  id           String   @id @default(uuid())
+  studentId    String
+  student      Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId    String
+  subject      Subject  @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  skill        Skill
+  percent      Int
+  strengths    String?
+  weaknesses   String?
+  reviewPlan   String?
+  assessedById String?
+  createdAt    DateTime @default(now())
+
+  @@index([studentId, createdAt])
+}
+
+/// نقاط تُمنح مرة واحدة لكل إنجاز (ref) فلا تكافئ التكرار ولا السرعة
+model StudentPoint {
+  id        String   @id @default(uuid())
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  reason    String
+  ref       String
+  points    Int
+  createdAt DateTime @default(now())
+
+  @@unique([studentId, reason, ref])
+}
+
+model StudentBadge {
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  code      String
+  awardedAt DateTime @default(now())
+
+  @@id([studentId, code])
+}
+
+model WeeklyChallenge {
+  id            String    @id @default(uuid())
+  title         String
+  description   String?
+  stageId       String?
+  stage         AgeStage? @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  targetLessons Int       @default(3)
+  points        Int       @default(20)
+  startsOn      DateTime  @db.Date
+  endsOn        DateTime  @db.Date
+  createdAt     DateTime  @default(now())
+}
+
+enum ConsentType {
+  VOICE_RECORDING
+}
+
+/// موافقة ولي الأمر على وظيفة تحتاج بيانات إضافية. السحب يُسجَّل ولا يمحو السجل
+model StudentConsent {
+  id          String      @id @default(uuid())
+  studentId   String
+  student     Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  type        ConsentType
+  grantedById String?
+  grantedAt   DateTime    @default(now())
+  revokedAt   DateTime?
+
+  @@index([studentId, type])
+}
+
+// ---------------------------------------------------------------
+// أكاديمية القرآن الكريم: كل رواية مستقلة بنصها وأحكامها وتسجيلاتها
+// ---------------------------------------------------------------
+
+model QuranNarration {
+  id           String                 @id @default(uuid())
+  code         String                 @unique
+  name         String
+  /// القارئ والراوي
+  imam         String
+  narrator     String
+  /// الطريق، يُملأ بعد اعتماده من مختص
+  path         String?
+  mushafSource String?
+  scriptType   String?
+  notes        String?
+  isActive     Boolean                @default(false)
+  isDefault    Boolean                @default(false)
+  order        Int                    @default(0)
+  status       ContentStatus          @default(DRAFT)
+  reviewerName String?
+  curricula    Curriculum[]
+  ayahCounts   QuranSurahCount[]
+  verses       QuranVerse[]
+  tajweedRules TajweedRule[]
+  audio        QuranAudio[]
+  tracks       StudentQuranTrack[]
+  memorization MemorizationRecord[]
+  recitations  RecitationSubmission[]
+}
+
+model QuranSurah {
+  number       Int                    @id
+  name         String
+  counts       QuranSurahCount[]
+  verses       QuranVerse[]
+  audio        QuranAudio[]
+  memorization MemorizationRecord[]
+  recitations  RecitationSubmission[]
+}
+
+/// عدد الآيات يختلف باختلاف العدّ المعتمد في كل رواية
+model QuranSurahCount {
+  narrationId String
+  narration   QuranNarration @relation(fields: [narrationId], references: [id], onDelete: Cascade)
+  surahNumber Int
+  surah       QuranSurah     @relation(fields: [surahNumber], references: [number], onDelete: Cascade)
+  ayahCount   Int
+
+  @@id([narrationId, surahNumber])
+}
+
+/// نص الآيات يُستورد من مصدر موثوق فقط ولا يُكتب يدوياً في الكود
+model QuranVerse {
+  narrationId String
+  narration   QuranNarration @relation(fields: [narrationId], references: [id], onDelete: Cascade)
+  surahNumber Int
+  surah       QuranSurah     @relation(fields: [surahNumber], references: [number], onDelete: Cascade)
+  ayah        Int
+  text        String
+
+  @@id([narrationId, surahNumber, ayah])
+}
+
+enum TajweedTier {
+  FOUNDATION
+  INTERMEDIATE
+  ADVANCED
+}
+
+model TajweedRule {
+  id           String         @id @default(uuid())
+  narrationId  String
+  narration    QuranNarration @relation(fields: [narrationId], references: [id], onDelete: Cascade)
+  tier         TajweedTier
+  title        String
+  explanation  String?
+  examples     String?
+  source       String?
+  order        Int            @default(0)
+  status       ContentStatus  @default(DRAFT)
+  reviewerName String?
+
+  @@index([narrationId, tier, order])
+}
+
+model QuranAudio {
+  id           String         @id @default(uuid())
+  narrationId  String
+  narration    QuranNarration @relation(fields: [narrationId], references: [id], onDelete: Cascade)
+  surahNumber  Int
+  surah        QuranSurah     @relation(fields: [surahNumber], references: [number], onDelete: Cascade)
+  /// فارغ = السورة كاملة
+  ayah         Int?
+  reciter      String
+  /// مصدر التسجيل ورخصة استخدامه
+  license      String
+  attachmentId String         @unique
+  attachment   Attachment     @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+  status       ContentStatus  @default(REVIEW)
+  reviewerName String?
+
+  @@index([narrationId, surahNumber, ayah])
+}
+
+/// الرواية والمستوى التجويدي المحددان للطالب
+model StudentQuranTrack {
+  studentId   String         @id
+  student     Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  narrationId String
+  narration   QuranNarration @relation(fields: [narrationId], references: [id], onDelete: Restrict)
+  tajweedTier TajweedTier    @default(FOUNDATION)
+  plan        String?
+  updatedAt   DateTime       @updatedAt
+}
+
+model MemorizationRecord {
+  id           String               @id @default(uuid())
+  studentId    String
+  student      Student              @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  narrationId  String
+  narration    QuranNarration       @relation(fields: [narrationId], references: [id], onDelete: Restrict)
+  surahNumber  Int
+  surah        QuranSurah           @relation(fields: [surahNumber], references: [number], onDelete: Restrict)
+  fromAyah     Int
+  toAyah       Int
+  startedOn    DateTime             @db.Date
+  completedOn  DateTime?            @db.Date
+  /// درجة الإتقان من 1 إلى 5
+  mastery      Int?
+  teacherNote  String?
+  nextReviewOn DateTime?            @db.Date
+  createdAt    DateTime             @default(now())
+  reviews      MemorizationReview[]
+
+  @@index([studentId, narrationId])
+  @@index([nextReviewOn])
+}
+
+model MemorizationReview {
+  id           String             @id @default(uuid())
+  recordId     String
+  record       MemorizationRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  reviewedOn   DateTime           @db.Date
+  mastery      Int
+  note         String?
+  nextReviewOn DateTime?          @db.Date
+  reviewedById String?
+  createdAt    DateTime           @default(now())
+
+  @@index([recordId])
+}
+
+/// تسجيل تلاوة خاص: لا يصل إليه إلا ولي الأمر ومعلم القرآن المسؤول والإدارة
+model RecitationSubmission {
+  id            String         @id @default(uuid())
+  studentId     String
+  student       Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  narrationId   String
+  narration     QuranNarration @relation(fields: [narrationId], references: [id], onDelete: Restrict)
+  surahNumber   Int
+  surah         QuranSurah     @relation(fields: [surahNumber], references: [number], onDelete: Restrict)
+  fromAyah      Int
+  toAyah        Int
+  attachmentId  String         @unique
+  attachment    Attachment     @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+  /// من 1 إلى 5
+  pronunciation Int?
+  makharij      Int?
+  tajweed       Int?
+  feedback      String?
+  reviewedById  String?
+  reviewedAt    DateTime?
+  createdAt     DateTime       @default(now())
+
+  @@index([studentId, createdAt])
+  @@index([reviewedAt])
 }

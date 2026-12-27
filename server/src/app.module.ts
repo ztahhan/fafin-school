@@ -19,6 +19,9 @@ import { CommunicationModule } from './modules/communication/communication.modul
 import { FilesModule } from './modules/files/files.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { SiteModule } from './modules/site/site.module';
+import { CurriculumModule } from './modules/learning/curriculum.module';
+import { LearningModule } from './modules/learning/learning.module';
+import { QuranModule } from './modules/learning/quran.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 
 /**
@@ -46,6 +49,9 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     ReportsModule,
     DashboardModule,
     SiteModule,
+    CurriculumModule,
+    LearningModule,
+    QuranModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

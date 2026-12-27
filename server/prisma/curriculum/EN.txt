@@ -1,0 +1,158 @@
+#1|1|Hello!|تحيات وألوان|يردّ التحية بالإنجليزية;يسمّي ثلاثة ألوان
+*Red, blue, yellow|نتعلم ثلاثة ألوان بالإنجليزية|يسمّي ثلاثة ألوان;يشير إلى اللون حين يسمعه|الاستماع;النطق|لا يوجد|10|E
+>🔴 red (رِد) أحمر
+>🔵 blue (بلو) أزرق
+>🟡 yellow (يِلو) أصفر
+>اضغط زر الاستماع وردد مع الصوت.
+H صيد الألوان|يقول أحد والديك لوناً بالإنجليزية، وتلمس أنت شيئاً بهذا اللون.
+M Match|صل اللون باسمه|🔴::red;🔵::blue;🟡::yellow
+e 🔵|red;blue|blue|blue تعني أزرق.
+q 🔴|red;blue;yellow|red|red تعني أحمر.
+q 🟡|blue;yellow;red|yellow|yellow تعني أصفر.
+q blue|🔴;🔵;🟡|🔵|blue تعني أزرق.
+q 🔴 = yellow|TF|خطأ|الأحمر red.
+-Hello and goodbye|نحيّي ونودّع|يقول hello وgoodbye في الموقف المناسب
+#1|2|Animals|حيوانات نعرفها|يسمّي أربعة حيوانات;يقلد أصواتها
+-Cat, dog, fish, bird|أربعة حيوانات|يربط الاسم بالصورة
+-Sing and move|أغنية حركات من تأليف المعلم|ينفذ أوامر مثل jump وclap
+#2|1|Letters and sounds|أصوات الحروف الأولى|يربط الحرف بصوته;يذكر كلمة لكل حرف
+*A, B, C|ثلاثة حروف وأصواتها|يتعرف على A وB وC;يربط كل حرف بكلمة|القراءة;السمع|تحيات بسيطة|15|E
+>**A a** 🍎 apple
+>**B b** ⚽ ball
+>**C c** 🐱 cat
+>كل حرف له شكل كبير وشكل صغير.
+H حروف من عجين|اصنع بالعجين أو بالخيط الحروف A وB وC، وقل كلمة مع كل حرف.
+M Match|صل الحرف بالكلمة التي تبدأ به|A::apple 🍎;B::ball ⚽;C::cat 🐱
+e ⚽ ball|A;B;C|B|ball تبدأ بـ B.
+q 🐱 cat|A;B;C|C|cat تبدأ بـ C.
+q 🍎 apple|A;B;C|A|apple تبدأ بـ A.
+q ما الشكل الصغير للحرف B؟|b;d;a|b|B كبير وb صغير.
+q ball تبدأ بالحرف C.|TF|خطأ|تبدأ بالحرف B.
+-D, E, F|ثلاثة حروف جديدة|يتعرف على D وE وF;يكتبها متتبعاً
+#2|2|Numbers 1 to 10|العد والأشياء|يعد حتى 10 بالإنجليزية
+-One to ten|نعد بالإنجليزية|يعد حتى 10;يربط الرقم باسمه
+-In my classroom|book, pen, bag, chair|يسمّي أدوات الصف
+#3|1|Reading short words|كلمات من ثلاثة حروف|يدمج أصوات كلمة قصيرة;يقرأ خمس كلمات
+*c-a-t: cat|ندمج الأصوات لنقرأ|يدمج ثلاثة أصوات;يقرأ كلمات بصوت a القصير|الدمج الصوتي;القراءة|أصوات الحروف|15|E
+>نقرأ الأصوات ثم نجمعها:
+>c - a - t ← **cat** 🐱
+>h - a - t ← **hat** 🎩
+>b - a - t ← **bat** 🦇
+>تغيّر الصوت الأول فتغيّرت الكلمة.
+H سلّم الكلمات|اكتب at على ورقة، وضع قبلها حروفاً على بطاقات صغيرة، واقرأ كل كلمة تتكون.
+M Match|صل الكلمة بصورتها|cat::🐱;hat::🎩;bat::🦇
+e c - a - t|cat;hat;bat|cat|ندمج c ثم a ثم t.
+q 🎩|bat;hat;cat|hat|h - a - t.
+q اكتب الكلمة: 🐱||cat|c - a - t.
+q أي كلمة تنتهي بصوت at؟|dog;bat;pen|bat|b - at.
+q hat و cat تنتهيان بالصوت نفسه.|TF|صح|كلتاهما at.
+-Short e and i|pen, bed, pig|يقرأ كلمات بصوتي e وi القصيرين
+#3|2|My day|مفردات يومية|يصف يومه بكلمات بسيطة
+-I wake up, I eat, I play|أفعال اليوم|يستخدم I مع ثلاثة أفعال
+-How are you?|سؤال وجواب|يسأل عن الحال ويجيب
+#4|1|This is me|أعرّف بنفسي|يستخدم am وis وare;يكتب ثلاث جمل عن نفسه
+*am, is, are|فعل الكون في الحاضر|يختار am أو is أو are;يكتب جملة تعريف|القواعد;الكتابة|قراءة الكلمات القصيرة|20|E
+>نستخدم فعل الكون لنعرّف أو نصف:
+>- I **am** seven. أنا في السابعة.
+>- He **is** my brother. / She **is** happy. / It **is** a cat.
+>- We **are** friends. / You **are** kind. / They **are** at home.
+>والاختصار: I'm, he's, they're.
+H My card|اصنع بطاقة تعريف: اسمك وعمرك وشيء تحبه، وابدأ كل جملة بـ I am أو I like.
+M Match|صل الضمير بالفعل المناسب|I::am;She::is;They::are
+e I ... a student.|am;is;are|am|مع I نستخدم am.
+q She ... my sister.|am;is;are|is|مع she نستخدم is.
+q They ... in the garden.|am;is;are|are|مع they نستخدم are.
+q We ... friends.|am;is;are|are|مع we نستخدم are.
+q الجملة صحيحة: He are happy.|TF|خطأ|الصواب He is happy.
+-My family|mother, father, brother, sister|يكتب جملاً عن أسرته
+#4|2|Things I like|like والجمع|يعبّر عما يحبه;يكوّن الجمع بـ s
+-I like / I don't like|التعبير عن الرأي|يستخدم like وdon't like
+-One cat, two cats|جمع الأسماء|يضيف s في الجمع
+#5|1|Present simple|عادات كل يوم|يصف عاداته;يضيف s مع he وshe
+*Every day|المضارع البسيط|يستخدم المضارع البسيط للعادات;يضيف s مع المفرد الغائب|القواعد;الكتابة|am, is, are|25|M
+>نستخدم المضارع البسيط لما نفعله عادة:
+>- I **play** football every day.
+>- She **plays** football every day.
+>مع he وshe وit نضيف **s** أو **es**: plays, reads, goes, watches.
+>في النفي: I **don't** play. He **doesn't** play. ولا نضيف s بعد doesn't.
+H Ask your family|اسأل ثلاثة من أسرتك: What do you do every day? واكتب جملة عن كل واحد بـ he أو she.
+M Match|صل بداية الجملة بنهايتها|I::drink milk;My brother::drinks milk;My friends::play together
+e He ... books.|read;reads|reads|مع he نضيف s.
+q My mother ... coffee.|drink;drinks;drinking|drinks|my mother = she.
+q We ... to school by bus.|go;goes;going|go|مع we لا نضيف s.
+q He doesn't ... fish.|eat;eats;eating|eat|بعد doesn't الفعل دون s.
+q الجملة صحيحة: She watch TV.|TF|خطأ|الصواب She watches TV.
+-Telling the time|What time is it?|يسأل عن الوقت ويجيب
+#5|2|Places and reading|قراءة نص قصير|يقرأ فقرة من خمس جمل;يستخدم in وon وunder
+-In, on, under|حروف الجر للمكان|يصف مكان الشيء
+-Read: Omar's town|نص قصير|يجيب عن أسئلة where وwho
+#6|1|Now and usually|المضارع المستمر|يميّز بين now وevery day
+*What are you doing?|المضارع المستمر|يكوّن المضارع المستمر;يفرّق بينه وبين البسيط|القواعد;المحادثة|المضارع البسيط|30|M
+>للحدث الذي يجري **الآن**: am / is / are + الفعل + **ing**
+>- I **am reading** now.
+>- She **is cooking** now.
+>- They **are playing** now.
+>قارن: She **cooks** every day. لكن She **is cooking** now.
+>انتبه للإملاء: write ← writing، run ← running.
+H Mime game|مثّل عملاً دون كلام، ويسألك الآخرون: Are you eating? ثم يخمنون.
+M Match|صل الزمن بكلمته|She is reading::now;She reads::every day
+e Look! It ... .|rains;is raining|is raining|look تدل على ما يحدث الآن.
+q They ... football now.|play;are playing;plays|are playing|now تدل على المستمر.
+q He usually ... tea.|drinks;is drinking;drink|drinks|usually تدل على عادة.
+q ما صورة write مع ing؟|writeing;writing;writting|writing|نحذف e.
+q الجملة صحيحة: I am read a book now.|TF|خطأ|الصواب I am reading.
+-Describing people|صفات وملابس|يصف شخصاً بثلاث جمل
+#6|2|Write and speak|فقرة ومحادثة|يكتب فقرة قصيرة;يجري محادثة شراء
+-At the shop|How much is it?|يسأل عن السعر ويطلب
+-My best friend|فقرة من خمس جمل|يكتب فقرة مترابطة بـ and وbut وbecause
+#7|1|Past simple|أحداث انتهت|يستخدم الماضي المنتظم وغير المنتظم;يروي حدثاً
+*Yesterday|الماضي البسيط|يكوّن الماضي المنتظم;يحفظ أفعالاً غير منتظمة شائعة|القواعد;السرد|المضارع البسيط والمستمر|30|M
+>لحدث انتهى في وقت معروف:
+>- أفعال منتظمة: play ← play**ed**، visit ← visit**ed**، study ← stud**ied**
+>- أفعال غير منتظمة: go ← **went**، see ← **saw**، eat ← **ate**، have ← **had**
+>النفي: I **didn't go**. والسؤال: **Did** you **go**?
+>بعد did وdidn't يعود الفعل إلى أصله.
+H My weekend|اكتب خمس جمل عما فعلته في العطلة الماضية، فيها فعلان غير منتظمين على الأقل.
+M Match|صل الفعل بماضيه|go::went;see::saw;eat::ate
+e We ... a film yesterday.|watch;watched|watched|yesterday تدل على الماضي.
+q She ... to the museum last week.|goes;went;goed|went|go فعل غير منتظم.
+q I didn't ... breakfast.|had;have;has|have|بعد didn't الأصل.
+q ما ماضي study؟||studied|تتحول y إلى ied.
+q الجملة صحيحة: Did you saw him?|TF|خطأ|الصواب Did you see him?
+-Past continuous|كنت أفعل حين...|يربط الماضي المستمر بالبسيط بـ when
+#7|2|Reading for information|نص معلوماتي|يستخرج الفكرة الرئيسة;يخمّن معنى الكلمة من السياق
+-Skimming and scanning|قراءة سريعة للفكرة وللمعلومة|يختار طريقة القراءة المناسبة
+-Write an email|بريد غير رسمي|يكتب بريداً بتحية وخاتمة مناسبتين
+#8|1|Future and plans|going to وwill|يتحدث عن خططه;يتوقع
+*going to or will?|نعبّر عن المستقبل|يستخدم going to للخطط;يستخدم will للتوقع والقرار السريع|القواعد;المحادثة|الماضي البسيط|30|M
+>- **be going to** لخطة قررناها من قبل: I **am going to** visit my grandparents on Friday.
+>- **will** لقرار الآن أو توقع أو وعد: The phone is ringing. I **will** answer it.
+>- النفي: I'm **not going to**... / I **won't**...
+H Weekly planner|اكتب جدول الأسبوع القادم، وتحدث عنه بثلاث جمل فيها going to وتوقعين فيهما will.
+M Match|صل الجملة بمعناها|I'm going to study medicine::خطة;I'll help you!::قرار الآن;It will be sunny tomorrow::توقع
+e We ... travel in July. We have the tickets.|are going to;will|are going to|التذاكر تدل على خطة سابقة.
+q «It's cold.» «I ... close the window.»|am going to;will;did|will|قرار في لحظة الكلام.
+q She ... going to buy a bike.|is;are;will|is|she + is going to.
+q ما اختصار will not؟||won't|will not = won't.
+q الجملة صحيحة: He will goes.|TF|خطأ|بعد will الفعل في أصله: go.
+-Comparatives and superlatives|bigger, the biggest|يقارن بين شيئين وأكثر
+#8|2|Opinions|التعبير عن الرأي|يدعم رأيه بسبب;يناقش بأدب
+-I agree because...|عبارات النقاش|يوافق ويخالف بأدب
+-A short article|مقال قصير|يكتب ثلاث فقرات
+#9|1|Present perfect|خبرات ونتائج|يستخدم have مع التصريف الثالث;يفرّق بينه وبين الماضي
+*Have you ever...?|المضارع التام|يتحدث عن خبراته;يستخدم ever وnever وalready|القواعد;المحادثة|الماضي البسيط|35|H
+>**have / has + التصريف الثالث** لخبرة أو نتيجة دون تحديد الوقت:
+>- I **have visited** Rome. زرتها، ولا نقول متى.
+>- **Have** you **ever seen** a whale? - No, I **have never seen** one.
+>إذا ذكرنا الوقت استخدمنا الماضي البسيط: I **visited** Rome **in 2024**.
+H Find someone who|اسأل خمسة أشخاص تعرفهم: Have you ever...? وسجّل الإجابات بجمل كاملة.
+M Match|صل الفعل بتصريفه الثالث|see::seen;write::written;go::gone
+e She has ... her homework.|finish;finished|finished|has + التصريف الثالث.
+q Have you ever ... sushi?|eat;ate;eaten|eaten|eat - ate - eaten.
+q I ... him yesterday.|have met;met;meet|met|yesterday وقت محدد.
+q He has ... been to Paris.|ever;never;yet|never|جملة منفية المعنى.
+q الجملة صحيحة: I have saw this film.|TF|خطأ|الصواب I have seen.
+-If it rains...|الشرط الأول|يكوّن جملة شرطية من النوع الأول
+#9|2|Research and present|عرض شفهي|يبحث في موضوع;يقدم عرضاً من ثلاث دقائق
+-Plan a presentation|مقدمة ونقاط وخاتمة|ينظم عرضه في بطاقات
+-Reading longer texts|نص من 250 كلمة|يستنتج رأي الكاتب

@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useCallback, useEffect, useState } from 'react';
 import {
   Bell, BookOpen, CalendarDays, ClipboardCheck, ClipboardList, FileBarChart, GraduationCap, History, Home, KeyRound, Layers, LogOut, Mail, Megaphone, Menu,
-  NotebookPen, Settings, ShieldCheck, UserCog, Users, UsersRound, X, Shuffle, Baby, School, Globe, UserPlus,
+  NotebookPen, Settings, ShieldCheck, UserCog, Users, UsersRound, X, Shuffle, Baby, School, Globe, UserPlus, BookMarked, MoonStar, TrendingUp,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { homeFor, Me, Role, SessionProvider } from '@/lib/session';
@@ -52,6 +52,14 @@ const NAV: Record<Role, NavGroup[]> = {
         { href: '/admin/classes', label: tx('الصفوف والشعب'), icon: I(Layers), perm: 'classes.view' },
         { href: '/admin/subjects', label: tx('المواد الدراسية'), icon: I(BookOpen), perm: 'subjects.manage' },
         { href: '/admin/timetable', label: tx('الجدول الدراسي'), icon: I(CalendarDays), perm: 'timetable.view' },
+      ],
+    },
+    {
+      title: tx('التعلّم'),
+      items: [
+        { href: '/admin/curriculum', label: tx('المناهج التعليمية'), icon: I(BookMarked), perm: 'curriculum.contribute' },
+        { href: '/admin/learning', label: tx('تقدّم الطلاب'), icon: I(TrendingUp), perm: 'learning.view' },
+        { href: '/admin/quran', label: tx('أكاديمية القرآن'), icon: I(MoonStar), perm: 'curriculum.manage' },
       ],
     },
     {
@@ -102,6 +110,14 @@ const NAV: Record<Role, NavGroup[]> = {
       ],
     },
     {
+      title: tx('التعلّم'),
+      items: [
+        { href: '/teacher/learning', label: tx('تقدّم الطلاب'), icon: I(TrendingUp), perm: 'learning.view' },
+        { href: '/teacher/curriculum', label: tx('المناهج التعليمية'), icon: I(BookMarked), perm: 'curriculum.contribute' },
+        { href: '/teacher/quran', label: tx('تلاوات الطلاب'), icon: I(MoonStar), perm: 'learning.assess' },
+      ],
+    },
+    {
       title: tx('التواصل'),
       items: [
         { href: '/teacher/announcements', label: tx('الإعلانات'), icon: I(Megaphone), perm: 'announcements.view' },
@@ -116,6 +132,13 @@ const NAV: Record<Role, NavGroup[]> = {
       items: [
         { href: '/parent', label: tx('الرئيسية'), icon: I(Home) },
         { href: '/parent/children', label: tx('أبنائي'), icon: I(Baby) },
+      ],
+    },
+    {
+      title: tx('التعلّم'),
+      items: [
+        { href: '/parent/learning', label: tx('التعلّم'), icon: I(BookMarked), perm: 'learning.view' },
+        { href: '/parent/quran', label: tx('أكاديمية القرآن'), icon: I(MoonStar), perm: 'learning.view' },
       ],
     },
     {

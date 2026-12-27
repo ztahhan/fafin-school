@@ -13,6 +13,8 @@ async function main() {
   const run = (cmd: string) => execSync(cmd, { stdio: 'inherit', env: process.env });
   if (users === 0) run('npx tsx prisma/seed-base.ts');
   else console.log('• البيانات الأساسية موجودة — تخطّي');
+  // يعمل مرة واحدة على أي قاعدة لا تحوي المراحل العمرية، ولا يمس ما فيها
+  run('npx tsx prisma/seed-curriculum.ts');
   if (process.env.DEMO_MODE === 'true' && years === 0) run('npx tsx prisma/seed-demo.ts');
   else console.log('• البيانات التجريبية موجودة أو الوضع التجريبي غير مفعّل — تخطّي');
 }
