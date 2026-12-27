@@ -40,7 +40,7 @@ export default function ChangePasswordPage() {
 
   if (!me) return <Loading />;
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
+    <div className="platform flex min-h-screen flex-col bg-canvas">
       <div className="flex flex-1 items-center justify-center p-4">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center gap-3">

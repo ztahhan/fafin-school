@@ -16,9 +16,9 @@ interface Sheet {
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  PRESENT: 'bg-emerald-600 text-white border-emerald-600',
+  PRESENT: 'bg-emerald-700 text-white border-emerald-600',
   ABSENT: 'bg-red-600 text-white border-red-600',
-  LATE: 'bg-amber-500 text-white border-amber-500',
+  LATE: 'bg-amber-700 text-white border-amber-500',
   EXCUSED: 'bg-sky-600 text-white border-sky-600',
 };
 

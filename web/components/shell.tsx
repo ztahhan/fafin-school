@@ -176,7 +176,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
 
   if (!me)
     return (
-      <div className="min-h-screen">
+      <div className="platform min-h-screen">
         <Loading />
       </div>
     );
@@ -205,7 +205,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
       <div className="flex-1 overflow-y-auto px-3 py-3">
         {groups.map((g, i) => (
           <div key={i} className="mb-3">
-            {g.title && <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-brand-200/80">{g.title}</div>}
+            {g.title && <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-brand-100">{g.title}</div>}
             {g.items.map((it) => (
               <Link
                 key={it.href}
@@ -237,7 +237,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
 
   return (
     <SessionProvider me={me}>
-      <div className="min-h-screen lg:flex">
+      <div className="platform min-h-screen lg:flex">
         <aside className="no-print fixed inset-y-0 right-0 z-30 hidden w-64 bg-brand-700 lg:block">{sidebar}</aside>
         {open && (
           <div className="no-print fixed inset-0 z-40 lg:hidden">
@@ -261,11 +261,11 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
             </div>
             <Link href={`${base}/messages`} className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="الرسائل">
               <Mail className="h-5 w-5" />
-              {counts.messages > 0 && <span className="absolute -top-0.5 -left-0.5 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white">{counts.messages}</span>}
+              {counts.messages > 0 && <span className="absolute -top-0.5 -left-0.5 min-w-[18px] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-[18px] text-white">{counts.messages}</span>}
             </Link>
             <Link href={`${base}/notifications`} className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="الإشعارات">
               <Bell className="h-5 w-5" />
-              {counts.notifications > 0 && <span className="absolute -top-0.5 -left-0.5 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white">{counts.notifications}</span>}
+              {counts.notifications > 0 && <span className="absolute -top-0.5 -left-0.5 min-w-[18px] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-[18px] text-white">{counts.notifications}</span>}
             </Link>
             <div className="hidden text-left sm:block">
               <div className="text-xs text-slate-400">{ROLE_LABELS[me.role]}</div>

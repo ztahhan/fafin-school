@@ -10,9 +10,10 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const d = await getSite();
   const s = d?.school;
   const wa = s?.whatsapp?.replace(/\D/g, '').replace(/^00/, '');
+  const waHref = wa && `https://wa.me/${wa}?text=${encodeURIComponent('مرحباً، أريد الاستفسار عن مدرسة حرف')}`;
   const contacts = [
     s?.phone && { icon: Phone, text: s.phone, href: `tel:${s.phone.replace(/[^\d+]/g, '')}`, ltr: true },
-    wa && { icon: MessageCircle, text: 'واتساب', href: `https://wa.me/${wa}`, ltr: false },
+    waHref && { icon: MessageCircle, text: 'واتساب', href: waHref, ltr: false },
     s?.email && { icon: Mail, text: s.email, href: `mailto:${s.email}`, ltr: true },
   ].filter((x) => !!x);
   return (
@@ -42,6 +43,11 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         </div>
         <FooterVerse className="border-t border-white/10 px-5 py-5 text-center text-white" />
       </footer>
+      {waHref && (
+        <a href={waHref} target="_blank" rel="noopener noreferrer" className="site-btn fixed bottom-5 left-5 z-30 gap-2 bg-[#25D366] text-ink shadow-lg hover:bg-[#1fc05b]">
+          <MessageCircle className="h-5 w-5" /> واتساب
+        </a>
+      )}
     </div>
   );
 }

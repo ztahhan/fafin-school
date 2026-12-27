@@ -267,7 +267,7 @@ export function HomeworkDetail({ id, backHref, options }: { id: string; backHref
                                 onClick={() => setRows({ ...rows, [s.id]: rows[s.id] === st ? 'PENDING' : st })}
                                 className={cn(
                                   'rounded-md border px-2.5 py-1 text-xs',
-                                  rows[s.id] === st ? (st === 'SUBMITTED' ? 'border-emerald-600 bg-emerald-600 text-white' : st === 'LATE' ? 'border-amber-500 bg-amber-500 text-white' : 'border-red-600 bg-red-600 text-white') : 'border-slate-200 text-slate-600',
+                                  rows[s.id] === st ? (st === 'SUBMITTED' ? 'border-emerald-600 bg-emerald-700 text-white' : st === 'LATE' ? 'border-amber-500 bg-amber-700 text-white' : 'border-red-600 bg-red-600 text-white') : 'border-slate-200 text-slate-600',
                                 )}
                               >
                                 {HOMEWORK_STATUS[st]}

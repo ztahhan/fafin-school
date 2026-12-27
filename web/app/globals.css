@@ -22,6 +22,25 @@
   --color-canvas: #f6f7fc;
 }
 
+/* لوحات المنصة تُستخدم ساعات طويلة: أخضر مائي هادئ بدل أزرق الموقع.
+   على html لتشمل النوافذ والتنبيهات المرسومة خارج اللوحة */
+html:has(.platform) {
+  --color-brand-50: #eff6f6;
+  --color-brand-100: #dbeaea;
+  --color-brand-200: #bbd6d7;
+  --color-brand-300: #91babd;
+  --color-brand-400: #649aa0;
+  --color-brand-500: #4a8088;
+  --color-brand-600: #3f6f78;
+  --color-brand-700: #355f68;
+  --color-brand-800: #2d4f57;
+  --color-brand-900: #264249;
+  --color-canvas: #f5f8f7;
+  /* رمادي النصوص الثانوية بتباين 4.5 فأكثر على الأبيض والخلفيات الفاتحة */
+  --color-slate-400: #5c6b80;
+  --color-slate-500: #4c5b70;
+}
+
 html,
 body {
   background: var(--color-canvas);

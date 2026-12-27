@@ -13,8 +13,8 @@ const variants: Record<Variant, string> = {
   primary: 'bg-brand-700 text-white hover:bg-brand-800 shadow-sm',
   secondary: 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50',
   danger: 'bg-red-600 text-white hover:bg-red-700 shadow-sm',
-  success: 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm',
-  warning: 'bg-amber-500 text-white hover:bg-amber-600 shadow-sm',
+  success: 'bg-emerald-700 text-white hover:bg-emerald-800 shadow-sm',
+  warning: 'bg-amber-700 text-white hover:bg-amber-800 shadow-sm',
   ghost: 'text-slate-600 hover:bg-slate-100',
 };
 

@@ -55,7 +55,7 @@ async function main() {
   const admin = await prisma.user.findFirstOrThrow({ where: { role: 'ADMIN' } });
   await prisma.user.update({ where: { id: admin.id }, data: { passwordHash: adminHash, mustChangePassword: false, fullName: 'إدارة مدرسة حرف (تجريبي)' } });
   await prisma.user.create({ data: { username: 'secretary', fullName: 'أمانة السر (تجريبي)', role: 'ADMIN', passwordHash: adminHash } });
-  await prisma.schoolSettings.update({ where: { id: 1 }, data: { schoolName: 'مدرسة حرف', principalName: 'أ. سمير الحداد', phone: '+40 771 050 355', address: 'سوريا، حلب\nرومانيا، تيميشوارا\nالسويد، يوتبوري' } });
+  await prisma.schoolSettings.update({ where: { id: 1 }, data: { schoolName: 'مدرسة حرف', principalName: 'أ. سمير الحداد', phone: '+40 771 050 355', whatsapp: '+40 771 050 355', address: 'سوريا، حلب\nرومانيا، تيميشوارا\nالسويد، يوتبوري' } });
 
   const subjects = await prisma.subject.findMany();
   const subj = (code: string) => subjects.find((s) => s.code === code)!;
