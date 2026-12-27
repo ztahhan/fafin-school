@@ -30,6 +30,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <nav className="flex flex-col gap-2.5" aria-label="روابط الموقع">
             <Link href="/#grades" className="hover:underline">الصفوف والمواد</Link>
             <Link href="/join" className="hover:underline">طلب تسجيل</Link>
+            <Link href="/teach" className="hover:underline">انضم كمعلم</Link>
             <Link href="/login" className="hover:underline">دخول المنصة</Link>
           </nav>
           <div className="flex flex-col gap-2.5">

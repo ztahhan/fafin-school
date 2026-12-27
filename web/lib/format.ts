@@ -97,6 +97,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   NOTE_DELETED: 'حذف ملاحظة',
   INQUIRY_UPDATED: 'تحديث طلب تسجيل',
   INQUIRY_DELETED: 'حذف طلب تسجيل',
+  APPLICATION_UPDATED: 'تحديث طلب معلم',
+  APPLICATION_DELETED: 'حذف طلب معلم',
   PROGRAM_CREATED: 'إضافة دورة للموقع',
   PROGRAM_UPDATED: 'تعديل دورة في الموقع',
   PROGRAM_DELETED: 'حذف دورة من الموقع',

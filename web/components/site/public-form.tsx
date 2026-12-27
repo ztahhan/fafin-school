@@ -1,0 +1,45 @@
+'use client';
+import Link from 'next/link';
+import { FormEvent, ReactNode, useState } from 'react';
+import { api, ApiError } from '@/lib/api';
+
+/** نموذج عام في الموقع: يرسل الحقول المعبأة إلى مسار عام ثم يعرض تأكيد الاستلام */
+export function PublicForm({ path, children }: { path: string; children: ReactNode }) {
+  const [state, setState] = useState<'idle' | 'sending' | 'done'>('idle');
+  const [error, setError] = useState('');
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError('');
+    setState('sending');
+    // الحقول الاختيارية الفارغة لا تُرسل
+    const body = Object.fromEntries([...new FormData(e.currentTarget)].filter(([, v]) => String(v).trim() !== ''));
+    try {
+      await api.post(path, body);
+      setState('done');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'تعذر إرسال الطلب، حاول مجدداً');
+      setState('idle');
+    }
+  };
+
+  if (state === 'done')
+    return (
+      <div className="rounded-[2rem] bg-sun p-8 md:p-12" role="status">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/harf/nuqta.svg" alt="" width={120} height={120} className="h-20 w-20" />
+        <h2 className="mt-6 font-display text-4xl font-extrabold text-ink">وصلنا طلبك</h2>
+        <p className="mt-3 text-lg text-ink">ستتصل بك الإدارة على الرقم الذي كتبته.</p>
+        <Link href="/" className="site-btn mt-8 bg-ink text-white hover:bg-brand-800">العودة إلى الرئيسية</Link>
+      </div>
+    );
+
+  return (
+    <form onSubmit={submit} className="space-y-5 rounded-[2rem] bg-brand-50 p-6 md:p-9">
+      {children}
+      <div className="hidden" aria-hidden><input name="website" tabIndex={-1} autoComplete="off" /></div>
+      {error && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-red-800">{error}</p>}
+      <button type="submit" disabled={state === 'sending'} className="site-btn site-btn-lg w-full bg-brand-700 text-white hover:bg-brand-800 disabled:opacity-60">{state === 'sending' ? 'جارٍ الإرسال…' : 'أرسل الطلب'}</button>
+    </form>
+  );
+}

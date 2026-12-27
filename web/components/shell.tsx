@@ -40,6 +40,7 @@ const NAV: Record<Role, NavGroup[]> = {
       title: 'الكادر التدريسي',
       items: [
         { href: '/admin/teachers', label: 'الأساتذة', icon: I(Users), perm: 'teachers.view' },
+        { href: '/admin/applications', label: 'طلبات المعلمين', icon: I(UserPlus), perm: 'teachers.manage' },
         { href: '/admin/assignments', label: 'توزيع المعلمين والمهام', icon: I(Shuffle), perm: 'assignments.manage' },
       ],
     },

@@ -2,8 +2,8 @@ import { Body, Controller, Delete, Get, HttpCode, Injectable, Module, NotFoundEx
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InquiryStatus } from '@prisma/client';
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
 import { NotifyService } from '../../core/notify.service';
@@ -25,6 +25,15 @@ class CreateInquiryDto {
   @IsOptional() @IsUUID() programId?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(1000) message?: string;
   /** حقل مخفي لا يراه الزائر؛ تعبئته تعني برنامجاً آلياً */
+  @IsOptional() @IsString() @MaxLength(200) website?: string;
+}
+class CreateApplicationDto {
+  @Trim() @IsString() @IsNotEmpty({ message: 'اكتب اسمك' }) @MaxLength(100) fullName: string;
+  @Phone() @IsString() @Matches(/^\+?\d{7,15}$/, { message: 'اكتب رقم هاتف صحيحاً (7 أرقام على الأقل)' }) phone: string;
+  @IsOptional() @Trim() @IsEmail({}, { message: 'اكتب بريداً إلكترونياً صحيحاً' }) @MaxLength(150) email?: string;
+  @Trim() @IsString() @IsNotEmpty({ message: 'اكتب اختصاصك' }) @MaxLength(120) specialty: string;
+  @IsOptional() @Type(() => Number) @IsInt({ message: 'سنوات الخبرة رقم صحيح' }) @Min(0) @Max(60) experienceYears?: number;
+  @IsOptional() @Trim() @IsString() @MaxLength(1500) message?: string;
   @IsOptional() @IsString() @MaxLength(200) website?: string;
 }
 class UpdateInquiryDto {
@@ -126,6 +135,39 @@ export class SiteService {
     return { message: 'تم حذف الطلب' };
   }
 
+  async createApplication(dto: CreateApplicationDto) {
+    const done = { message: 'وصلنا طلبك، وسنتصل بك على الرقم الذي كتبته' };
+    const { website, ...data } = dto;
+    if (website) return done;
+    const same = await this.prisma.teacherApplication.findFirst({
+      where: { phone: data.phone, fullName: data.fullName, status: 'NEW', createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } },
+    });
+    if (same) return done;
+    await this.prisma.teacherApplication.create({ data });
+    await this.notify.notify(await this.notify.adminUserIds(), { type: 'APPLICATION', title: 'طلب انضمام معلم من الموقع', body: `${data.fullName} — ${data.specialty}`, link: '/admin/applications' });
+    return done;
+  }
+
+  async applications(q: InquiryQuery) {
+    const [items, groups] = await Promise.all([
+      this.prisma.teacherApplication.findMany({ where: q.status ? { status: q.status } : {}, orderBy: { createdAt: 'desc' }, take: 300 }),
+      this.prisma.teacherApplication.groupBy({ by: ['status'], _count: true }),
+    ]);
+    return { items, counts: Object.fromEntries(groups.map((g) => [g.status, g._count])) };
+  }
+
+  async updateApplication(user: AuthUser, id: string, dto: UpdateInquiryDto) {
+    const r = await this.prisma.teacherApplication.update({ where: { id }, data: dto });
+    await this.audit.log({ userId: user.id, action: 'APPLICATION_UPDATED', entity: 'TeacherApplication', entityId: id, details: { status: r.status } });
+    return r;
+  }
+
+  async removeApplication(user: AuthUser, id: string) {
+    await this.prisma.teacherApplication.delete({ where: { id } });
+    await this.audit.log({ userId: user.id, action: 'APPLICATION_DELETED', entity: 'TeacherApplication', entityId: id });
+    return { message: 'تم حذف الطلب' };
+  }
+
   programs() {
     return this.prisma.program.findMany({ orderBy: PROGRAM_ORDER, include: { _count: { select: { inquiries: true } } } });
   }
@@ -157,6 +199,16 @@ export class SiteController {
   @Public() @Get('public/site') site() { return this.s.publicSite(); }
   @Public() @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('public/inquiries') @HttpCode(200)
   createInquiry(@Body() dto: CreateInquiryDto) { return this.s.createInquiry(dto); }
+
+  @Public() @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('public/applications') @HttpCode(200)
+  createApplication(@Body() dto: CreateApplicationDto) { return this.s.createApplication(dto); }
+
+  @Get('applications') @RequirePermissions('teachers.manage')
+  applications(@Query() q: InquiryQuery) { return this.s.applications(q); }
+  @Patch('applications/:id') @RequirePermissions('teachers.manage')
+  updateApplication(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateInquiryDto) { return this.s.updateApplication(u, id, dto); }
+  @Delete('applications/:id') @RequirePermissions('teachers.manage')
+  removeApplication(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.removeApplication(u, id); }
 
   @Get('inquiries') @RequirePermissions('students.manage')
   inquiries(@Query() q: InquiryQuery) { return this.s.inquiries(q); }

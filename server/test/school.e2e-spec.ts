@@ -523,6 +523,21 @@ describe('Fafin school platform (e2e)', () => {
       await client(app).post('/api/public/inquiries', { guardianName: 'و', phone: '0912345678', studentName: 'ط', programId: draft.body.id }).expect(404);
     });
 
+    it('stores a teacher application once and keeps it admin-only', async () => {
+      const body = { fullName: 'سامر', phone: '0912345678', specialty: 'رياضيات', experienceYears: '5' };
+      await client(app).post('/api/public/applications', { ...body, email: 'bad' }).expect(400);
+      await client(app).post('/api/public/applications', body).expect(200);
+      await client(app).post('/api/public/applications', body).expect(200);
+      const list = await admin.get('/api/applications').expect(200);
+      expect(list.body.items).toHaveLength(1);
+      expect(list.body.items[0]).toMatchObject({ experienceYears: 5, status: 'NEW' });
+      await client(app).get('/api/applications').expect(401);
+      await t1.get('/api/applications').expect(403);
+      await p1.get('/api/applications').expect(403);
+      expect(await prisma.user.count({ where: { fullName: 'سامر' } })).toBe(0);
+      await admin.patch(`/api/applications/${list.body.items[0].id}`, { status: 'CONTACTED' }).expect(200);
+    });
+
     it('stores a registration request once, notifies the admins, and keeps it admin-only', async () => {
       const body = { guardianName: 'أحمد', phone: '٠٩١٢ ٣٤٥-٦٧٨', studentName: 'ليلى' };
       await client(app).post('/api/public/inquiries', { ...body, phone: 'abc' }).expect(400);

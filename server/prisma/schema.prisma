@@ -663,6 +663,23 @@ model Inquiry {
   @@index([status, createdAt])
 }
 
+/// طلب انضمام معلم وارد من الموقع (لا ينشئ حساباً تلقائياً)
+model TeacherApplication {
+  id              String        @id @default(uuid())
+  fullName        String
+  phone           String
+  email           String?
+  specialty       String
+  experienceYears Int?
+  message         String?
+  status          InquiryStatus @default(NEW)
+  adminNote       String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status, createdAt])
+}
+
 model Notification {
   id        String    @id @default(uuid())
   userId    String
