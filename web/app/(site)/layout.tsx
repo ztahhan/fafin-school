@@ -2,7 +2,7 @@ import { tr } from '@/lib/i18n';
 import { getLang, getT } from '@/lib/i18n-server';
 import Link from 'next/link';
 import { formatPhone } from '@/lib/phone';
-import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { Facebook, Instagram, LifeBuoy, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { SiteHeader } from '@/components/site/header';
 import { SiteFooter } from '@/components/site-footer';
 import { getSite } from '@/lib/site';
@@ -18,6 +18,11 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     s?.phone && { icon: Phone, text: formatPhone(s.phone), href: `tel:${s.phone.replace(/[^\d+]/g, '')}`, ltr: true },
     waHref && { icon: MessageCircle, text: t('واتساب'), href: waHref, ltr: false },
     s?.email && { icon: Mail, text: s.email, href: `mailto:${s.email}`, ltr: true },
+    s?.supportEmail && { icon: LifeBuoy, text: s.supportEmail, href: `mailto:${s.supportEmail}`, ltr: true },
+  ].filter((x) => !!x);
+  const social = [
+    s?.facebookUrl && { icon: Facebook, label: t('صفحتنا على فيسبوك'), href: s.facebookUrl },
+    s?.instagramUrl && { icon: Instagram, label: t('حسابنا على إنستغرام'), href: s.instagramUrl },
   ].filter((x) => !!x);
   return (
     <div className="flex min-h-screen flex-col bg-white text-ink">
@@ -29,6 +34,15 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/harf/logo-white.svg" alt={t('منصة حرف التعليمية')} width={640} height={366} className="h-20 w-auto" />
             <p className="mt-4 text-slate-300">{t('نقطة واحدة تغيّر الحرف.')}</p>
+            {social.length > 0 && (
+              <div className="mt-5 flex gap-3">
+                {social.map((x) => (
+                  <a key={x.label} href={x.href} target="_blank" rel="noopener noreferrer" aria-label={x.label} title={x.label} className="grid h-11 w-11 place-items-center rounded-full bg-white/10 text-sun hover:bg-sun hover:text-ink">
+                    <x.icon className="h-5 w-5" />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
           <nav className="flex flex-col gap-2.5" aria-label={t('روابط الموقع')}>
             <Link href="/#grades" className="hover:underline">{t('المستويات والمواد')}</Link>

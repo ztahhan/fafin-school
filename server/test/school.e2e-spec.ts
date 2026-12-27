@@ -547,7 +547,7 @@ describe('Fafin school platform (e2e)', () => {
       expect(r.body.grades).toHaveLength(9);
       expect(r.body.grades[0].subjects.length).toBeGreaterThan(0);
       expect(r.body.programs.map((p: { id: string }) => p.id)).toEqual([live.body.id]);
-      expect(Object.keys(r.body.school).sort()).toEqual(['address', 'email', 'phone', 'schoolName', 'whatsapp']);
+      expect(Object.keys(r.body.school).sort()).toEqual(['address', 'email', 'facebookUrl', 'instagramUrl', 'phone', 'schoolName', 'supportEmail', 'whatsapp']);
       await client(app).post('/api/public/inquiries', { guardianName: 'و', phone: '+963912345678', studentName: 'ط', programId: draft.body.id }).expect(404);
     });
 

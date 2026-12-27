@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Get, 
 import { ApiTags } from '@nestjs/swagger';
 import { AbsentScorePolicy } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsDateString, IsEmail, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsDateString, IsEmail, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUrl, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
 import { CurrentUser, RequirePermissions } from '../../common/decorators';
@@ -11,12 +11,18 @@ import { IsPhone } from '../../common/phone';
 import { toDateOnly } from '../../common/utils';
 import { ensureLevelGroups } from '../../core/levels';
 
+/** روابط https فقط لأنها تُعرض في الموقع العام */
+const LINK = { protocols: ['https'], require_protocol: true };
+
 class SettingsDto {
   @IsOptional() @IsString() @MaxLength(150) schoolName?: string;
   @IsOptional() @IsString() @MaxLength(300) address?: string;
   @IsOptional() @IsPhone() phone?: string;
   @IsOptional() @IsPhone() whatsapp?: string;
   @IsOptional() @IsEmail() email?: string;
+  @IsOptional() @IsEmail({}, { message: 'بريد الدعم غير صحيح' }) supportEmail?: string;
+  @IsOptional() @IsUrl(LINK, { message: 'رابط فيسبوك يجب أن يبدأ بـ https://' }) @MaxLength(300) facebookUrl?: string;
+  @IsOptional() @IsUrl(LINK, { message: 'رابط إنستغرام يجب أن يبدأ بـ https://' }) @MaxLength(300) instagramUrl?: string;
   @IsOptional() @IsString() @MaxLength(150) principalName?: string;
   @IsOptional() @IsNumber() @Min(0) @Max(100) passMark?: number;
   @IsOptional() @IsInt() @Min(0) @Max(4) roundingDecimals?: number;

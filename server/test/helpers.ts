@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import request from 'supertest';
+import { today } from '../src/common/utils';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/setup';
 
@@ -95,4 +96,5 @@ export function client(app: NestExpressApplication, token?: string) {
   };
 }
 
-export const todayIso = () => new Date().toISOString().slice(0, 10);
+/** اليوم بتوقيت المدرسة كما يحسبه الخادم، لا بالتوقيت العالمي (يختلفان بعد منتصف الليل) */
+export const todayIso = () => today().toISOString().slice(0, 10);

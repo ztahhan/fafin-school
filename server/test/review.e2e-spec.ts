@@ -35,6 +35,17 @@ describe('Full review fixes (e2e)', () => {
     expect(r.body).toMatchObject({ phone: null, address: null });
   });
 
+  it('shows the official emails and social links on the site, and accepts only https links', async () => {
+    const links = { email: 'info@harfp.online', supportEmail: 'support@harfp.online', facebookUrl: 'https://www.facebook.com/profile.php?id=61597869371901', instagramUrl: 'https://www.instagram.com/harf.platform/' };
+    await admin.put('/api/settings', links).expect(200);
+    expect((await client(app).get('/api/public/site').expect(200)).body.school).toMatchObject(links);
+    await admin.put('/api/settings', { facebookUrl: 'javascript:alert(1)' }).expect(400);
+    await admin.put('/api/settings', { instagramUrl: 'http://instagram.com/x' }).expect(400);
+    await admin.put('/api/settings', { supportEmail: 'support' }).expect(400);
+    await t1.put('/api/settings', links).expect(403);
+    expect((await admin.put('/api/settings', { facebookUrl: null }).expect(200)).body.facebookUrl).toBeNull();
+  });
+
   it('numbers new students after the last automatic number, ignoring hand-written ones', async () => {
     const y = new Date().getFullYear();
     const base = { firstName: 'سامي', fatherName: 'علي', lastName: 'حسن', gender: 'MALE' };

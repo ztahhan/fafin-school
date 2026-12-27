@@ -16,6 +16,9 @@ interface Settings {
   phone: string | null;
   whatsapp: string | null;
   email: string | null;
+  supportEmail: string | null;
+  facebookUrl: string | null;
+  instagramUrl: string | null;
   principalName: string | null;
   passMark: number;
   roundingDecimals: number;
@@ -62,6 +65,9 @@ function SchoolTab() {
         phone: f.phone ?? undefined,
         whatsapp: f.whatsapp ?? undefined,
         email: f.email || null,
+        supportEmail: f.supportEmail || null,
+        facebookUrl: f.facebookUrl || null,
+        instagramUrl: f.instagramUrl || null,
         principalName: f.principalName ?? undefined,
         passMark: Number(f.passMark),
         roundingDecimals: Number(f.roundingDecimals),
@@ -96,11 +102,22 @@ function SchoolTab() {
                   <PhoneInput value={f.whatsapp ?? ''} onChange={(whatsapp) => setF({ ...f, whatsapp })} className={inputCls} />
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label={tx('الهاتف')}>
-                    <PhoneInput value={f.phone ?? ''} onChange={(phone) => setF({ ...f, phone })} className={inputCls} />
-                  </Field>
+                  <div className="sm:col-span-2">
+                    <Field label={tx('الهاتف')}>
+                      <PhoneInput value={f.phone ?? ''} onChange={(phone) => setF({ ...f, phone })} className={inputCls} />
+                    </Field>
+                  </div>
                   <Field label={tx('البريد')}>
                     <Input value={f.email ?? ''} onChange={(e) => setF({ ...f, email: e.target.value })} dir="ltr" />
+                  </Field>
+                  <Field label={tx('بريد الدعم')}>
+                    <Input type="email" value={f.supportEmail ?? ''} onChange={(e) => setF({ ...f, supportEmail: e.target.value })} dir="ltr" />
+                  </Field>
+                  <Field label={tx('رابط فيسبوك')}>
+                    <Input type="url" value={f.facebookUrl ?? ''} onChange={(e) => setF({ ...f, facebookUrl: e.target.value })} dir="ltr" />
+                  </Field>
+                  <Field label={tx('رابط إنستغرام')}>
+                    <Input type="url" value={f.instagramUrl ?? ''} onChange={(e) => setF({ ...f, instagramUrl: e.target.value })} dir="ltr" />
                   </Field>
                 </div>
               </div>

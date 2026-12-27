@@ -66,7 +66,7 @@ export class SiteService {
   /** بيانات عامة فقط: لا أسماء طلاب أو معلمين ولا أعداد */
   async publicSite() {
     const [s, grades, programs] = await Promise.all([
-      this.prisma.schoolSettings.findUnique({ where: { id: 1 }, select: { schoolName: true, address: true, phone: true, email: true, whatsapp: true } }),
+      this.prisma.schoolSettings.findUnique({ where: { id: 1 }, select: { schoolName: true, address: true, phone: true, email: true, whatsapp: true, supportEmail: true, facebookUrl: true, instagramUrl: true } }),
       this.prisma.gradeLevel.findMany({
         where: { learningLevel: { isActive: true } },
         orderBy: { number: 'asc' },
@@ -78,7 +78,7 @@ export class SiteService {
       this.prisma.program.findMany({ where: { isPublished: true }, orderBy: PROGRAM_ORDER, select: { id: true, title: true, summary: true, audience: true, schedule: true } }),
     ]);
     return {
-      school: s ?? { schoolName: 'منصة حرف التعليمية', address: null, phone: null, email: null, whatsapp: null },
+      school: s ?? { schoolName: 'منصة حرف التعليمية', address: null, phone: null, email: null, whatsapp: null, supportEmail: null, facebookUrl: null, instagramUrl: null },
       grades: grades.map(({ learningLevel: l, ...g }) => ({ ...g, age: l!.age, stage: l!.stage, subjects: g.subjects.map((x) => ({ name: x.subject.name, weeklyPeriods: x.weeklyPeriods })) })),
       programs,
     };

@@ -103,6 +103,9 @@ model SchoolSettings {
   whatsapp          String?
   phone             String?
   email             String?
+  supportEmail      String?
+  facebookUrl       String?
+  instagramUrl      String?
   principalName     String?
   passMark          Float             @default(50)
   roundingDecimals  Int               @default(2)
