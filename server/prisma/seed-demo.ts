@@ -52,7 +52,7 @@ async function main() {
   const admin = await prisma.user.findFirstOrThrow({ where: { role: 'ADMIN' } });
   await prisma.user.update({ where: { id: admin.id }, data: { passwordHash: adminHash, mustChangePassword: false, fullName: 'إدارة منصة حرف (تجريبي)' } });
   await prisma.user.create({ data: { username: 'secretary', fullName: 'أمانة السر (تجريبي)', role: 'ADMIN', passwordHash: adminHash } });
-  await prisma.schoolSettings.update({ where: { id: 1 }, data: { schoolName: 'منصة حرف التعليمية', phone: '+40 771 050 355', whatsapp: '+40 771 050 355', email: 'info@harfp.online', supportEmail: 'support@harfp.online', facebookUrl: 'https://www.facebook.com/profile.php?id=61597869371901', instagramUrl: 'https://www.instagram.com/harf.platform/', address: 'سوريا، حلب\nرومانيا، تيميشوارا\nالسويد، يوتبوري' } });
+  await prisma.schoolSettings.update({ where: { id: 1 }, data: { schoolName: 'منصة حرف التعليمية', phone: '+40 771 060 949', whatsapp: '+40 771 060 949', email: 'info@harfp.online', supportEmail: 'support@harfp.online', facebookUrl: 'https://www.facebook.com/profile.php?id=61597869371901', instagramUrl: 'https://www.instagram.com/harf.platform/', address: 'سوريا، حلب\nرومانيا، تيميشوارا\nالسويد، يوتبوري' } });
 
   const year = await prisma.academicYear.create({ data: { name: '2026-2027', startDate: d('2026-09-01'), endDate: d('2027-06-15'), isCurrent: true } });
   const term = await prisma.term.create({ data: { yearId: year.id, name: 'الفصل الأول', order: 1, startDate: d('2026-09-01'), endDate: d('2027-01-20'), weight: 50, isCurrent: true } });
