@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, HttpException, Injectable, Module, Post, Req, Res, UnauthorizedException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { isDemo } from '../../core/demo';
 import { ApiTags } from '@nestjs/swagger';
 import { JwtService } from '@nestjs/jwt';
 import { Throttle } from '@nestjs/throttler';
@@ -180,7 +181,7 @@ export class AuthController {
   @AllowPendingPassword()
   @Get('me')
   async me(@CurrentUser() user: AuthUser) {
-    const [settings, demo] = [await this.prisma.schoolSettings.findUnique({ where: { id: 1 } }), process.env.DEMO_MODE === 'true'];
+    const [settings, demo] = [await this.prisma.schoolSettings.findUnique({ where: { id: 1 } }), isDemo()];
     let children: { id: string; fullName: string }[] = [];
     if (user.role === 'PARENT') {
       const rows = await this.prisma.studentGuardian.findMany({

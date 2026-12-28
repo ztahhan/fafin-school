@@ -12,18 +12,13 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      # رابط قاعدة البيانات (يُدخل يدوياً عند الإنشاء). للنسخة التجريبية يجب أن يكون اسم القاعدة fafin_demo
+      # رابط قاعدة البيانات (يُدخل يدوياً عند الإنشاء)
       - key: DATABASE_URL
-        sync: false
-      # كلمة مرور حسابات الإدارة (admin و secretary) في النسخة التجريبية المنشورة — 10 أحرف على الأقل
-      - key: DEMO_ADMIN_PASSWORD
         sync: false
       - key: JWT_SECRET
         generateValue: true
       # مفتاح Resend لإيميلات الطلبات (اختياري، وبدونه لا تُرسل إيميلات)
       - key: RESEND_API_KEY
         sync: false
-      - key: DEMO_MODE
-        value: "true"
       - key: COOKIE_SECURE
         value: "true"

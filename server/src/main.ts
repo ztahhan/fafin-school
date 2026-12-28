@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { isDemo } from './core/demo';
 import { NestFactory } from '@nestjs/core';
 import { Logger } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -10,6 +11,6 @@ async function bootstrap() {
   const port = Number(process.env.PORT) || 4000;
   await app.listen(port);
   Logger.log(`خادم منصة حرف التعليمية يعمل على http://localhost:${port}/api — التوثيق: /api/docs`, 'Bootstrap');
-  if (process.env.DEMO_MODE === 'true') Logger.warn('يعمل الخادم على قاعدة البيانات التجريبية (DEMO)', 'Bootstrap');
+  if (isDemo()) Logger.warn('يعمل الخادم على قاعدة البيانات التجريبية (DEMO)', 'Bootstrap');
 }
 bootstrap();

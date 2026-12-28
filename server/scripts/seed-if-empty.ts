@@ -5,6 +5,7 @@
 import 'dotenv/config';
 import { execSync } from 'node:child_process';
 import { PrismaClient } from '@prisma/client';
+import { isDemo } from '../src/core/demo';
 
 async function main() {
   const prisma = new PrismaClient();
@@ -15,7 +16,7 @@ async function main() {
   else console.log('• البيانات الأساسية موجودة — تخطّي');
   // يعمل مرة واحدة على أي قاعدة لا تحوي المراحل العمرية، ولا يمس ما فيها
   run('npx tsx prisma/seed-curriculum.ts');
-  if (process.env.DEMO_MODE === 'true' && years === 0) run('npx tsx prisma/seed-demo.ts');
+  if (isDemo() && years === 0) run('npx tsx prisma/seed-demo.ts');
   else console.log('• البيانات التجريبية موجودة أو الوضع التجريبي غير مفعّل — تخطّي');
 }
 
