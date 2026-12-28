@@ -10,6 +10,7 @@ import { GENDER_LABELS, STUDENT_STATUS } from '@/lib/format';
 import { useFeedback } from '@/components/feedback';
 import { sectionLabel, StudentPicker } from '@/components/pickers';
 import { SectionForm } from '@/components/section-form';
+import { SubjectTeachersCell, useSectionStaff } from '@/components/section-teachers';
 import { Badge, Button, Card, DataState, Field, Input, LinkButton, Modal, PageHeader, Select, StatCard, Table, Tabs, Td, Th } from '@/components/ui';
 
 interface SectionFull {
@@ -46,6 +47,7 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
   const q = useApi<SectionFull>(`/sections/${id}`);
   const students = useApi<StudentRow[]>(`/sections/${id}/students`);
   const subjects = useApi<{ id: string; name: string }[]>('/subjects');
+  const staff = useSectionStaff(can('assignments.manage'));
   const [tab, setTab] = useState('subjects');
   const [editing, setEditing] = useState(false);
   const [addSubject, setAddSubject] = useState(false);
@@ -147,15 +149,7 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
                           </>
                         )}
                         <Td>
-                          {ss.assignments.length ? (
-                            ss.assignments.map((a) => (
-                              <Link key={a.id} href={`/admin/teachers/${a.teacher.id}`} className="me-2 text-brand-700 hover:underline">
-                                {a.teacher.user.fullName}
-                              </Link>
-                            ))
-                          ) : (
-                            <Badge color="amber">{tx('غير مسندة')}</Badge>
-                          )}
+                          <SubjectTeachersCell row={ss} staff={writable ? staff : undefined} onChanged={q.reload} />
                         </Td>
                         <Td>
                           {manage && (
@@ -195,11 +189,6 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
                     ))}
                   </tbody>
                 </Table>
-                {can('assignments.manage') && (
-                  <div className="border-t border-slate-100 p-3 text-sm">
-                    {tx('لإسناد الأساتذة إلى المواد استخدم صفحة')} <Link href={`/admin/assignments?section=${s.id}`} className="font-medium text-brand-700 hover:underline">{tx('توزيع المعلمين والمهام')}</Link>.
-                  </div>
-                )}
               </Card>
             )}
             {tab === 'students' && (

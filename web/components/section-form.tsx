@@ -12,8 +12,8 @@ interface TeacherOpt {
 }
 
 /** قائمة الأساتذة غير المؤرشفين كخيارات */
-export function useTeacherOptions() {
-  const q = useApi<TeacherOpt[]>('/teachers');
+export function useTeacherOptions(enabled = true) {
+  const q = useApi<TeacherOpt[]>(enabled ? '/teachers' : null);
   return (q.data ?? []).map((t) => ({ value: t.id, label: t.user.fullName }));
 }
 

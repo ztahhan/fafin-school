@@ -8,6 +8,7 @@
 import 'dotenv/config';
 import { AssessmentType, Gender, PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { randomBytes } from 'node:crypto';
 import { readDemoAdminPassword } from '../scripts/admin-password';
 import { ensureLevelGroups, schoolAge } from '../src/core/levels';
 
@@ -17,7 +18,8 @@ if (process.env.DEMO_MODE !== 'true' || process.env.DATABASE_URL === undefined |
 }
 
 const prisma = new PrismaClient();
-const DEMO_PASSWORD = 'Demo@1234';
+// على الاستضافة العامة لا تُستخدم الكلمة المعروفة: تفتح الإدارة كل حساب من صفحة المستخدمين
+const DEMO_PASSWORD = process.env.RENDER ? randomBytes(24).toString('base64url') : 'Demo@1234';
 const DAY = 86400000;
 const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
 

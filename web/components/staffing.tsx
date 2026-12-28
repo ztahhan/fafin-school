@@ -25,8 +25,8 @@ interface TeacherRow {
 }
 
 /** خريطة: معرّف المادة ← معرّفات المعلمين المعتمدين لها (لتصفية خيارات الإسناد) */
-export function useSubjectTeacherMap() {
-  const q = useApi<SubjectWithTeachers[]>('/subjects?all=true');
+export function useSubjectTeacherMap(enabled = true) {
+  const q = useApi<SubjectWithTeachers[]>(enabled ? '/subjects?all=true' : null);
   const map = useMemo(() => {
     const m = new Map<string, Set<string>>();
     for (const s of q.data ?? []) m.set(s.id, new Set(s.teachers.map((t) => t.teacherId)));

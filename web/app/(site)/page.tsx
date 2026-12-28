@@ -70,6 +70,15 @@ export default async function HomePage() {
         </section>
       )}
 
+      {!!d?.news?.length && (
+        <section id="news" className="scroll-mt-6">
+          <div className="mx-auto max-w-6xl px-5 py-20 md:py-28">
+            <h2 className="site-h2 mb-10">{t('إعلانات المنصة')}</h2>
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{d.news.map((p, i) => <ProgramCard key={p.id} p={p} i={i} news />)}</div>
+          </div>
+        </section>
+      )}
+
       {!!d?.programs.length && (
         <section className="bg-brand-50">
           <div className="mx-auto max-w-6xl px-5 py-20 md:py-28">

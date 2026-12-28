@@ -1,12 +1,14 @@
-import { Body, Controller, Get, HttpCode, Injectable, Module, Post, Req, Res, UnauthorizedException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpException, Injectable, Module, Post, Req, Res, UnauthorizedException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { JwtService } from '@nestjs/jwt';
 import { Throttle } from '@nestjs/throttler';
 import { IsNotEmpty, IsString, MinLength, MaxLength } from 'class-validator';
 import * as bcrypt from 'bcryptjs';
+import { randomBytes } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
+import { PUBLISHED_PASSWORDS } from '../../core/published-passwords';
 import { AUTH_COOKIE } from '../../core/auth.guard';
 import { AllowPendingPassword, CurrentUser, Public } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
@@ -30,19 +32,44 @@ export function validatePasswordStrength(pw: string) {
   if (pw.length < 8 || !/[A-Za-z؀-ۿ]/.test(pw) || !/\d/.test(pw)) {
     throw new BadRequestException('يجب أن تتكون كلمة المرور من 8 أحرف على الأقل وتحتوي على حروف وأرقام');
   }
+  if (PUBLISHED_PASSWORDS.includes(pw)) throw new BadRequestException('كلمة المرور هذه معروفة للعامة. اختر كلمة أخرى');
 }
+
+/** حد المحاولات الفاشلة على اسم المستخدم الواحد مهما تعددت عناوين المهاجم (حد العنوان الواحد في Throttle) */
+const MAX_FAILURES = 20;
+const FAILURE_WINDOW = 15 * 60_000;
+/** بصمة لا تطابق أي كلمة مرور: يُقارن بها حين لا يوجد الحساب، فلا يكشف زمن الرد أسماء المستخدمين */
+const NO_USER_HASH = bcrypt.hashSync(randomBytes(32).toString('base64url'), 10);
 
 @Injectable()
 export class AuthService {
   constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService) {}
 
-  async login(dto: LoginDto, ip?: string) {
-    const user = await this.prisma.user.findUnique({ where: { username: dto.username.trim().toLowerCase() } });
-    const ok = user && (await bcrypt.compare(dto.password, user.passwordHash));
+  private failures = new Map<string, { count: number; until: number }>();
+
+  /** يتحقق من الاسم وكلمة المرور، ويسجل كل محاولة فاشلة */
+  private async verify(dto: LoginDto, ip?: string, client?: string) {
+    const username = dto.username.trim().toLowerCase();
+    const now = Date.now();
+    const f = this.failures.get(username);
+    if (f && f.until <= now) this.failures.delete(username);
+    else if (f && f.count >= MAX_FAILURES) throw new HttpException('محاولات كثيرة، يرجى الانتظار قليلاً', 429);
+
+    const user = await this.prisma.user.findUnique({ where: { username } });
+    const ok = await bcrypt.compare(dto.password, user?.passwordHash ?? NO_USER_HASH);
     if (!user || !ok) {
-      await this.audit.log({ userId: user?.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username }, ip });
+      if (this.failures.size > 5000) for (const [k, v] of this.failures) if (v.until <= now) this.failures.delete(k);
+      const cur = this.failures.get(username);
+      this.failures.set(username, { count: (cur?.count ?? 0) + 1, until: cur?.until ?? now + FAILURE_WINDOW });
+      await this.audit.log({ userId: user?.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username, ...(client ? { client } : {}) }, ip });
       throw new UnauthorizedException('اسم المستخدم أو كلمة المرور غير صحيحة');
     }
+    this.failures.delete(username);
+    return user;
+  }
+
+  async login(dto: LoginDto, ip?: string) {
+    const user = await this.verify(dto, ip);
     if (!user.isActive) throw new UnauthorizedException('هذا الحساب موقوف. يرجى مراجعة الإدارة');
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     await this.audit.log({ userId: user.id, action: 'LOGIN', entity: 'User', entityId: user.id, ip });
@@ -66,12 +93,7 @@ export class AuthService {
 
   private async roleMobileLogin(dto: LoginDto, role: 'PARENT' | 'TEACHER', denied: string, ip?: string) {
     const client = role === 'PARENT' ? 'mobile' : 'mobile-teacher';
-    const user = await this.prisma.user.findUnique({ where: { username: dto.username.trim().toLowerCase() } });
-    const ok = user && (await bcrypt.compare(dto.password, user.passwordHash));
-    if (!user || !ok) {
-      await this.audit.log({ userId: user?.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username, client }, ip });
-      throw new UnauthorizedException('اسم المستخدم أو كلمة المرور غير صحيحة');
-    }
+    const user = await this.verify(dto, ip, client);
     if (user.role !== role) {
       await this.audit.log({ userId: user.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username, client, reason: role === 'PARENT' ? 'not-parent' : 'not-teacher' }, ip });
       throw new ForbiddenException(denied);

@@ -139,3 +139,25 @@ body {
     display: block;
   }
 }
+
+/* تصدير الطلبات: ورقة لكل طلب، ولا يُطبع معها شيء من الصفحة */
+.request-print {
+  display: none;
+}
+@media print {
+  body.printing-requests > *:not(.request-print) {
+    display: none !important;
+  }
+  html:has(body.printing-requests),
+  body.printing-requests,
+  .request-print {
+    background: white !important;
+    min-height: 0 !important;
+  }
+  .request-print {
+    display: block;
+  }
+  .request-print > section:not(:last-child) {
+    break-after: page;
+  }
+}

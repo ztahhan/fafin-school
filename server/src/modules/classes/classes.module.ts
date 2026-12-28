@@ -278,7 +278,7 @@ export class ClassesService {
         subjectsShort: subjects.filter((s) => s.stats.shortage > 0).length,
         teachersWithoutSubjects: teachers.filter((t) => !t.subjects.length).length,
       },
-      grades: grades.map((g) => ({ id: g.id, number: g.number, name: g.name, stage: g.stage, students: g.sections.reduce((a, s) => a + s._count.enrollments, 0) })),
+      grades: grades.map((g) => ({ id: g.id, number: g.number, name: g.name, stage: g.stage, sectionId: g.sections[0]?.id ?? null, students: g.sections.reduce((a, s) => a + s._count.enrollments, 0) })),
       subjects: subjects.map((s) => ({ id: s.id, name: s.name, code: s.code, requiredTeachers: s.requiredTeachers, ...s.stats })),
       teachers: teachers.map((t) => ({
         id: t.id,

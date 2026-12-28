@@ -1,6 +1,7 @@
 import { BadRequestException, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Post, Req, Res, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
@@ -59,6 +60,9 @@ function magicOk(buf: Buffer, mime: string) {
   return false;
 }
 
+/** ما يرفعه غير الإدارة في يوم واحد. المرفقات تُحفظ في قاعدة البيانات، فلا يجوز أن يملأها حساب واحد */
+const DAILY_BYTES = 60 * 1024 * 1024;
+
 export function uploadDir() {
   const dir = resolve(process.env.UPLOAD_DIR || './storage/uploads');
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
@@ -76,6 +80,10 @@ export class FilesService {
     const allowedExt = ALLOWED[file.mimetype];
     if (!allowedExt || !allowedExt.includes(ext)) throw new BadRequestException('نوع الملف غير مسموح. الأنواع المسموحة: PDF، صور، Word، Excel، PowerPoint، نص، ZIP');
     if (!magicOk(file.buffer, file.mimetype)) throw new BadRequestException('محتوى الملف لا يطابق نوعه');
+    if (user.role !== 'ADMIN') {
+      const used = await this.prisma.attachment.aggregate({ where: { uploadedById: user.id, createdAt: { gt: new Date(Date.now() - 86_400_000) } }, _sum: { size: true } });
+      if ((used._sum.size ?? 0) + file.size > DAILY_BYTES) throw new BadRequestException('وصلت إلى الحد اليومي لرفع الملفات. حاول غداً');
+    }
     // قرص الاستضافة يُمسح مع كل نشر، لذلك يُحفظ المحتوى في قاعدة البيانات
     return this.prisma.attachment.create({
       data: { originalName: originalName.slice(0, 200), storedName: `${randomUUID()}${ext}`, mimeType: file.mimetype, size: file.size, uploadedById: user.id, blob: { create: { data: new Uint8Array(file.buffer) } } },
@@ -132,6 +140,7 @@ export class FilesController {
   constructor(private s: FilesService) {}
 
   @Post()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiConsumes('multipart/form-data')
   @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: (Number(process.env.MAX_UPLOAD_MB) || 10) * 1024 * 1024 } }))

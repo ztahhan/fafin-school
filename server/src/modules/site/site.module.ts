@@ -57,6 +57,7 @@ class ProgramDto {
   @IsOptional() @Trim() @IsString() @MaxLength(80) audience?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(120) schedule?: string;
   @IsOptional() @IsBoolean() isPublished?: boolean;
+  @IsOptional() @IsBoolean() isNews?: boolean;
   @IsOptional() @IsInt() @Min(0) sortOrder?: number;
 }
 class UpdateProgramDto {
@@ -65,6 +66,7 @@ class UpdateProgramDto {
   @IsOptional() @Trim() @IsString() @MaxLength(80) audience?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(120) schedule?: string;
   @IsOptional() @IsBoolean() isPublished?: boolean;
+  @IsOptional() @IsBoolean() isNews?: boolean;
   @IsOptional() @IsInt() @Min(0) sortOrder?: number;
 }
 
@@ -121,7 +123,7 @@ export class SiteService {
 
   /** بيانات عامة فقط: لا أسماء طلاب أو معلمين ولا أعداد */
   async publicSite() {
-    const [s, grades, programs] = await Promise.all([
+    const [s, grades, programs, news] = await Promise.all([
       this.prisma.schoolSettings.findUnique({ where: { id: 1 }, select: { schoolName: true, address: true, phone: true, email: true, whatsapp: true, supportEmail: true, facebookUrl: true, instagramUrl: true } }),
       this.prisma.gradeLevel.findMany({
         where: { learningLevel: { isActive: true } },
@@ -131,12 +133,14 @@ export class SiteService {
           subjects: { where: { subject: { isActive: true } }, orderBy: { weeklyPeriods: 'desc' }, select: { weeklyPeriods: true, subject: { select: { name: true } } } },
         },
       }),
-      this.prisma.program.findMany({ where: { isPublished: true }, orderBy: PROGRAM_ORDER, select: { id: true, title: true, summary: true, audience: true, schedule: true } }),
+      this.prisma.program.findMany({ where: { isPublished: true, isNews: false }, orderBy: PROGRAM_ORDER, select: { id: true, title: true, summary: true, audience: true, schedule: true } }),
+      this.prisma.program.findMany({ where: { isPublished: true, isNews: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }], take: 6, select: { id: true, title: true, summary: true, audience: true, schedule: true } }),
     ]);
     return {
       school: s ?? { schoolName: 'منصة حرف التعليمية', address: null, phone: null, email: null, whatsapp: null, supportEmail: null, facebookUrl: null, instagramUrl: null },
       grades: grades.map(({ learningLevel: l, ...g }) => ({ ...g, age: l!.age, stage: l!.stage, subjects: g.subjects.map((x) => ({ name: x.subject.name, weeklyPeriods: x.weeklyPeriods })) })),
       programs,
+      news,
     };
   }
 
@@ -151,7 +155,7 @@ export class SiteService {
     });
     if (same) return done;
     if (data.gradeLevelId && !(await this.prisma.gradeLevel.count({ where: { id: data.gradeLevelId } }))) throw new NotFoundException('المستوى المختار غير موجود');
-    if (data.programId && !(await this.prisma.program.count({ where: { id: data.programId, isPublished: true } }))) throw new NotFoundException('الدورة المختارة لم تعد متاحة');
+    if (data.programId && !(await this.prisma.program.count({ where: { id: data.programId, isPublished: true, isNews: false } }))) throw new NotFoundException('الدورة المختارة لم تعد متاحة');
     const r = await this.prisma.inquiry.create({ data });
     await this.notify.notify(await this.notify.adminUserIds(), {
       type: 'INQUIRY',
