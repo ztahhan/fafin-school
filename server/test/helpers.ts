@@ -11,7 +11,7 @@ export const PASSWORD = 'Test@12345';
 
 export async function createApp() {
   const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = mod.createNestApplication<NestExpressApplication>({ logger: ['error'] });
+  const app = mod.createNestApplication<NestExpressApplication>({ logger: ['error'], rawBody: true });
   configureApp(app);
   await app.init();
   return app;

@@ -12,6 +12,7 @@ import { TimetableGrid, TTData } from './timetable';
 import { PhoneText } from './phone';
 import { StudentLearning } from './learning/student';
 import { StudentQuran } from './learning/quran';
+import { StudentAnalytics } from './analytics';
 import { Button, Card, DataState, PageHeader, Tabs } from './ui';
 import { sectionLabel } from './pickers';
 
@@ -29,7 +30,7 @@ export function StudentProfile({ id, back }: { id: string; back: string }) {
     ...(can('notes.view') ? [{ value: 'notes', label: tx('الملاحظات') }] : []),
     ...(isParent && can('homework.view') ? [{ value: 'homework', label: tx('الواجبات') }] : []),
     ...(isParent && can('timetable.view') ? [{ value: 'timetable', label: tx('الجدول') }] : []),
-    ...(can('reports.view') ? [{ value: 'transcript', label: tx('كشف العلامات') }] : []),
+    ...(can('reports.view') ? [{ value: 'progress', label: tx('تقرير التقدّم') }, { value: 'transcript', label: tx('كشف العلامات') }] : []),
   ];
   return (
     <DataState {...q}>
@@ -73,6 +74,7 @@ export function StudentProfile({ id, back }: { id: string; back: string }) {
             {tab === 'notes' && <NotesList query={qs({ studentId: id })} canAdd={!isParent} studentId={id} />}
             {tab === 'homework' && <ParentHomeworkList studentId={id} />}
             {tab === 'timetable' && <ChildTimetable studentId={id} />}
+            {tab === 'progress' && <StudentAnalytics id={id} />}
             {tab === 'transcript' && (
               <div className="space-y-3">
                 <div className="no-print flex justify-end">

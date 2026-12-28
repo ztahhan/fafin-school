@@ -1,10 +1,10 @@
 'use client';
 import { tx } from '@/lib/i18n';
-import { ReactNode, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { ReactNode, useState } from 'react';
 import { FileDown } from 'lucide-react';
 import { fmtDateTime } from '@/lib/format';
 import { PhoneText } from './phone';
+import { PrintSheets } from './print';
 import { Button } from './ui';
 
 export interface PrintableRequest {
@@ -47,28 +47,9 @@ export function ExportButton({ count, onClick }: { count: number; onClick: () =>
 
 /** ورقة A4 لكل طلب. تُفتح نافذة الطباعة في المتصفح وفيها «حفظ بتنسيق PDF»، فيبقى النص العربي سليماً وقابلاً للبحث */
 export function RequestSheets({ title, rows, onDone }: { title: string; rows: PrintableRequest[]; onDone: () => void }) {
-  const done = useRef(onDone);
-  done.current = onDone;
-  useEffect(() => {
-    const oldTitle = document.title;
-    // المتصفح يقترح عنوان الصفحة اسماً للملف
-    document.title = rows.length === 1 ? `${title} - ${rows[0].name}` : `${title} (${rows.length})`;
-    document.body.classList.add('printing-requests');
-    const finish = () => done.current();
-    window.addEventListener('afterprint', finish);
-    let live = true;
-    const logo = document.querySelector<HTMLImageElement>('.request-print img');
-    Promise.all([document.fonts.ready, logo?.decode().catch(() => {})]).then(() => live && window.print());
-    return () => {
-      live = false;
-      window.removeEventListener('afterprint', finish);
-      document.body.classList.remove('printing-requests');
-      document.title = oldTitle;
-    };
-  }, [rows, title]);
-
-  return createPortal(
-    <div className="request-print platform">
+  return (
+    // المتصفح يقترح هذا الاسم للملف
+    <PrintSheets fileName={rows.length === 1 ? `${title} - ${rows[0].name}` : `${title} (${rows.length})`} onDone={onDone}>
       {rows.map((r) => (
         <section key={r.id}>
           <header className="flex items-center justify-between border-b-2 border-brand-700 pb-4">
@@ -103,7 +84,6 @@ export function RequestSheets({ title, rows, onDone }: { title: string; rows: Pr
           <footer className="mt-10 border-t border-slate-200 pt-3 text-xs text-slate-500">{tx('منصة حرف التعليمية')} · harfp.online · info@harfp.online</footer>
         </section>
       ))}
-    </div>,
-    document.body,
+    </PrintSheets>
   );
 }

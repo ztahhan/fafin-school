@@ -34,6 +34,14 @@ class ReplyDto {
   @IsOptional() @IsArray() @IsUUID('all', { each: true }) attachmentIds?: string[];
 }
 
+class ReportDto {
+  @IsString() @IsNotEmpty({ message: 'اكتب سبب البلاغ' }) @MaxLength(500) reason: string;
+}
+class ResolveDto {
+  @IsBoolean() hide: boolean;
+  @IsOptional() @IsString() @MaxLength(500) resolution?: string;
+}
+
 export interface Contact {
   userId: string;
   fullName: string;
@@ -205,7 +213,7 @@ export class CommunicationService {
           subject: c.subject,
           updatedAt: c.updatedAt,
           participants: c.participants.filter((p) => p.userId !== user.id).map((p) => p.user),
-          lastMessage: c.messages[0] ?? null,
+          lastMessage: c.messages[0]?.hiddenAt ? { ...c.messages[0], body: 'أخفت الإدارة هذه الرسالة' } : (c.messages[0] ?? null),
           unread,
         };
       }),
@@ -267,7 +275,8 @@ export class CommunicationService {
       },
     });
     await this.prisma.conversationParticipant.update({ where: { conversationId_userId: { conversationId: id, userId: user.id } }, data: { lastReadAt: new Date() } });
-    return c;
+    // ما أخفته الإدارة لا يصل نصه ولا مرفقاته إلى أي طرف
+    return c && { ...c, messages: c.messages.map((m) => (m.hiddenAt ? { ...m, body: 'أخفت الإدارة هذه الرسالة', attachments: [] } : m)) };
   }
 
   async reply(user: AuthUser, id: string, dto: ReplyDto) {
@@ -287,6 +296,38 @@ export class CommunicationService {
       link: `/messages?c=${id}`,
     });
     return m;
+  }
+
+  /** البلاغ يحفظ نص الرسالة وقت إرساله، ولا يُبلَّغ إلا عن رسالة الطرف الآخر */
+  async report(user: AuthUser, messageId: string, reason: string) {
+    const m = await this.prisma.message.findUnique({ where: { id: messageId } });
+    if (!m) throw new NotFoundException('الرسالة غير موجودة');
+    await this.assertParticipant(user, m.conversationId);
+    if (m.senderId === user.id) throw new BadRequestException('لا يمكن الإبلاغ عن رسالتك');
+    if (await this.prisma.messageReport.count({ where: { messageId, reporterId: user.id } })) throw new BadRequestException('أبلغت عن هذه الرسالة من قبل');
+    const r = await this.prisma.messageReport.create({ data: { messageId, reporterId: user.id, reason, snapshot: m.body } });
+    await this.audit.log({ userId: user.id, action: 'MESSAGE_REPORTED', entity: 'MessageReport', entityId: r.id });
+    await this.notify.notify(await this.notify.adminUserIds(), { type: 'REPORT', title: 'بلاغ عن رسالة', link: '/admin/moderation' });
+    return { message: 'وصل بلاغك إلى الإدارة' };
+  }
+
+  async reports(status?: string) {
+    const rows = await this.prisma.messageReport.findMany({ where: status === 'OPEN' ? { status: 'OPEN' } : status ? { status: { not: 'OPEN' } } : {}, orderBy: { createdAt: 'desc' }, take: 200, include: { message: { select: { hiddenAt: true, createdAt: true, sender: { select: { fullName: true, role: true } }, conversation: { select: { subject: true } } } } } });
+    const users = await this.prisma.user.findMany({ where: { id: { in: rows.map((r) => r.reporterId) } }, select: { id: true, fullName: true, role: true } });
+    return rows.map((r) => ({ ...r, reporter: users.find((u) => u.id === r.reporterId) ?? null }));
+  }
+
+  async resolveReport(user: AuthUser, id: string, dto: ResolveDto) {
+    const r = await this.prisma.messageReport.findUnique({ where: { id } });
+    if (!r) throw new NotFoundException('البلاغ غير موجود');
+    if (r.status !== 'OPEN') throw new BadRequestException('عولج هذا البلاغ من قبل');
+    await this.prisma.$transaction([
+      this.prisma.messageReport.updateMany({ where: { messageId: r.messageId, status: 'OPEN' }, data: { status: dto.hide ? 'RESOLVED' : 'DISMISSED', resolution: dto.resolution || null, resolvedById: user.id, resolvedAt: new Date() } }),
+      ...(dto.hide ? [this.prisma.message.update({ where: { id: r.messageId }, data: { hiddenAt: new Date() } })] : []),
+    ]);
+    await this.audit.log({ userId: user.id, action: 'REPORT_RESOLVED', entity: 'MessageReport', entityId: id, details: { hidden: dto.hide } });
+    await this.notify.notify([r.reporterId], { type: 'REPORT_RESULT', title: 'راجعت الإدارة بلاغك', body: dto.hide ? 'أُخفيت الرسالة' : 'لم نجد في الرسالة مخالفة', link: '/messages' });
+    return { message: 'تم إغلاق البلاغ' };
   }
 
   async unreadMessages(user: AuthUser) {
@@ -342,6 +383,12 @@ export class CommunicationController {
   conversation(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.conversation(u, id); }
   @Post('messages/conversations/:id') @RequirePermissions('messages.use')
   reply(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReplyDto) { return this.s.reply(u, id, dto); }
+  @Post('messages/:id/report') @RequirePermissions('messages.use')
+  report(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReportDto) { return this.s.report(u, id, dto.reason); }
+  @Get('moderation/reports') @RequirePermissions('moderation.manage')
+  reports(@Query('status') status?: string) { return this.s.reports(status); }
+  @Patch('moderation/reports/:id') @RequirePermissions('moderation.manage')
+  resolve(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ResolveDto) { return this.s.resolveReport(u, id, dto); }
   @Get('messages/unread-count')
   unread(@CurrentUser() u: AuthUser) { return this.s.unreadMessages(u); }
 

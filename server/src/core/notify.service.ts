@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from './mail.service';
 
 export interface NotifyPayload {
   type: string;
@@ -8,17 +9,39 @@ export interface NotifyPayload {
   link?: string;
 }
 
-/** إنشاء إشعارات داخل النظام */
+/** أنواع الإشعارات مجمعة كما تظهر في التفضيلات. نوع بلا مجموعة لا يمكن إيقافه */
+const GROUPS: Record<string, string> = {
+  LESSON: 'LESSON', REMINDER: 'REMINDER', MESSAGE: 'MESSAGE', ANNOUNCEMENT: 'ANNOUNCEMENT', ATTENDANCE: 'ATTENDANCE', GRADES_PUBLISHED: 'GRADES', HOMEWORK_NEW: 'HOMEWORK', HOMEWORK_MISSING: 'HOMEWORK',
+  NOTE: 'NOTE', LEARNING: 'LEARNING', QUIZ: 'LEARNING', QURAN: 'LEARNING', EXAM: 'EXAM', CERTIFICATE: 'CERTIFICATE', INVOICE: 'BILLING', PAYMENT: 'BILLING', SUBSCRIPTION: 'BILLING', REFERRAL: 'MARKETING', MARKETING: 'MARKETING',
+};
+/** نص البريد عام لكل نوع: لا أسماء أطفال ولا درجات في رسالة خارج المنصة */
+const EMAIL_TITLES: Record<string, string> = {
+  LESSON: 'تغيير في مواعيد الحصص', REMINDER: 'تذكير بحصة قريبة', MESSAGE: 'رسالة جديدة في المنصة', ANNOUNCEMENT: 'إعلان جديد', ATTENDANCE: 'تحديث في الحضور', GRADES: 'علامات جديدة', HOMEWORK: 'تحديث في الواجبات',
+  NOTE: 'ملاحظة جديدة', LEARNING: 'تحديث في التعلم', EXAM: 'تحديث في الاختبارات', CERTIFICATE: 'شهادة جديدة', BILLING: 'تحديث في الفواتير والاشتراك', MARKETING: 'خبر من برنامج الإحالة',
+};
+
+/** إنشاء إشعارات داخل النظام، ونسخة بالبريد لمن طلبها */
 @Injectable()
 export class NotifyService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private mail: MailService) {}
 
   async notify(userIds: (string | null | undefined)[], payload: NotifyPayload) {
-    const ids = [...new Set(userIds.filter((x): x is string => !!x))];
+    let ids = [...new Set(userIds.filter((x): x is string => !!x))];
     if (!ids.length) return;
-    await this.prisma.notification.createMany({
-      data: ids.map((userId) => ({ userId, ...payload })),
-    });
+    const group = GROUPS[payload.type];
+    const prefs = group ? await this.prisma.notifyPreference.findMany({ where: { userId: { in: ids } }, include: { user: { select: { email: true, emailVerifiedAt: true } } } }) : [];
+    const muted = new Set(prefs.filter((p) => p.mutedTypes.includes(group)).map((p) => p.userId));
+    ids = ids.filter((id) => !muted.has(id));
+    if (!ids.length) return;
+    await this.prisma.notification.createMany({ data: ids.map((userId) => ({ userId, ...payload })) });
+    if (!this.mail.enabled) return;
+    const to = prefs.filter((p) => p.email && !muted.has(p.userId) && p.user.email && p.user.emailVerifiedAt);
+    void this.emails(to.map((p) => p.user.email!), EMAIL_TITLES[group] ?? 'إشعار جديد', payload.link).catch(() => undefined);
+  }
+
+  private async emails(list: string[], title: string, link?: string) {
+    for (const email of list)
+      await this.mail.send(email, title, { lang: 'ar', from: 'no-reply', title, body: 'لديك إشعار جديد في منصة حرف. افتح المنصة لقراءة التفاصيل.\n\nيمكنك إيقاف هذه الرسائل من صفحة «حسابي».', button: { text: 'فتح المنصة', url: `${process.env.PUBLIC_URL || 'https://harfp.online'}${link ?? '/'}` }, closing: 'فريق منصة حرف التعليمية' }, crypto.randomUUID());
   }
 
   /** حسابات أولياء أمور طلاب محددين */

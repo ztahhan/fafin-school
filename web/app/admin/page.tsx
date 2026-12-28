@@ -1,13 +1,16 @@
 'use client';
 import { tx } from '@/lib/i18n';
 import Link from 'next/link';
-import { AlertTriangle, BookOpen, ClipboardCheck, GraduationCap, Layers, Library, UserX, Users, UsersRound } from 'lucide-react';
+import { AlertTriangle, BookOpen, CalendarDays, ClipboardCheck, CreditCard, ReceiptText, Wallet, GraduationCap, Layers, Library, UserX, Users, UsersRound } from 'lucide-react';
 import { useApi } from '@/lib/hooks';
 import { AUDIT_ACTIONS, fmtDateTime } from '@/lib/format';
 import { Badge, Card, DataState, Empty, LinkButton, PageHeader, StatCard, Table, Td, Th } from '@/components/ui';
 import { sectionLabel } from '@/components/pickers';
+import { Money } from '@/components/finance';
+import { fmtMoney } from '@/lib/money';
 
 interface AdminDash {
+  work: { lessonsLeft: number; todo: { inquiries: number; applications: number; exams: number; reports: number; deletions: number }; finance: { currency: string; collectedMinor: number; outstandingMinor: number; overdueMinor: number; active: number; expired: number } | null };
   year: { name: string; terms: { name: string; isCurrent: boolean }[] } | null;
   counts: {
     students: number;
@@ -32,6 +35,13 @@ interface AdminDash {
 
 const STAGE_COLORS = ['bg-mint', 'bg-brand-500', 'bg-sun'];
 
+/** ما ينتظر قراراً من الإدارة. لا يظهر شيء إن لم يكن هناك ما ينتظر */
+function Todo({ t }: { t: AdminDash['work']['todo'] }) {
+  const items = ([[t.inquiries, tx('طلبات تسجيل جديدة: {0}', t.inquiries), '/admin/inquiries'], [t.applications, tx('طلبات معلمين جديدة: {0}', t.applications), '/admin/applications'], [t.exams, tx('اختبارات للتصحيح: {0}', t.exams), '/admin/exams'], [t.reports, tx('بلاغات عن رسائل: {0}', t.reports), '/admin/moderation'], [t.deletions, tx('طلبات حذف حساب: {0}', t.deletions), '/admin/privacy']] as [number, string, string][]).filter((x) => x[0] > 0);
+  if (!items.length) return null;
+  return <nav aria-label={tx('بانتظارك')} className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm"><span className="font-semibold text-amber-950">{tx('بانتظارك')}</span>{items.map((x) => <Link key={x[2]} href={x[2]} className="rounded-lg bg-white px-3 py-1.5 font-medium text-amber-950 hover:underline">{x[1]}</Link>)}</nav>;
+}
+
 export default function AdminDashboard() {
   const q = useApi<AdminDash>('/dashboard/admin');
   return (
@@ -53,6 +63,7 @@ export default function AdminDashboard() {
                 </Link>
               </div>
             )}
+            <Todo t={d.work.todo} />
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
               <StatCard label={tx('المستويات')} value={d.byGrade.length} icon={<Layers />} color="green" href="/admin/classes" />
               <StatCard label={tx('إجمالي المواد')} value={d.counts.subjects} icon={<Library />} color="blue" href="/admin/subjects" hint={d.counts.subjectsShort ? tx('{0} مادة ينقصها معلمون', d.counts.subjectsShort) : tx('{0} مادة مقررة في المستويات', d.counts.sectionSubjects)} />
@@ -65,6 +76,14 @@ export default function AdminDashboard() {
               <StatCard label={tx('واجبات خلال 7 أيام')} value={d.counts.homeworkWeek} icon={<BookOpen />} color="blue" href="/admin/homework" />
               <StatCard label={tx('طلاب غير مسجلين في مستوى')} value={d.counts.unenrolled} icon={<AlertTriangle />} color={d.counts.unenrolled ? 'red' : 'green'} href="/admin/students?unassigned=true" />
             </div>
+            {d.work.finance && (
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <StatCard label={tx('المحصّل هذا الشهر')} value={<Money v={d.work.finance.collectedMinor} c={d.work.finance.currency} />} icon={<Wallet />} color="green" href="/admin/finance" />
+                <StatCard label={tx('بانتظار الدفع')} value={<Money v={d.work.finance.outstandingMinor} c={d.work.finance.currency} />} icon={<ReceiptText />} color="amber" href="/admin/finance" hint={tx('المتأخر منه: {0}', fmtMoney(d.work.finance.overdueMinor, d.work.finance.currency))} />
+                <StatCard label={tx('اشتراكات فعّالة')} value={d.work.finance.active} icon={<CreditCard />} color="blue" href="/admin/finance" hint={tx('منتهية: {0}', d.work.finance.expired)} />
+                <StatCard label={tx('حصص باقية اليوم')} value={d.work.lessonsLeft} icon={<CalendarDays />} href="/admin/timetable" />
+              </div>
+            )}
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
               <Card title={tx('علامات بانتظار الاعتماد')} className="lg:col-span-2" padded={false} actions={<LinkButton href="/admin/grades" size="sm">{tx('عرض الكل')}</LinkButton>}>
                 {d.pending.length === 0 ? (

@@ -37,6 +37,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
 export function configureApp(app: NestExpressApplication, opts: { swagger?: boolean } = {}) {
   app.setGlobalPrefix('api');
+  // /api/v1 هو العنوان الثابت لتطبيقات الهاتف. يؤدي إلى المسارات نفسها، ويبقى /api للموقع والتطبيقات الصادرة
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    if (req.url.startsWith('/api/v1/')) req.url = `/api/${req.url.slice(8)}`;
+    next();
+  });
   app.useBodyParser('json', { limit: '400kb' }); // درس كامل بأسئلته أكبر من الحد الافتراضي
   app.set('trust proxy', 'loopback');
   // على Render تمر الطلبات عبر Cloudflare، فيبدو كل الزوار بعنوان واحد ويتشاركون حد المحاولات.

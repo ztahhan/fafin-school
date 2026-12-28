@@ -10,6 +10,13 @@ import { SettingsModule } from './modules/settings/settings.module';
 import { ClassesModule } from './modules/classes/classes.module';
 import { StudentsModule } from './modules/students/students.module';
 import { PeopleModule } from './modules/people/people.module';
+import { CertificatesModule } from './modules/certificates/certificates.module';
+import { ExamsModule } from './modules/exams/exams.module';
+import { AccountModule } from './modules/account/account.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
+import { JobsModule } from './modules/jobs/jobs.module';
+import { ZoomModule } from './modules/zoom/zoom.module';
+import { FinanceModule } from './modules/finance/finance.module';
 import { ScheduleModule } from './modules/schedule/schedule.module';
 import { TimetableModule } from './modules/timetable/timetable.module';
 import { AssessmentsModule } from './modules/assessments/assessments.module';
@@ -24,12 +31,14 @@ import { CurriculumModule } from './modules/learning/curriculum.module';
 import { LearningModule } from './modules/learning/learning.module';
 import { QuranModule } from './modules/learning/quran.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { HealthController } from './health.controller';
 
 /**
  * بنية Modular Monolith: كل وحدة مستقلة بخدماتها ومساراتها،
  * والخدمات المشتركة (الصلاحيات، النطاق، السجل، الإشعارات) في CoreModule.
  */
 @Module({
+  controllers: [HealthController],
   imports: [
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     PrismaModule,
@@ -42,6 +51,13 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     PeopleModule,
     TimetableModule,
     ScheduleModule,
+    FinanceModule,
+    ExamsModule,
+    CertificatesModule,
+    ZoomModule,
+    AccountModule,
+    AnalyticsModule,
+    JobsModule,
     AssessmentsModule,
     HomeworkModule,
     AttendanceModule,

@@ -124,8 +124,16 @@ export class FilesService {
     }
     if (a.lesson && user.permissions.includes('learning.view') && (user.role !== 'PARENT' || (a.lesson.status === 'APPROVED' && a.lesson.isVisible))) return a;
     if (a.quranAudio && user.permissions.includes('learning.view') && (user.role !== 'PARENT' || a.quranAudio.status === 'APPROVED')) return a;
-    if (a.message && a.message.conversation.participants.some((p) => p.userId === user.id)) return a;
+    if (a.message && !a.message.hiddenAt && a.message.conversation.participants.some((p) => p.userId === user.id)) return a;
+    if (a.mimeType.startsWith('image/') && (await this.canSeeQuestionImage(user, id))) return a;
     throw new ForbiddenException(NO_ACCESS);
+  }
+
+  /** صورة السؤال تظهر لولي الأمر داخل اختبار بدأه طفله فقط */
+  private async canSeeQuestionImage(user: AuthUser, imageId: string) {
+    if (user.role === 'PARENT') return !!(await this.prisma.examAttempt.count({ where: { student: { guardians: { some: { guardianId: user.guardianId } } }, exam: { questions: { some: { imageId } } } } }));
+    const q = await this.prisma.bankQuestion.findUnique({ where: { imageId } });
+    return !!q && user.role === 'TEACHER' && this.scope.teachesSubject(user.teacherId!, q.subjectId);
   }
 
   async blob(attachmentId: string) {

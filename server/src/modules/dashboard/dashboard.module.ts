@@ -5,14 +5,36 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ScopeService } from '../../core/scope.service';
 import { CurrentUser, RequirePermissions, Roles } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
+import { FinanceModule } from '../finance/finance.module';
+import { FinanceService } from '../finance/finance.service';
 import { ScheduleService } from '../schedule/schedule.service';
 import { paginate, today as schoolToday } from '../../common/utils';
 
 @Injectable()
 export class DashboardService {
-  constructor(private prisma: PrismaService, private scope: ScopeService, private schedule: ScheduleService) {}
+  constructor(private prisma: PrismaService, private scope: ScopeService, private schedule: ScheduleService, private finance: FinanceService) {}
 
-  async admin() {
+  /** ما ينتظر الإدارة، وأرقام المالية لمن يملك صلاحيتها فقط */
+  private async work(user: AuthUser) {
+    const has = (p: string) => user.permissions.includes(p);
+    const now = new Date(), t = schoolToday(), month = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1));
+    const [lessonsLeft, inquiries, applications, exams, reports, deletions] = await Promise.all([
+      this.prisma.scheduledLesson.count({ where: { date: t, status: 'SCHEDULED', endsAt: { gt: now } } }),
+      has('students.manage') ? this.prisma.inquiry.count({ where: { status: 'NEW' } }) : 0,
+      has('teachers.manage') ? this.prisma.teacherApplication.count({ where: { status: 'NEW' } }) : 0,
+      has('exams.manage') ? this.prisma.examAttempt.count({ where: { status: 'SUBMITTED' } }) : 0,
+      has('moderation.manage') ? this.prisma.messageReport.count({ where: { status: 'OPEN' } }) : 0,
+      has('privacy.manage') ? this.prisma.deletionRequest.count({ where: { status: 'PENDING' } }) : 0,
+    ]);
+    const finance = has('finance.view') ? await this.finance.report(month.toISOString().slice(0, 10), t.toISOString().slice(0, 10)) : null;
+    return {
+      lessonsLeft, todo: { inquiries, applications, exams, reports, deletions },
+      finance: finance && { currency: finance.currency, collectedMinor: finance.collectedMinor, outstandingMinor: finance.outstandingMinor, overdueMinor: finance.overdueMinor, active: finance.subscriptions.active, expired: finance.subscriptions.expired },
+    };
+  }
+
+  async admin(user: AuthUser) {
+    const work = await this.work(user);
     const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true }, include: { terms: { orderBy: { order: 'asc' } } } });
     const today = schoolToday();
     const [students, teachers, guardians, sections, pending, todaySessions, todayAbsent, recentAudit, homeworkWeek, byGrade] = await Promise.all([
@@ -46,6 +68,7 @@ export class DashboardService {
     ]);
     const subjectsShort = linkedSubjects.filter((s) => (s.requiredTeachers ?? 0) > s._count.teachers).length;
     return {
+      work,
       year,
       counts: { students, teachers, guardians, sections, subjects, sectionSubjects, uncovered, subjectsShort, teachersWithoutSubjects, pendingApprovals: pendingCount, todaySessions, todayAbsent, homeworkWeek, unenrolled },
       pending,
@@ -152,7 +175,7 @@ export class DashboardController {
   constructor(private s: DashboardService) {}
 
   @Get('dashboard/admin') @Roles('ADMIN') @RequirePermissions('dashboard.view')
-  admin() { return this.s.admin(); }
+  admin(@CurrentUser() u: AuthUser) { return this.s.admin(u); }
   @Get('dashboard/teacher') @Roles('TEACHER') @RequirePermissions('dashboard.view')
   teacher(@CurrentUser() u: AuthUser) { return this.s.teacher(u); }
   @Get('dashboard/parent') @Roles('PARENT') @RequirePermissions('dashboard.view')
@@ -167,5 +190,5 @@ export class DashboardController {
   }
 }
 
-@Module({ controllers: [DashboardController], providers: [DashboardService] })
+@Module({ imports: [FinanceModule], controllers: [DashboardController], providers: [DashboardService] })
 export class DashboardModule {}

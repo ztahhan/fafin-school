@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useCallback, useEffect, useState } from 'react';
 import {
-  Baby, Bell, BookMarked, CalendarDays, ClipboardCheck, ClipboardList, FileBarChart, Globe, GraduationCap, Home, KeyRound, LogOut, Mail, Menu, Settings, UserPlus, Users, X,
+  Baby, Bell, BookMarked, CircleUser, CreditCard, Wallet, CalendarDays, ClipboardCheck, ClipboardList, FileBarChart, Globe, GraduationCap, Home, LogOut, Mail, Menu, Settings, UserPlus, Users, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { homeFor, Me, Role, SessionProvider } from '@/lib/session';
@@ -80,6 +80,8 @@ const NAV: Record<Role, NavGroup[]> = {
         { href: '/admin/attendance', label: tx('الحضور والغياب'), perm: 'attendance.view' },
         { href: '/admin/grades', label: tx('العلامات والاعتماد'), perm: 'assessments.view' },
         { href: '/admin/homework', label: tx('الواجبات'), perm: 'homework.view' },
+        { href: '/admin/exams', label: tx('الاختبارات الإلكترونية'), perm: 'exams.manage' },
+        { href: '/admin/certificates', label: tx('الشهادات'), perm: 'certificates.manage' },
       ],
     },
     {
@@ -88,10 +90,20 @@ const NAV: Record<Role, NavGroup[]> = {
       items: [
         { href: '/admin/messages', label: tx('الرسائل'), perm: 'messages.use' },
         { href: '/admin/announcements', label: tx('الإعلانات'), perm: 'announcements.view' },
+        { href: '/admin/moderation', label: tx('بلاغات الرسائل'), perm: 'moderation.manage' },
+      ],
+    },
+    {
+      label: tx('المالية'),
+      icon: I(Wallet),
+      items: [
+        { href: '/admin/finance', label: tx('الاشتراكات والفواتير'), perm: 'finance.view' },
+        { href: '/admin/payroll', label: tx('رواتب المعلمين'), perm: 'payroll.manage' },
+        { href: '/admin/marketing', label: tx('التسويق والخصومات'), perm: 'marketing.manage' },
       ],
     },
     { label: tx('دورات وإعلانات الموقع'), icon: I(Globe), items: [{ href: '/admin/programs', label: tx('دورات وإعلانات الموقع'), perm: 'settings.manage' }] },
-    { label: tx('التقارير'), icon: I(FileBarChart), items: [{ href: '/admin/reports', label: tx('التقارير وكشوف العلامات'), perm: 'reports.view' }] },
+    { label: tx('التقارير'), icon: I(FileBarChart), items: [{ href: '/admin/reports', label: tx('التقارير وكشوف العلامات'), perm: 'reports.view' }, { href: '/admin/analytics', label: tx('التحليلات'), perm: 'reports.view' }] },
     {
       label: tx('الإعدادات'),
       icon: I(Settings),
@@ -100,6 +112,8 @@ const NAV: Record<Role, NavGroup[]> = {
         { href: '/admin/users', label: tx('المستخدمون'), perm: 'users.manage' },
         { href: '/admin/permissions', label: tx('الصلاحيات'), perm: 'permissions.manage' },
         { href: '/admin/audit', label: tx('سجل العمليات'), perm: 'audit.view' },
+        { href: '/admin/zoom', label: tx('الحصص المباشرة'), perm: 'zoom.manage' },
+        { href: '/admin/privacy', label: tx('طلبات الحذف'), perm: 'privacy.manage' },
       ],
     },
   ],
@@ -128,6 +142,7 @@ const NAV: Record<Role, NavGroup[]> = {
       items: [
         { href: '/teacher/assessments', label: tx('الاختبارات والعلامات'), perm: 'assessments.view' },
         { href: '/teacher/homework', label: tx('الواجبات'), perm: 'homework.view' },
+        { href: '/teacher/exams', label: tx('الاختبارات الإلكترونية'), perm: 'exams.manage' },
       ],
     },
     {
@@ -147,7 +162,7 @@ const NAV: Record<Role, NavGroup[]> = {
         { href: '/teacher/announcements', label: tx('الإعلانات'), perm: 'announcements.view' },
       ],
     },
-    { label: tx('التقارير'), icon: I(FileBarChart), items: [{ href: '/teacher/reports', label: tx('التقارير'), perm: 'reports.view' }] },
+    { label: tx('التقارير'), icon: I(FileBarChart), items: [{ href: '/teacher/reports', label: tx('التقارير'), perm: 'reports.view' }, { href: '/teacher/analytics', label: tx('مؤشرات عملي'), perm: 'reports.view' }, { href: '/teacher/earnings', label: tx('مستحقاتي') }] },
   ],
   PARENT: [
     { label: tx('الرئيسية'), icon: I(Home), items: [{ href: '/parent', label: tx('الرئيسية') }] },
@@ -168,6 +183,9 @@ const NAV: Record<Role, NavGroup[]> = {
         { href: '/parent/grades', label: tx('العلامات والمعدلات'), perm: 'assessments.view' },
         { href: '/parent/attendance', label: tx('الحضور والغياب'), perm: 'attendance.view' },
         { href: '/parent/homework', label: tx('الواجبات'), perm: 'homework.view' },
+        { href: '/parent/exams', label: tx('الاختبارات'), perm: 'learning.view' },
+        { href: '/parent/progress', label: tx('تقرير التقدّم'), perm: 'reports.view' },
+        { href: '/parent/certificates', label: tx('الشهادات'), perm: 'learning.view' },
         { href: '/parent/notes', label: tx('الملاحظات'), perm: 'notes.view' },
       ],
     },
@@ -179,6 +197,7 @@ const NAV: Record<Role, NavGroup[]> = {
         { href: '/parent/announcements', label: tx('الإعلانات'), perm: 'announcements.view' },
       ],
     },
+    { label: tx('الاشتراك والفواتير'), icon: I(CreditCard), items: [{ href: '/parent/billing', label: tx('الاشتراك والفواتير') }] },
   ],
 };
 
@@ -266,8 +285,8 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
         ))}
       </div>
       <div className="border-t border-brand-800/40 p-3">
-        <Link href="/change-password" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-brand-50 hover:bg-white/10">
-          <KeyRound className="h-[18px] w-[18px]" /> {tx('تغيير كلمة المرور')}
+        <Link href={`${base}/account`} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-brand-50 hover:bg-white/10">
+          <CircleUser className="h-[18px] w-[18px]" /> {tx('حسابي')}
         </Link>
         <button onClick={logout} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-brand-50 hover:bg-white/10">
           <LogOut className="h-[18px] w-[18px]" /> {tx('تسجيل الخروج')}

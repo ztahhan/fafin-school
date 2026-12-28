@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { PeriodSlot, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
+import { ZoomService } from '../zoom/zoom.module';
 import { NotifyService } from '../../core/notify.service';
 import { groupName } from '../../core/levels';
 import { NO_ACCESS, ScopeService } from '../../core/scope.service';
@@ -37,7 +38,7 @@ export class ScheduleService {
   private syncedAt = 0;
   private running: Promise<void> | null = null;
 
-  constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService, private notify: NotifyService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService, private notify: NotifyService, private zoom: ZoomService) {}
 
   /** يُستدعى بعد أي تعديل على الجدول الأسبوعي أو أوقات الحصص أو السنة، فتُحدَّث الحصص عند أول قراءة */
   touch() {
@@ -88,6 +89,7 @@ export class ScheduleService {
       if (same || (w && l.status === 'CANCELLED')) want.delete(`${l.timetableEntryId}|${iso(l.originalDate!)}`);
       else drop.push(l.id);
     }
+    if (drop.length) await this.zoom.release(drop);
     await this.prisma.$transaction([
       this.prisma.scheduledLesson.deleteMany({ where: { id: { in: drop } } }),
       // الموعد الذي أُجّلت حصته موجود بمفتاحه (entry + originalDate) فلا يتولد مرة ثانية
@@ -126,6 +128,7 @@ export class ScheduleService {
       section: { id: l.sectionId, name: l.section.name, gradeLevel: { name: l.section.gradeLevel.name } },
       teacher: { id: l.teacherId, fullName: l.teacher.user.fullName },
       canManage: this.canManage(user, l),
+      live: this.zoom.enabled,
     };
   }
 
@@ -236,7 +239,8 @@ export class ScheduleService {
     const warnings = await this.warnings(l.teacherId, l.sectionId, to);
     if (warnings.length && !dto.confirm) return { needsConfirm: true, warnings };
     const back = !!l.originalDate && +l.originalDate === +to.date && l.originalPeriodNo === to.periodNo;
-    const r = await this.write(l.id, l.updatedAt, { ...to, movedAt: back ? null : l.originalDate ? new Date() : null, reason: dto.reason || null, changedById: user.id });
+    const r = await this.write(l.id, l.updatedAt, { ...to, movedAt: back ? null : l.originalDate ? new Date() : null, reason: dto.reason || null, changedById: user.id, remindedAt: null });
+    await this.zoom.release([id]);
     await this.audit.log({ userId: user.id, action: 'LESSON_MOVED', entity: 'ScheduledLesson', entityId: id, details: { subject: l.sectionSubject.subject.name, from: l.startsAt, to: to.startsAt, reason: dto.reason, warnings } });
     await this.tell(user, r, 'تغيّر موعد حصة', (t) => `${this.name(r)} — من ${t(l.startsAt)} إلى ${t(r.startsAt)}`);
     return { message: 'تم تغيير موعد الحصة وإشعار أولياء الأمور', lesson: this.view(user, r) };
@@ -246,6 +250,7 @@ export class ScheduleService {
     const l = await this.editable(user, id);
     if (l.status === 'CANCELLED') throw new BadRequestException('الحصة ملغاة من قبل');
     const r = await this.write(id, l.updatedAt, { status: 'CANCELLED', reason, changedById: user.id });
+    await this.zoom.release([id]);
     await this.audit.log({ userId: user.id, action: 'LESSON_CANCELLED', entity: 'ScheduledLesson', entityId: id, details: { subject: l.sectionSubject.subject.name, startsAt: l.startsAt, reason } });
     await this.tell(user, r, 'أُلغيت حصة', (t) => `${this.name(r)} — ${t(r.startsAt)}`);
     return { message: 'تم إلغاء الحصة وإشعار أولياء الأمور', lesson: this.view(user, r) };

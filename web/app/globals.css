@@ -120,6 +120,11 @@ body {
   body {
     background: white;
   }
+  .platform .min-h-screen,
+  .platform.min-h-screen {
+    min-height: 0 !important;
+    background: white !important;
+  }
   .print-area {
     box-shadow: none !important;
     border: none !important;

@@ -13,6 +13,7 @@ import { TimetableGrid, TTData } from '@/components/timetable';
 import { TeacherForm, TeacherRow } from '@/components/teacher-form';
 import { TeacherSubjectsModal } from '@/components/staffing';
 import { PhoneText } from '@/components/phone';
+import { TeacherAnalytics } from '@/components/analytics';
 import { Badge, Button, Card, DataState, PageHeader, StatCard, Table, Td, Th } from '@/components/ui';
 import { sectionLabel } from '@/components/pickers';
 
@@ -178,6 +179,7 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
               <TimetableGrid data={tt.data} mode="teacher" />
             </Card>
           )}
+          {can('reports.view') && can('teachers.manage') && <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer font-semibold text-slate-800">{tx('مؤشرات العمل')}</summary><div className="mt-4"><TeacherAnalytics id={id} /></div></details>}
           {editing && <TeacherForm initial={t} onClose={() => setEditing(false)} onSaved={q.reload} />}
           <CredentialsModal creds={creds} onClose={() => setCreds(null)} />
         </div>

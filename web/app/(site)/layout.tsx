@@ -49,6 +49,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             <Link href="/join" className="hover:underline">{t('طلب تسجيل')}</Link>
             <Link href="/teach" className="hover:underline">{t('انضم كمعلم')}</Link>
             <Link href="/login" className="hover:underline">{t('دخول المنصة')}</Link>
+            <Link href="/verify" className="hover:underline">{t('التحقق من شهادة')}</Link>
           </nav>
           <div className="flex flex-col gap-2.5">
             {contacts.map((c) => (

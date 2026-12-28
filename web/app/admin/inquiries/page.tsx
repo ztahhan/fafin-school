@@ -14,7 +14,7 @@ import { Button, Card, DataState, Modal, PageHeader, Select, Table, Tabs, Td, Te
 const STATUS: Record<Status, string> = { NEW: tx('جديد'), CONTACTED: tx('تم التواصل'), ENROLLED: tx('سُجّل'), CLOSED: tx('مغلق') };
 interface Inquiry {
   id: string; guardianName: string; phone: string; studentName: string; message: string | null; status: Status; adminNote: string | null; createdAt: string; emails: RequestEmail[]; email: string | null;
-  gradeLevel: { name: string } | null; program: { title: string } | null;
+  gradeLevel: { name: string } | null; program: { title: string } | null; campaign: { name: string } | null; referralCode: string | null;
 }
 
 const toPrint = (r: Inquiry): PrintableRequest => ({
@@ -75,7 +75,7 @@ export default function InquiriesPage() {
                       {r.email && <a href={`mailto:${r.email}`} className="block text-xs text-brand-700 hover:underline" dir="ltr">{r.email}</a>}
                       <a href={`tel:${r.phone}`} className="mt-0.5 flex items-center gap-1 text-xs text-brand-700 hover:underline"><Phone className="h-3 w-3" /> <PhoneText value={r.phone} /></a>
                     </Td>
-                    <Td>{[r.gradeLevel?.name, r.program?.title].filter(Boolean).join(' — ') || '—'}</Td>
+                    <Td>{[r.gradeLevel?.name, r.program?.title].filter(Boolean).join(' — ') || '—'}{r.campaign && <div className="text-xs text-slate-500">{tx('حملة: {0}', r.campaign.name)}</div>}{r.referralCode && <div className="text-xs text-slate-500">{tx('رمز الإحالة: {0}', r.referralCode)}</div>}</Td>
                     <Td className="max-w-xs whitespace-pre-line">{r.message ?? '—'}{r.adminNote && <div className="mt-1 text-xs text-slate-500">{tx('ملاحظة الإدارة: {0}', r.adminNote)}</div>}</Td>
                     <Td className="whitespace-nowrap text-slate-500">{fmtDateTime(r.createdAt)}</Td>
                     <Td><Select className="min-w-32" aria-label={tx('حالة طلب {0}', r.studentName)} value={r.status} onChange={(e) => { const s = e.target.value as Status; if (s === 'NEW') patch(r.id, { status: s }, tx('تم تحديث الحالة')); else setUpdate({ id: r.id, name: r.studentName, stage: s, stageLabel: STATUS[s] }); }} options={Object.entries(STATUS).map(([value, label]) => ({ value, label }))} /><LastEmail emails={r.emails} /></Td>

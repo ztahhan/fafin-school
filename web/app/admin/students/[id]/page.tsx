@@ -13,6 +13,9 @@ import { TranscriptReport } from '@/components/reports';
 import { PhoneText } from '@/components/phone';
 import { StudentLearning } from '@/components/learning/student';
 import { StudentQuran } from '@/components/learning/quran';
+import { StudentAnalytics } from '@/components/analytics';
+import { StudentBilling } from '@/components/finance';
+import { StudentCertificates } from '@/components/certificate';
 import { Badge, Button, Card, DataState, Field, Input, Modal, PageHeader, SearchInput, Select, Tabs, Textarea } from '@/components/ui';
 
 export default function StudentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -86,7 +89,10 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
               { value: 'grades', label: tx('العلامات') },
               { value: 'attendance', label: tx('الحضور') },
               { value: 'notes', label: tx('الملاحظات') },
+              ...(can('reports.view') ? [{ value: 'progress', label: tx('تقرير التقدّم') }] : []),
               { value: 'transcript', label: tx('كشف العلامات') },
+              ...(can('certificates.manage') ? [{ value: 'certificates', label: tx('الشهادات') }] : []),
+              ...(can('finance.view') ? [{ value: 'billing', label: tx('الاشتراك') }] : []),
             ]}
           />
           {tab === 'info' && (
@@ -126,6 +132,9 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
           {tab === 'grades' && <StudentGrades studentId={id} />}
           {tab === 'attendance' && <StudentAttendance studentId={id} />}
           {tab === 'notes' && <NotesList query={qs({ studentId: id })} canAdd studentId={id} />}
+          {tab === 'progress' && <StudentAnalytics id={id} />}
+          {tab === 'certificates' && <StudentCertificates studentId={id} />}
+          {tab === 'billing' && <StudentBilling studentId={id} />}
           {tab === 'transcript' && <TranscriptReport studentId={id} />}
 
           {modal === 'edit' && <StudentForm initial={s} onClose={() => setModal('')} onSaved={() => q.reload()} />}

@@ -146,12 +146,12 @@ export function Badge({ children, color = 'gray' }: { children: ReactNode; color
 export function StatCard({ label, value, icon, color = 'brand', href, hint }: { label: string; value: ReactNode; icon?: ReactNode; color?: 'brand' | 'amber' | 'red' | 'blue' | 'purple' | 'green'; href?: string; hint?: string }) {
   const ring: Record<string, string> = { brand: 'bg-brand-50 text-brand-700', amber: 'bg-amber-50 text-amber-600', red: 'bg-red-50 text-red-600', blue: 'bg-sky-50 text-sky-600', purple: 'bg-violet-50 text-violet-600', green: 'bg-emerald-50 text-emerald-600' };
   const body = (
-    <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow">
+    <div className="flex h-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow max-sm:flex-col max-sm:items-start max-sm:gap-2 max-sm:p-3">
       {icon && <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', ring[color])}>{icon}</div>}
       <div className="min-w-0">
-        <div className="text-2xl font-bold text-slate-800 tabular">{value}</div>
+        <div className="text-xl font-bold text-slate-800 tabular sm:text-2xl">{value}</div>
         <div className="text-sm leading-snug text-slate-500">{label}</div>
-        {hint && <div className="text-xs text-slate-400">{hint}</div>}
+        {hint && <div className="text-xs text-slate-500">{hint}</div>}
       </div>
     </div>
   );

@@ -4,10 +4,12 @@ import { PhoneInput } from '@/components/phone';
 import { input, Row } from './field';
 import { PublicForm } from './public-form';
 
-export async function JoinForm({ grades, programs, grade, program }: { grades: SiteGrade[]; programs: SiteProgram[]; grade?: string; program?: string }) {
+export async function JoinForm({ grades, programs, grade, program, referral, campaign }: { grades: SiteGrade[]; programs: SiteProgram[]; grade?: string; program?: string; referral?: string | string[]; campaign?: string | string[] }) {
   const t = await getT();
   return (
     <PublicForm path="/public/inquiries">
+      {typeof referral === 'string' && <input type="hidden" name="ref" value={referral.slice(0, 20)} />}
+      {typeof campaign === 'string' && <input type="hidden" name="campaign" value={campaign.slice(0, 40)} />}
       <div className="grid gap-5 sm:grid-cols-2">
         <Row label={t('اسم ولي الأمر')}><input name="guardianName" className={input} required maxLength={100} autoComplete="name" /></Row>
         <Row label={t('رقم الهاتف')}><PhoneInput name="phone" required className={input} /></Row>

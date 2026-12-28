@@ -12,6 +12,7 @@ import { MailService, mailText } from '../../core/mail.service';
 import { CurrentUser, Public, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { IsPhone } from '../../common/phone';
+import { MarketingService } from '../finance/marketing.service';
 import { customMail, RequestInfo, RequestKind, stageMail } from './request-messages';
 
 const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
@@ -24,6 +25,9 @@ class CreateInquiryDto {
   @IsOptional() @IsUUID() gradeLevelId?: string;
   @IsOptional() @IsUUID() programId?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(1000) message?: string;
+  /** من رابط الإحالة أو الحملة */
+  @IsOptional() @IsString() @MaxLength(20) ref?: string;
+  @IsOptional() @IsString() @MaxLength(40) campaign?: string;
   /** حقل مخفي لا يراه الزائر؛ تعبئته تعني برنامجاً آلياً */
   @IsOptional() @IsString() @MaxLength(200) website?: string;
 }
@@ -82,7 +86,7 @@ const PROGRAM_ORDER = [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as cons
 /** الموقع التعريفي: بيانات عامة للزوار، وطلبات التسجيل والدورات التي تديرها الإدارة */
 @Injectable()
 export class SiteService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private notify: NotifyService, private mail: MailService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private notify: NotifyService, private mail: MailService, private marketing: MarketingService) {}
 
   private async deliver(kind: RequestKind, r: RequestRow, stage: InquiryStatus | null, m: ReturnType<typeof stageMail>) {
     if (!r.email) return 'NONE' as const;
@@ -146,9 +150,9 @@ export class SiteService {
 
   async createInquiry(dto: CreateInquiryDto, lang: string) {
     const done = { message: 'وصلنا طلبك، وسنتصل بك على الرقم الذي كتبته' };
-    const { website, ...rest } = dto;
+    const { website, ref, campaign, ...rest } = dto;
     if (website) return done;
-    const data = { ...rest, email: rest.email?.toLowerCase(), lang };
+    const data = { ...rest, email: rest.email?.toLowerCase(), lang, ...(await this.marketing.source(ref, campaign)) };
     // إرسال الطلب نفسه مرتين (ضغط مزدوج أو إعادة تحميل) لا ينشئ طلباً ثانياً
     const same = await this.prisma.inquiry.findFirst({
       where: { phone: data.phone, studentName: data.studentName, programId: data.programId ?? null, status: 'NEW', createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } },
@@ -171,7 +175,7 @@ export class SiteService {
     const [items, groups] = await Promise.all([
       this.prisma.inquiry.findMany({
         where: q.status ? { status: q.status } : {},
-        include: { gradeLevel: { select: { name: true } }, program: { select: { title: true } }, emails: LAST_EMAILS },
+        include: { gradeLevel: { select: { name: true } }, program: { select: { title: true } }, campaign: { select: { name: true } }, emails: LAST_EMAILS },
         orderBy: { createdAt: 'desc' },
         take: 300,
       }),

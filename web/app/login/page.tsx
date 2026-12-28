@@ -66,7 +66,8 @@ export default function LoginPage() {
             <LoginForm />
           </Suspense>
         </div>
-        <p className="mt-4 text-center text-sm text-ink">{t('للحصول على حساب أو استعادة كلمة المرور يرجى مراجعة الإدارة')}</p>
+        <p className="mt-4 text-center text-sm text-ink"><Link href="/forgot" className="font-semibold underline underline-offset-4">{t('نسيت كلمة المرور؟')}</Link></p>
+        <p className="mt-2 text-center text-sm text-ink">{t('للحصول على حساب يرجى مراجعة الإدارة')}</p>
         <p className="mt-2 text-center text-sm"><Link href="/" className="font-semibold text-ink underline underline-offset-4">{t('العودة إلى الموقع')}</Link></p>
         <p className="mt-3 text-center text-sm"><LangSwitch className="rounded-lg px-3 py-2 font-semibold text-ink hover:underline" /></p>
       </div>

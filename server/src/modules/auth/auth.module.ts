@@ -92,10 +92,21 @@ export class AuthService {
     return this.roleMobileLogin(dto, 'TEACHER', 'هذا التطبيق مخصص للمعلمين فقط. يستخدم أولياء الأمور تطبيقهم الخاص، وتستخدم الإدارة منصة الويب', ip);
   }
 
-  private async roleMobileLogin(dto: LoginDto, role: 'PARENT' | 'TEACHER', denied: string, ip?: string) {
-    const client = role === 'PARENT' ? 'mobile' : 'mobile-teacher';
+  /** التطبيق الموحد القادم: الأدوار الثلاثة، ويختار التطبيق واجهته من role */
+  appLogin(dto: LoginDto, ip?: string) {
+    return this.roleMobileLogin(dto, null, '', ip);
+  }
+
+  /** رمز جديد بمدة كاملة قبل انتهاء القديم، ما دام الحساب فعالاً ولم تُنه جلساته */
+  async refresh(user: AuthUser) {
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    return { accessToken: await this.jwt.signAsync({ sub: u.id, ver: u.tokenVersion }, { expiresIn: (process.env.MOBILE_TOKEN_TTL || '30d') as `${number}d` }) };
+  }
+
+  private async roleMobileLogin(dto: LoginDto, role: 'PARENT' | 'TEACHER' | null, denied: string, ip?: string) {
+    const client = role === 'PARENT' ? 'mobile' : role ? 'mobile-teacher' : 'app';
     const user = await this.verify(dto, ip, client);
-    if (user.role !== role) {
+    if (role && user.role !== role) {
       await this.audit.log({ userId: user.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username, client, reason: role === 'PARENT' ? 'not-parent' : 'not-teacher' }, ip });
       throw new ForbiddenException(denied);
     }
@@ -168,6 +179,21 @@ export class AuthController {
   @HttpCode(200)
   teacherMobileLogin(@Body() dto: LoginDto, @Req() req: Request) {
     return this.auth.teacherMobileLogin(dto, req.ip);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('app-login')
+  @HttpCode(200)
+  appLogin(@Body() dto: LoginDto, @Req() req: Request) {
+    return this.auth.appLogin(dto, req.ip);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('refresh')
+  @HttpCode(200)
+  refresh(@CurrentUser() user: AuthUser) {
+    return this.auth.refresh(user);
   }
 
   @Public()

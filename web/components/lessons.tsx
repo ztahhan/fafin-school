@@ -1,7 +1,7 @@
 'use client';
 import { clientLang, tr, tx } from '@/lib/i18n';
-import { useState } from 'react';
-import { Ban, CalendarClock, ChevronLeft, ChevronRight, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Ban, CalendarClock, ChevronLeft, ChevronRight, Plus, Video, RotateCcw, Trash2 } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { DAY_NAMES, isoDate } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
@@ -12,7 +12,7 @@ import { Badge, Button, Card, cn, DataState, Empty, Field, Input, Modal, Select,
 export interface Lesson {
   id: string; date: string; periodNo: number; startsAt: string; endsAt: string; room: string | null; status: 'SCHEDULED' | 'CANCELLED'; reason: string | null;
   movedFrom: { date: string; periodNo: number } | null; extra: boolean; subject: string;
-  section: { id: string; name: string; gradeLevel: { name: string } }; teacher: { id: string; fullName: string }; canManage: boolean;
+  section: { id: string; name: string; gradeLevel: { name: string } }; teacher: { id: string; fullName: string }; canManage: boolean; live: boolean;
 }
 interface Week { timezone: string; until: string; periods: { number: number; startTime: string; endTime: string }[]; items: Lesson[] }
 interface Option { date: string; periodNo: number; startsAt: string; endsAt: string; teacherOk: boolean; busyStudents: number }
@@ -88,6 +88,7 @@ export function LessonsView({ filter, show, actions }: { filter?: { sectionId?: 
                           </div>
                           {l.reason && <div className="mt-0.5 text-xs text-slate-600">{tx('السبب: {0}', l.reason)}</div>}
                         </div>
+                        {l.live && l.status !== 'CANCELLED' && <JoinLesson l={l} />}
                         {l.canManage && (
                           <div className="flex gap-1">
                             {l.status === 'CANCELLED' ? (
@@ -112,6 +113,33 @@ export function LessonsView({ filter, show, actions }: { filter?: { sectionId?: 
       {moving && q.data && <MoveLesson lesson={moving} week={q.data} onClose={() => setMoving(null)} onSaved={q.reload} />}
       {cancelling && <CancelLesson lesson={cancelling} onClose={() => setCancelling(null)} onSaved={q.reload} />}
     </div>
+  );
+}
+
+/** يظهر من ربع ساعة قبل الحصة إلى ربع ساعة بعدها، والخادم يفرض المدة نفسها */
+function JoinLesson({ l }: { l: Lesson }) {
+  const fb = useFeedback();
+  const [now, setNow] = useState(Date.now);
+  const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState<{ url: string; password: string | null } | null>(null);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
+  const m = 15 * 60_000;
+  if (now < +new Date(l.startsAt) - m || now > +new Date(l.endsAt) + m) return null;
+  const join = async () => {
+    setBusy(true);
+    try { setReady(await api.post<{ url: string; password: string | null }>(`/zoom/lessons/${l.id}/join`)); } catch (e) { fb.error(e); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <Button size="sm" variant="success" loading={busy} onClick={join}><Video className="h-4 w-4" /> {tx('دخول الحصة')}</Button>
+      {ready && (
+        <Modal open size="sm" onClose={() => setReady(null)} title={tx('الحصة جاهزة')}>
+          {/* رابط يضغطه المستخدم بنفسه: المتصفحات تمنع النوافذ التي تُفتح بعد انتظار */}
+          <a href={ready.url} target="_blank" rel="noopener noreferrer" onClick={() => setReady(null)} className="flex items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white hover:bg-brand-800"><Video className="h-5 w-5" /> {tx('فتح Zoom')}</a>
+          {ready.password && <p className="mt-3 text-sm text-slate-600">{tx('إن طُلبت كلمة مرور فهي: {0}', ready.password)}</p>}
+        </Modal>
+      )}
+    </>
   );
 }
 

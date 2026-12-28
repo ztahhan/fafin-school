@@ -252,7 +252,7 @@ interface ConvFull {
   id: string;
   subject: string;
   participants: { user: { id: string; fullName: string; role: string } }[];
-  messages: { id: string; body: string; createdAt: string; sender: { id: string; fullName: string; role: string } | null; attachments: { id: string; originalName: string; size: number }[] }[];
+  messages: { id: string; body: string; createdAt: string; hiddenAt?: string | null; sender: { id: string; fullName: string; role: string } | null; attachments: { id: string; originalName: string; size: number }[] }[];
 }
 
 function useUploads() {
@@ -413,6 +413,11 @@ function Thread({ id, onBack, onChanged }: { id: string; onBack: () => void; onC
       setSending(false);
     }
   };
+  const report = async (messageId: string) => {
+    const r = await fb.confirm({ title: tx('إبلاغ عن رسالة'), message: tx('تراجع الإدارة الرسالة، ولا يعرف كاتبها من أبلغ عنها.'), confirmText: tx('إبلاغ'), reason: { label: tx('السبب'), minLength: 3 } });
+    if (!r) return;
+    try { await api.post(`/messages/${messageId}/report`, { reason: r.reason }); fb.success(tx('وصل البلاغ إلى الإدارة')); } catch (e) { fb.error(e); }
+  };
   if (q.loading && !q.data) return <Card><Loading /></Card>;
   if (!q.data) return <Card><Empty text={q.error ?? ''} /></Card>;
   const c = q.data;
@@ -438,9 +443,9 @@ function Thread({ id, onBack, onChanged }: { id: string; onBack: () => void; onC
             <div key={m.id} className={cn('flex', mine ? 'justify-start' : 'justify-end')}>
               <div className={cn('max-w-[85%] rounded-2xl px-4 py-2 shadow-sm', mine ? 'bg-brand-700 text-white' : 'bg-white text-slate-800')}>
                 {!mine && <div className="mb-0.5 text-xs font-semibold text-brand-700">{m.sender?.fullName}</div>}
-                <p className="whitespace-pre-line text-sm leading-6">{m.body}</p>
+                <p className={cn('whitespace-pre-line text-sm leading-6', m.hiddenAt && 'italic opacity-75')}>{m.hiddenAt ? tr(m.body) : m.body}</p>
                 {m.attachments.length > 0 && <AttachmentLinks files={m.attachments} />}
-                <div className={cn('mt-1 text-[11px]', mine ? 'text-brand-100' : 'text-slate-400')}>{fmtDateTime(m.createdAt)}</div>
+                <div className={cn('mt-1 text-[11px]', mine ? 'text-brand-100' : 'text-slate-500')}>{fmtDateTime(m.createdAt)}{!mine && !m.hiddenAt && me.role !== 'ADMIN' && <button type="button" onClick={() => report(m.id)} className="ms-3 underline hover:text-red-700">{tx('إبلاغ')}</button>}</div>
               </div>
             </div>
           );
