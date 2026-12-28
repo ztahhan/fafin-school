@@ -12,6 +12,7 @@ export async function JoinForm({ grades, programs, grade, program }: { grades: S
         <Row label={t('اسم ولي الأمر')}><input name="guardianName" className={input} required maxLength={100} autoComplete="name" /></Row>
         <Row label={t('رقم الهاتف')}><PhoneInput name="phone" required className={input} /></Row>
       </div>
+      <Row label={t('البريد الإلكتروني')} hint={t('اختياري، نرسل عليه تحديثات طلبك')}><input name="email" className={`${input} rtl:text-right`} type="email" maxLength={150} autoComplete="email" dir="ltr" /></Row>
       <Row label={t('اسم الطالب')}><input name="studentName" className={input} required maxLength={100} /></Row>
       {!!grades.length && (
         <Row label={t('عمر الطالب ومستواه')} hint={t('اختياري')}>

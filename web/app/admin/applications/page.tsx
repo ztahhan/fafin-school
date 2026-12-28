@@ -2,23 +2,24 @@
 import { tx } from '@/lib/i18n';
 import { useState } from 'react';
 import { PhoneText } from '@/components/phone';
-import { Phone, StickyNote, Trash2 } from 'lucide-react';
+import { MessageCircle, Phone, StickyNote, Trash2 } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useFeedback } from '@/components/feedback';
+import { LastEmail, RequestEmail, RequestStatus as Status, RequestUpdate, RequestUpdateTarget } from '@/components/request-update';
 import { Button, Card, DataState, Modal, PageHeader, Select, Table, Tabs, Td, Textarea, Th } from '@/components/ui';
 
-type Status = 'NEW' | 'CONTACTED' | 'ENROLLED' | 'CLOSED';
 const STATUS: Record<Status, string> = { NEW: tx('جديد'), CONTACTED: tx('تم التواصل'), ENROLLED: tx('قُبل'), CLOSED: tx('مغلق') };
 interface Application {
-  id: string; fullName: string; phone: string; email: string | null; specialty: string; experienceYears: number | null; message: string | null; status: Status; adminNote: string | null; createdAt: string;
+  id: string; fullName: string; phone: string; email: string | null; specialty: string; experienceYears: number | null; message: string | null; status: Status; adminNote: string | null; createdAt: string; emails: RequestEmail[];
 }
 
 export default function ApplicationsPage() {
   const fb = useFeedback();
   const [tab, setTab] = useState('NEW');
   const [note, setNote] = useState<Application | null>(null);
+  const [update, setUpdate] = useState<RequestUpdateTarget | null>(null);
   const q = useApi<{ items: Application[]; counts: Partial<Record<Status, number>> }>(`/applications${qs({ status: tab === 'ALL' ? undefined : tab })}`);
 
   const patch = async (id: string, body: object, msg: string) => {
@@ -63,9 +64,10 @@ export default function ApplicationsPage() {
                     <Td>{r.experienceYears === null ? '—' : tx('{0} سنة', r.experienceYears)}</Td>
                     <Td className="max-w-xs whitespace-pre-line">{r.message ?? '—'}{r.adminNote && <div className="mt-1 text-xs text-slate-500">{tx('ملاحظة الإدارة: {0}', r.adminNote)}</div>}</Td>
                     <Td className="whitespace-nowrap text-slate-500">{fmtDateTime(r.createdAt)}</Td>
-                    <Td><Select className="min-w-32" aria-label={tx('حالة طلب {0}', r.fullName)} value={r.status} onChange={(e) => patch(r.id, { status: e.target.value }, tx('تم تحديث الحالة'))} options={Object.entries(STATUS).map(([value, label]) => ({ value, label }))} /></Td>
+                    <Td><Select className="min-w-32" aria-label={tx('حالة طلب {0}', r.fullName)} value={r.status} onChange={(e) => { const s = e.target.value as Status; if (s === 'NEW') patch(r.id, { status: s }, tx('تم تحديث الحالة')); else setUpdate({ id: r.id, name: r.fullName, stage: s, stageLabel: STATUS[s] }); }} options={Object.entries(STATUS).map(([value, label]) => ({ value, label }))} /><LastEmail emails={r.emails} /></Td>
                     <Td>
                       <div className="flex gap-1">
+                        <Button size="sm" variant="ghost" aria-label={tx('مراسلة صاحب الطلب')} title={tx('مراسلة صاحب الطلب')} onClick={() => setUpdate({ id: r.id, name: r.fullName })}><MessageCircle className="h-3.5 w-3.5" /></Button>
                         <Button size="sm" variant="ghost" aria-label={tx('ملاحظة الإدارة')} title={tx('ملاحظة الإدارة')} onClick={() => setNote(r)}><StickyNote className="h-3.5 w-3.5" /></Button>
                         <Button size="sm" variant="ghost" className="text-red-600" aria-label={tx('حذف')} title={tx('حذف')} onClick={() => remove(r)}><Trash2 className="h-3.5 w-3.5" /></Button>
                       </div>
@@ -77,6 +79,7 @@ export default function ApplicationsPage() {
           )}
         </DataState>
       </Card>
+      {update && <RequestUpdate key={update.id + update.stage} base="/applications" target={update} onClose={() => setUpdate(null)} onDone={() => { setUpdate(null); q.reload(); }} />}
       <Modal open={!!note} onClose={() => setNote(null)} title={tx('ملاحظة على طلب {0}', note?.fullName ?? '')} footer={<Button onClick={() => note && patch(note.id, { adminNote: note.adminNote ?? '' }, tx('تم حفظ الملاحظة'))}>{tx('حفظ الملاحظة')}</Button>}>
         <Textarea rows={4} maxLength={2000} value={note?.adminNote ?? ''} onChange={(e) => note && setNote({ ...note, adminNote: e.target.value })} aria-label={tx('ملاحظة الإدارة')} />
       </Modal>

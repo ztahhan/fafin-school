@@ -26,7 +26,7 @@ export default async function TeachPage() {
           <Row label={t('الاختصاص')}><input name="specialty" className={input} required maxLength={120} placeholder={t('مثال: رياضيات')} /></Row>
           <Row label={t('سنوات الخبرة')} hint={t('اختياري')}><input name="experienceYears" className={input} type="number" min={0} max={60} inputMode="numeric" /></Row>
         </div>
-        <Row label={t('البريد الإلكتروني')} hint={t('اختياري')}><input name="email" className={`${input} rtl:text-right`} type="email" maxLength={150} autoComplete="email" dir="ltr" /></Row>
+        <Row label={t('البريد الإلكتروني')} hint={t('اختياري، نرسل عليه تحديثات طلبك')}><input name="email" className={`${input} rtl:text-right`} type="email" maxLength={150} autoComplete="email" dir="ltr" /></Row>
         <Row label={t('حدّثنا عن خبرتك')} hint={t('اختياري')}><textarea name="message" className={input} rows={4} maxLength={1500} /></Row>
       </PublicForm>
     </div>

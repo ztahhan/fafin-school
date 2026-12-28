@@ -665,38 +665,64 @@ enum InquiryStatus {
 
 /// طلب تسجيل وارد من الموقع التعريفي (لا ينشئ حساباً ولا طالباً تلقائياً)
 model Inquiry {
-  id           String        @id @default(uuid())
+  id           String         @id @default(uuid())
   guardianName String
   phone        String
   studentName  String
+  email        String?
+  /// لغة الموقع عند الإرسال (ar أو en)، وبها نراسل صاحب الطلب
+  lang         String         @default("ar")
+  emails       RequestEmail[]
   gradeLevelId String?
-  gradeLevel   GradeLevel?   @relation(fields: [gradeLevelId], references: [id], onDelete: SetNull)
+  gradeLevel   GradeLevel?    @relation(fields: [gradeLevelId], references: [id], onDelete: SetNull)
   programId    String?
-  program      Program?      @relation(fields: [programId], references: [id], onDelete: SetNull)
+  program      Program?       @relation(fields: [programId], references: [id], onDelete: SetNull)
   message      String?
-  status       InquiryStatus @default(NEW)
+  status       InquiryStatus  @default(NEW)
   adminNote    String?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
 
   @@index([status, createdAt])
 }
 
 /// طلب انضمام معلم وارد من الموقع (لا ينشئ حساباً تلقائياً)
 model TeacherApplication {
-  id              String        @id @default(uuid())
+  id              String         @id @default(uuid())
   fullName        String
   phone           String
   email           String?
+  /// لغة الموقع عند الإرسال (ar أو en)، وبها نراسل صاحب الطلب
+  lang            String         @default("ar")
+  emails          RequestEmail[]
   specialty       String
   experienceYears Int?
   message         String?
-  status          InquiryStatus @default(NEW)
+  status          InquiryStatus  @default(NEW)
   adminNote       String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
   @@index([status, createdAt])
+}
+
+/// سجل الإيميلات المرسلة إلى أصحاب الطلبات. stage فارغة تعني رسالة كتبتها الإدارة
+model RequestEmail {
+  id            String              @id @default(uuid())
+  inquiryId     String?
+  inquiry       Inquiry?            @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  applicationId String?
+  application   TeacherApplication? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  stage         InquiryStatus?
+  to            String
+  subject       String
+  /// سبب الفشل، أو فارغ إن قبلت خدمة البريد الرسالة
+  error         String?
+  createdAt     DateTime            @default(now())
+
+  @@index([inquiryId])
+  @@index([applicationId])
+  @@index([stage, createdAt])
 }
 
 model Notification {

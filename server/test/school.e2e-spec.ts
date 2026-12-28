@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import ExcelJS from 'exceljs';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaClient } from '@prisma/client';
@@ -574,6 +576,70 @@ describe('Fafin school platform (e2e)', () => {
       await p1.get('/api/applications').expect(403);
       expect(await prisma.user.count({ where: { fullName: 'سامر' } })).toBe(0);
       await admin.patch(`/api/applications/${list.body.items[0].id}`, { status: 'CONTACTED' }).expect(200);
+    });
+
+    it('emails the applicant at each stage, in their language, and never blocks the request', async () => {
+      const sent: { to: string[]; from: string; subject: string; text: string; html: string }[] = [];
+      let status = 200;
+      const api = createServer((req, res) => {
+        let b = '';
+        req.on('data', (c) => (b += c)).on('end', () => { if (status === 200) sent.push(JSON.parse(b)); res.statusCode = status; res.end('{}'); });
+      });
+      await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+      const until = async (n: number) => { for (let i = 0; i < 50 && sent.length < n; i++) await new Promise((r) => setTimeout(r, 50)); expect(sent).toHaveLength(n); };
+      const body = { guardianName: 'منى https://evil.example', phone: '+963955000111', studentName: 'كرم', email: 'Mona@Example.com' };
+      try {
+        // بلا مفتاح: الطلب يُحفظ ولا يُرسل شيء
+        await client(app).post('/api/public/inquiries', { ...body, studentName: 'قبل التفعيل' }).expect(200);
+        process.env.RESEND_API_KEY = 'test';
+        process.env.RESEND_API_URL = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+        await client(app).post('/api/public/inquiries', { ...body, email: 'bad' }).expect(400);
+        await client(app).post('/api/public/inquiries', body).expect(200);
+        await until(1);
+        expect(sent[0]).toMatchObject({ to: ['mona@example.com'], from: 'منصة حرف التعليمية <no-reply@harfp.online>', subject: 'وصلنا طلب تسجيل كرم' });
+        expect(sent[0].text + sent[0].html).not.toContain('evil.example');
+
+        const id = (await prisma.inquiry.findFirstOrThrow({ where: { studentName: 'كرم' } })).id;
+        await admin.patch(`/api/inquiries/${id}`, { adminNote: 'سر الإدارة', notify: true }).expect(200);
+        const preview = await admin.get(`/api/inquiries/${id}/message?stage=CONTACTED`).expect(200);
+        const r = await admin.patch(`/api/inquiries/${id}`, { status: 'CONTACTED', notify: true }).expect(200);
+        expect(r.body.emailResult).toBe('SENT');
+        expect(sent).toHaveLength(2);
+        expect(sent[1].text).toBe(preview.body.text);
+        expect(JSON.stringify(sent)).not.toContain('سر الإدارة');
+        // المرحلة نفسها، أو تغيير بلا إشعار، لا يرسلان
+        await admin.patch(`/api/inquiries/${id}`, { status: 'CONTACTED', notify: true }).expect(200);
+        await admin.patch(`/api/inquiries/${id}`, { status: 'CLOSED' }).expect(200);
+        expect(sent).toHaveLength(2);
+        await admin.post(`/api/inquiries/${id}/message`, { text: 'موعدنا <b>غداً</b>' }).expect(201);
+        expect(sent[2].from).toContain('info@harfp.online');
+        expect(sent[2].html).toContain('&lt;b&gt;');
+        await t1.post(`/api/inquiries/${id}/message`, { text: 'x' }).expect(403);
+        await p1.get(`/api/inquiries/${id}/message?stage=NEW`).expect(403);
+
+        // فشل خدمة البريد لا يوقف تغيير المرحلة، ويظهر في السجل
+        status = 500;
+        const fail = await admin.patch(`/api/inquiries/${id}`, { status: 'ENROLLED', notify: true }).expect(200);
+        expect(fail.body).toMatchObject({ status: 'ENROLLED', emailResult: 'FAILED' });
+        const row = (await admin.get('/api/inquiries').expect(200)).body.items.find((x: { id: string }) => x.id === id);
+        expect(row.emails[0]).toMatchObject({ stage: 'ENROLLED', error: 'رفضت خدمة البريد الإرسال (500)' });
+        status = 200;
+
+        // المعلم بالإنجليزية، وحد رسائل الاستلام لكل بريد
+        await request(app.getHttpServer()).post('/api/public/applications').set('Cookie', 'harf_lang=en').send({ fullName: 'Sara', phone: '+40711000111', specialty: 'Math', email: 'sara@example.com' }).expect(200);
+        await until(4);
+        expect(sent[3]).toMatchObject({ from: 'Harf Learning Platform <no-reply@harfp.online>', subject: 'We received your application to teach at Harf' });
+        await prisma.requestEmail.createMany({ data: [1, 2, 3].map(() => ({ stage: 'NEW' as const, to: 'flood@example.com', subject: 'x' })) });
+        await client(app).post('/api/public/applications', { fullName: 'ضحية', phone: '+40711000222', specialty: 'x', email: 'flood@example.com' }).expect(200);
+        await new Promise((r) => setTimeout(r, 400));
+        expect(sent).toHaveLength(4);
+      } finally {
+        delete process.env.RESEND_API_KEY;
+        delete process.env.RESEND_API_URL;
+        api.close();
+        await prisma.inquiry.deleteMany();
+        await prisma.teacherApplication.deleteMany();
+      }
     });
 
     it('stores a registration request once, notifies the admins, and keeps it admin-only', async () => {

@@ -20,6 +20,9 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      # مفتاح Resend لإيميلات الطلبات (اختياري، وبدونه لا تُرسل إيميلات)
+      - key: RESEND_API_KEY
+        sync: false
       - key: DEMO_MODE
         value: "true"
       - key: COOKIE_SECURE

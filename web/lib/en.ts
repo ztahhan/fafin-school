@@ -1,5 +1,28 @@
 /** نصوص الواجهة: المفتاح هو النص العربي كما في الكود */
 export const EN: Record<string, string> = {
+  "اختياري، نرسل عليه تحديثات طلبك": "Optional, for updates on your request",
+  "إيميل إلى صاحب طلب": "Email to an applicant",
+  "مراسلة صاحب الطلب": "Message the applicant",
+  "تغيّرت الحالة، لكن الإيميل لم يُرسل": "The status changed, but the email was not sent",
+  "لم يُرسل الإيميل": "The email was not sent",
+  "أُرسل الإيميل إلى صاحب الطلب": "Email sent to the applicant",
+  "{0}: نقل الطلب إلى «{1}»": "{0}: move the request to “{1}”",
+  "رسالة إلى صاحب طلب {0}": "Message about {0}’s request",
+  "الرسالة التي ستصله": "Message they will receive",
+  "اكتب الرسالة. نضيف التحية واسم المنصة إلى الإيميل تلقائياً": "Write the message. We add the greeting and platform name to the email automatically",
+  "أرسلها بالإيميل إلى": "Email it to",
+  "إرسال الإيميل غير مفعّل بعد في المنصة. يمكنك إرسال الرسالة على واتساب": "Email sending is not turned on yet. You can send the message on WhatsApp",
+  "لم يكتب صاحب الطلب بريداً إلكترونياً. يمكنك إرسال الرسالة على واتساب": "The applicant did not give an email address. You can send the message on WhatsApp",
+  "حفظ وإرسال الإيميل": "Save and send email",
+  "حفظ الحالة": "Save status",
+  "إرسال بالإيميل": "Send by email",
+  "فتح واتساب بالرسالة": "Open WhatsApp with the message",
+  "تُرسل رسالة واتساب من الحساب المفتوح على هذا الجهاز، فتأكد أنه رقم المنصة.": "WhatsApp sends from the account open on this device, so make sure it is the platform number.",
+  "لم يُرسل آخر إيميل": "Last email was not sent",
+  "آخر إيميل: {0}": "Last email: {0}",
+  "لم يكتمل الإرسال": "Sending did not finish",
+  "خدمة البريد غير مفعّلة": "Email service is not turned on",
+  "تعذر الاتصال بخدمة البريد": "Could not reach the email service",
   "اسمك ورقمك واسم الطالب وعمره. لا تحتاج إلى حساب.": "Your name, number, and the student's name and age. No account needed.",
   "{0} سنة: {1}": "Age {0}: {1}",
   "سنة": "years",
@@ -1705,6 +1728,8 @@ export const EN: Record<string, string> = {
 
 /** نصوص يرسلها الخادم: أخطاء ورسائل نجاح وإشعارات وأسماء صلاحيات */
 export const SERVER: Record<string, string> = {
+  "اكتب الرسالة": "Write the message",
+  "لم يكتب صاحب الطلب بريداً إلكترونياً": "The applicant did not give an email address",
   "اختر مستوى واحداً على الأقل من: {0}": "Choose at least one level from: {0}",
   "تم تحديث مستويات مادة {0}: {1}": "Levels of {0} updated: {1}",
   "تم تحديث مستويات مادة {0}: {1}. بقيت في {2} لأن لها فيه علامات أو واجبات أو حضوراً": "Levels of {0} updated: {1}. It stays in {2} because it has marks, homework or attendance there",

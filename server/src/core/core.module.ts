@@ -4,6 +4,7 @@ import { PermissionsService } from './permissions.service';
 import { ScopeService } from './scope.service';
 import { AuditService } from './audit.service';
 import { NotifyService } from './notify.service';
+import { MailService } from './mail.service';
 
 @Global()
 @Module({
@@ -20,7 +21,7 @@ import { NotifyService } from './notify.service';
       },
     }),
   ],
-  providers: [PermissionsService, ScopeService, AuditService, NotifyService],
-  exports: [PermissionsService, ScopeService, AuditService, NotifyService],
+  providers: [PermissionsService, ScopeService, AuditService, NotifyService, MailService],
+  exports: [PermissionsService, ScopeService, AuditService, NotifyService, MailService],
 })
 export class CoreModule {}

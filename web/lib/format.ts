@@ -100,6 +100,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   INQUIRY_DELETED: tx('حذف طلب تسجيل'),
   APPLICATION_UPDATED: tx('تحديث طلب معلم'),
   APPLICATION_DELETED: tx('حذف طلب معلم'),
+  REQUEST_EMAILED: tx('إيميل إلى صاحب طلب'),
   PROGRAM_CREATED: tx('إضافة دورة للموقع'),
   PROGRAM_UPDATED: tx('تعديل دورة في الموقع'),
   PROGRAM_DELETED: tx('حذف دورة من الموقع'),

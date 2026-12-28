@@ -1,21 +1,25 @@
-import { Body, Controller, Delete, Get, HttpCode, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InquiryStatus } from '@prisma/client';
+import type { Request } from 'express';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
 import { NotifyService } from '../../core/notify.service';
+import { MailService, mailText } from '../../core/mail.service';
 import { CurrentUser, Public, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { IsPhone } from '../../common/phone';
+import { customMail, RequestInfo, RequestKind, stageMail } from './request-messages';
 
 const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 
 class CreateInquiryDto {
   @Trim() @IsString() @IsNotEmpty({ message: 'اكتب اسم ولي الأمر' }) @MaxLength(100) guardianName: string;
   @IsPhone() phone: string;
+  @IsOptional() @Trim() @IsEmail({}, { message: 'اكتب بريداً إلكترونياً صحيحاً' }) @MaxLength(150) email?: string;
   @Trim() @IsString() @IsNotEmpty({ message: 'اكتب اسم الطالب' }) @MaxLength(100) studentName: string;
   @IsOptional() @IsUUID() gradeLevelId?: string;
   @IsOptional() @IsUUID() programId?: string;
@@ -35,6 +39,14 @@ class CreateApplicationDto {
 class UpdateInquiryDto {
   @IsOptional() @IsEnum(InquiryStatus) status?: InquiryStatus;
   @IsOptional() @IsString() @MaxLength(2000) adminNote?: string;
+  /** إرسال إيميل المرحلة الجديدة إلى صاحب الطلب */
+  @IsOptional() @IsBoolean() notify?: boolean;
+}
+class StageQuery {
+  @IsEnum(InquiryStatus) stage: InquiryStatus;
+}
+class RequestMessageDto {
+  @Trim() @IsString() @IsNotEmpty({ message: 'اكتب الرسالة' }) @MaxLength(2000) text: string;
 }
 class InquiryQuery {
   @IsOptional() @IsEnum(InquiryStatus) status?: InquiryStatus;
@@ -56,12 +68,56 @@ class UpdateProgramDto {
   @IsOptional() @IsInt() @Min(0) sortOrder?: number;
 }
 
+type RequestRow = { id: string; phone: string; email: string | null; lang: string; status: InquiryStatus };
+const info = (kind: RequestKind, r: { lang: string } & ({ guardianName: string; studentName: string } | { fullName: string })): RequestInfo =>
+  'fullName' in r ? { kind, name: r.fullName, subject: '', lang: r.lang === 'en' ? 'en' : 'ar' } : { kind, name: r.guardianName, subject: r.studentName, lang: r.lang === 'en' ? 'en' : 'ar' };
+const LAST_EMAILS = { select: { id: true, stage: true, subject: true, error: true, createdAt: true }, orderBy: { createdAt: 'desc' as const }, take: 10 };
+/** النموذج عام وأي زائر يكتب فيه أي بريد، فنحدّ رسائل الاستلام في 24 ساعة: لكل بريد، وللمنصة كلها */
+const RECEIPTS_PER_EMAIL = 3, RECEIPTS_PER_DAY = 50;
+
 const PROGRAM_ORDER = [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }];
 
 /** الموقع التعريفي: بيانات عامة للزوار، وطلبات التسجيل والدورات التي تديرها الإدارة */
 @Injectable()
 export class SiteService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private notify: NotifyService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private notify: NotifyService, private mail: MailService) {}
+
+  private async deliver(kind: RequestKind, r: RequestRow, stage: InquiryStatus | null, m: ReturnType<typeof stageMail>) {
+    if (!r.email) return 'NONE' as const;
+    const ref = kind === 'inquiry' ? { inquiryId: r.id } : { applicationId: r.id };
+    const row = await this.prisma.requestEmail.create({ data: { ...ref, stage, to: r.email, subject: m.subject, error: 'لم يكتمل الإرسال' } });
+    const error = await this.mail.send(r.email, m.subject, m.mail, row.id);
+    await this.prisma.requestEmail.update({ where: { id: row.id }, data: { error } });
+    return error ? ('FAILED' as const) : ('SENT' as const);
+  }
+
+  /** رسالة الاستلام لا تؤخر رد النموذج، وفشلها لا يضيع الطلب */
+  private async receipt(kind: RequestKind, r: RequestRow, q: RequestInfo) {
+    if (!r.email || !this.mail.enabled) return;
+    const recent = { stage: 'NEW' as const, createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } };
+    const [same, all] = await Promise.all([this.prisma.requestEmail.count({ where: { ...recent, to: r.email } }), this.prisma.requestEmail.count({ where: recent })]);
+    if (same < RECEIPTS_PER_EMAIL && all < RECEIPTS_PER_DAY) await this.deliver(kind, r, 'NEW', stageMail(q, 'NEW'));
+  }
+
+  private async request(kind: RequestKind, id: string) {
+    const r = kind === 'inquiry' ? await this.prisma.inquiry.findUnique({ where: { id } }) : await this.prisma.teacherApplication.findUnique({ where: { id } });
+    if (!r) throw new NotFoundException('الطلب غير موجود');
+    return r;
+  }
+
+  /** نص المرحلة قبل إرساله: للمعاينة ولرسالة واتساب */
+  async stageMessage(kind: RequestKind, id: string, stage: InquiryStatus) {
+    const r = await this.request(kind, id);
+    return { email: r.email, phone: r.phone, mailEnabled: this.mail.enabled, text: mailText(stageMail(info(kind, r), stage).mail) };
+  }
+
+  async sendMessage(user: AuthUser, kind: RequestKind, id: string, text: string) {
+    const r = await this.request(kind, id);
+    if (!r.email) throw new BadRequestException('لم يكتب صاحب الطلب بريداً إلكترونياً');
+    const email = await this.deliver(kind, r, null, customMail(info(kind, r), text));
+    await this.audit.log({ userId: user.id, action: 'REQUEST_EMAILED', entity: kind === 'inquiry' ? 'Inquiry' : 'TeacherApplication', entityId: id, details: { result: email } });
+    return { email };
+  }
 
   /** بيانات عامة فقط: لا أسماء طلاب أو معلمين ولا أعداد */
   async publicSite() {
@@ -84,10 +140,11 @@ export class SiteService {
     };
   }
 
-  async createInquiry(dto: CreateInquiryDto) {
+  async createInquiry(dto: CreateInquiryDto, lang: string) {
     const done = { message: 'وصلنا طلبك، وسنتصل بك على الرقم الذي كتبته' };
-    const { website, ...data } = dto;
+    const { website, ...rest } = dto;
     if (website) return done;
+    const data = { ...rest, email: rest.email?.toLowerCase(), lang };
     // إرسال الطلب نفسه مرتين (ضغط مزدوج أو إعادة تحميل) لا ينشئ طلباً ثانياً
     const same = await this.prisma.inquiry.findFirst({
       where: { phone: data.phone, studentName: data.studentName, programId: data.programId ?? null, status: 'NEW', createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } },
@@ -95,13 +152,14 @@ export class SiteService {
     if (same) return done;
     if (data.gradeLevelId && !(await this.prisma.gradeLevel.count({ where: { id: data.gradeLevelId } }))) throw new NotFoundException('المستوى المختار غير موجود');
     if (data.programId && !(await this.prisma.program.count({ where: { id: data.programId, isPublished: true } }))) throw new NotFoundException('الدورة المختارة لم تعد متاحة');
-    await this.prisma.inquiry.create({ data });
+    const r = await this.prisma.inquiry.create({ data });
     await this.notify.notify(await this.notify.adminUserIds(), {
       type: 'INQUIRY',
       title: 'طلب تسجيل جديد من الموقع',
       body: `${data.studentName} — ولي الأمر: ${data.guardianName}`,
       link: '/admin/inquiries',
     });
+    void this.receipt('inquiry', r, info('inquiry', r)).catch(() => undefined);
     return done;
   }
 
@@ -109,7 +167,7 @@ export class SiteService {
     const [items, groups] = await Promise.all([
       this.prisma.inquiry.findMany({
         where: q.status ? { status: q.status } : {},
-        include: { gradeLevel: { select: { name: true } }, program: { select: { title: true } } },
+        include: { gradeLevel: { select: { name: true } }, program: { select: { title: true } }, emails: LAST_EMAILS },
         orderBy: { createdAt: 'desc' },
         take: 300,
       }),
@@ -121,9 +179,11 @@ export class SiteService {
   async updateInquiry(user: AuthUser, id: string, dto: UpdateInquiryDto) {
     const before = await this.prisma.inquiry.findUnique({ where: { id } });
     if (!before) throw new NotFoundException('الطلب غير موجود');
-    const r = await this.prisma.inquiry.update({ where: { id }, data: dto });
+    const { notify, ...data } = dto;
+    const r = await this.prisma.inquiry.update({ where: { id }, data });
     await this.audit.log({ userId: user.id, action: 'INQUIRY_UPDATED', entity: 'Inquiry', entityId: id, details: { from: before.status, to: r.status } });
-    return r;
+    const email = notify && r.status !== before.status ? await this.deliver('inquiry', r, r.status, stageMail(info('inquiry', r), r.status)) : 'NONE';
+    return { ...r, emailResult: email };
   }
 
   async removeInquiry(user: AuthUser, id: string) {
@@ -132,31 +192,36 @@ export class SiteService {
     return { message: 'تم حذف الطلب' };
   }
 
-  async createApplication(dto: CreateApplicationDto) {
+  async createApplication(dto: CreateApplicationDto, lang: string) {
     const done = { message: 'وصلنا طلبك، وسنتصل بك على الرقم الذي كتبته' };
-    const { website, ...data } = dto;
+    const { website, ...rest } = dto;
     if (website) return done;
+    const data = { ...rest, email: rest.email?.toLowerCase(), lang };
     const same = await this.prisma.teacherApplication.findFirst({
       where: { phone: data.phone, fullName: data.fullName, status: 'NEW', createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } },
     });
     if (same) return done;
-    await this.prisma.teacherApplication.create({ data });
+    const r = await this.prisma.teacherApplication.create({ data });
     await this.notify.notify(await this.notify.adminUserIds(), { type: 'APPLICATION', title: 'طلب انضمام معلم من الموقع', body: `${data.fullName} — ${data.specialty}`, link: '/admin/applications' });
+    void this.receipt('application', r, info('application', r)).catch(() => undefined);
     return done;
   }
 
   async applications(q: InquiryQuery) {
     const [items, groups] = await Promise.all([
-      this.prisma.teacherApplication.findMany({ where: q.status ? { status: q.status } : {}, orderBy: { createdAt: 'desc' }, take: 300 }),
+      this.prisma.teacherApplication.findMany({ where: q.status ? { status: q.status } : {}, include: { emails: LAST_EMAILS }, orderBy: { createdAt: 'desc' }, take: 300 }),
       this.prisma.teacherApplication.groupBy({ by: ['status'], _count: true }),
     ]);
     return { items, counts: Object.fromEntries(groups.map((g) => [g.status, g._count])) };
   }
 
   async updateApplication(user: AuthUser, id: string, dto: UpdateInquiryDto) {
-    const r = await this.prisma.teacherApplication.update({ where: { id }, data: dto });
+    const before = await this.request('application', id);
+    const { notify, ...data } = dto;
+    const r = await this.prisma.teacherApplication.update({ where: { id }, data });
     await this.audit.log({ userId: user.id, action: 'APPLICATION_UPDATED', entity: 'TeacherApplication', entityId: id, details: { status: r.status } });
-    return r;
+    const email = notify && r.status !== before.status ? await this.deliver('application', r, r.status, stageMail(info('application', r), r.status)) : 'NONE';
+    return { ...r, emailResult: email };
   }
 
   async removeApplication(user: AuthUser, id: string) {
@@ -188,6 +253,8 @@ export class SiteService {
   }
 }
 
+const siteLang = (req: Request) => (req.cookies?.harf_lang === 'en' ? 'en' : 'ar');
+
 @ApiTags('الموقع التعريفي')
 @Controller()
 export class SiteController {
@@ -195,15 +262,19 @@ export class SiteController {
 
   @Public() @Get('public/site') site() { return this.s.publicSite(); }
   @Public() @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('public/inquiries') @HttpCode(200)
-  createInquiry(@Body() dto: CreateInquiryDto) { return this.s.createInquiry(dto); }
+  createInquiry(@Body() dto: CreateInquiryDto, @Req() req: Request) { return this.s.createInquiry(dto, siteLang(req)); }
 
   @Public() @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('public/applications') @HttpCode(200)
-  createApplication(@Body() dto: CreateApplicationDto) { return this.s.createApplication(dto); }
+  createApplication(@Body() dto: CreateApplicationDto, @Req() req: Request) { return this.s.createApplication(dto, siteLang(req)); }
 
   @Get('applications') @RequirePermissions('teachers.manage')
   applications(@Query() q: InquiryQuery) { return this.s.applications(q); }
   @Patch('applications/:id') @RequirePermissions('teachers.manage')
   updateApplication(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateInquiryDto) { return this.s.updateApplication(u, id, dto); }
+  @Get('applications/:id/message') @RequirePermissions('teachers.manage')
+  applicationMessage(@Param('id', ParseUUIDPipe) id: string, @Query() q: StageQuery) { return this.s.stageMessage('application', id, q.stage); }
+  @Post('applications/:id/message') @RequirePermissions('teachers.manage')
+  sendApplicationMessage(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RequestMessageDto) { return this.s.sendMessage(u, 'application', id, dto.text); }
   @Delete('applications/:id') @RequirePermissions('teachers.manage')
   removeApplication(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.removeApplication(u, id); }
 
@@ -211,6 +282,10 @@ export class SiteController {
   inquiries(@Query() q: InquiryQuery) { return this.s.inquiries(q); }
   @Patch('inquiries/:id') @RequirePermissions('students.manage')
   updateInquiry(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateInquiryDto) { return this.s.updateInquiry(u, id, dto); }
+  @Get('inquiries/:id/message') @RequirePermissions('students.manage')
+  inquiryMessage(@Param('id', ParseUUIDPipe) id: string, @Query() q: StageQuery) { return this.s.stageMessage('inquiry', id, q.stage); }
+  @Post('inquiries/:id/message') @RequirePermissions('students.manage')
+  sendInquiryMessage(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RequestMessageDto) { return this.s.sendMessage(u, 'inquiry', id, dto.text); }
   @Delete('inquiries/:id') @RequirePermissions('students.manage')
   removeInquiry(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.removeInquiry(u, id); }
 
