@@ -8,7 +8,7 @@ export const ACCOUNT_STATUS: Record<string, { label: string; color: 'green' | 'r
   CLOSED: { label: tx('مغلق'), color: 'gray' },
 };
 export const EMPLOYMENT_LABELS: Record<string, string> = { FULL_TIME: tx('دوام كامل'), PART_TIME: tx('دوام جزئي'), CONTRACT: tx('عقد بالحصة'), TRIAL: tx('فترة تجربة') };
-export const STAGE_LABELS: Record<string, string> = { FOUNDATION: tx('التأسيس (4–6 سنوات)'), DEVELOPMENT: tx('التطوير (7–9 سنوات)'), MASTERY: tx('الإتقان (10–12 سنة)') };
+export const STAGE_LABELS: Record<string, string> = { FOUNDATION: tx('التأسيس (4–6 سنوات)'), DEVELOPMENT: tx('البناء (7–9 سنوات)'), MASTERY: tx('التمكين (10–12 سنة)') };
 export const GENDER_LABELS: Record<string, string> = { MALE: tx('ذكر'), FEMALE: tx('أنثى') };
 export const STUDENT_STATUS: Record<string, string> = { ACTIVE: tx('فعّال'), ARCHIVED: tx('مؤرشف'), TRANSFERRED: tx('منقول'), GRADUATED: tx('متخرج') };
 export const ASSESSMENT_TYPES: Record<string, string> = {

@@ -130,7 +130,7 @@ export default async function HomePage() {
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-20 md:grid-cols-[1fr_auto] md:py-24">
           <div>
             <h2 className="site-h2 max-w-2xl">{t('هل أنت معلّم شغوف أو مدرّب خبير؟')} <span aria-hidden>🎓</span></h2>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed">{t('انضم إلى نخبة معلمي منصة حرف وشارك خبرتك مع آلاف الطلاب وأولياء الأمور في بيئة تعليمية رقمية احترافية ومرنة.')}</p>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed">{t('انضم إلى نخبة معلمي منصة حرف وشارك خبرتك مع الطلاب وأولياء الأمور في بيئة تعليمية رقمية احترافية ومرنة.')}</p>
             <Link href="/teach" className="site-btn site-btn-lg mt-8 bg-ink text-white hover:bg-brand-800">{t('قدّم طلب انضمام')}</Link>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
