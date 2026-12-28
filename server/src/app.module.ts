@@ -10,6 +10,7 @@ import { SettingsModule } from './modules/settings/settings.module';
 import { ClassesModule } from './modules/classes/classes.module';
 import { StudentsModule } from './modules/students/students.module';
 import { PeopleModule } from './modules/people/people.module';
+import { ScheduleModule } from './modules/schedule/schedule.module';
 import { TimetableModule } from './modules/timetable/timetable.module';
 import { AssessmentsModule } from './modules/assessments/assessments.module';
 import { HomeworkModule } from './modules/homework/homework.module';
@@ -40,6 +41,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     StudentsModule,
     PeopleModule,
     TimetableModule,
+    ScheduleModule,
     AssessmentsModule,
     HomeworkModule,
     AttendanceModule,

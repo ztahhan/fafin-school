@@ -1,17 +1,22 @@
 'use client';
 import { tx } from '@/lib/i18n';
 import { useState } from 'react';
+import { AvailabilityEditor, LessonsView } from '@/components/lessons';
 import { ChildTimetable } from '@/components/student-profile';
 import { ChildTabs } from '@/components/pickers';
-import { PageHeader } from '@/components/ui';
+import { PageHeader, Tabs } from '@/components/ui';
 
 export default function ParentTimetablePage() {
   const [child, setChild] = useState('');
+  const [tab, setTab] = useState('lessons');
   return (
     <div>
-      <PageHeader title={tx('الجدول الدراسي')} subtitle={tx('الجدول الأسبوعي لمستوى ابنك')} />
+      <PageHeader title={tx('الجدول الدراسي')} subtitle={tx('حصص ابنك بتواريخها، وأي تغيير أو إلغاء')} />
       <ChildTabs value={child} onChange={setChild} />
-      {child && <ChildTimetable studentId={child} />}
+      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'lessons', label: tx('الحصص بالتاريخ') }, { value: 'weekly', label: tx('الجدول الأسبوعي') }, { value: 'times', label: tx('الأوقات المناسبة') }]} />
+      {child && tab === 'lessons' && <LessonsView key={child} filter={{ studentId: child }} show="teacher" />}
+      {child && tab === 'weekly' && <ChildTimetable studentId={child} />}
+      {child && tab === 'times' && <AvailabilityEditor key={child} filter={{ studentId: child }} hint={tx('حدد الأوقات التي تناسب ابنك. نراعيها عند تغيير موعد حصة، ولا يعني ذلك أن كل حصة ستقع فيها.')} />}
     </div>
   );
 }

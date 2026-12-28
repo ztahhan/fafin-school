@@ -8,6 +8,7 @@ import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { DAY_NAMES } from '../../common/utils';
 import { groupName } from '../../core/levels';
+import { ScheduleService } from '../schedule/schedule.service';
 
 class EntryDto {
   @IsUUID() sectionSubjectId: string;
@@ -25,7 +26,7 @@ const entryInclude = {
 
 @Injectable()
 export class TimetableService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService, private schedule: ScheduleService) {}
 
   private async meta() {
     const [settings, periods] = await Promise.all([
@@ -97,10 +98,12 @@ export class TimetableService {
     if (teacherClash) {
       throw new ConflictException(`تعارض: الأستاذ لديه حصة في ${groupName(teacherClash.section)} في الوقت نفسه`);
     }
+    await this.schedule.assertWeeklySlotFree({ teacherId: dto.teacherId, sectionId: ss.sectionId, day: dto.day, periodNo: dto.periodNo });
     const e = await this.prisma.timetableEntry.create({
       data: { yearId: ss.section.yearId, sectionId: ss.sectionId, sectionSubjectId: ss.id, teacherId: dto.teacherId, day: dto.day, periodNo: dto.periodNo, room: dto.room ?? ss.section.room },
       include: entryInclude,
     });
+    this.schedule.touch();
     await this.audit.log({ userId: actor.id, action: 'TIMETABLE_ENTRY_CREATED', entity: 'TimetableEntry', entityId: e.id, details: { ...dto } });
     return e;
   }
@@ -110,6 +113,7 @@ export class TimetableService {
     if (!e) throw new NotFoundException('الحصة غير موجودة');
     await this.scope.assertYearWritable(e.yearId);
     await this.prisma.timetableEntry.delete({ where: { id } });
+    this.schedule.touch();
     await this.audit.log({ userId: actor.id, action: 'TIMETABLE_ENTRY_DELETED', entity: 'TimetableEntry', entityId: id, details: { sectionId: e.sectionId, day: e.day, periodNo: e.periodNo } });
     return { message: 'تم حذف الحصة من الجدول' };
   }

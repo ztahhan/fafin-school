@@ -233,7 +233,7 @@ export function Pagination({ page, pageSize, total, onChange }: { page: number; 
 
 export function Tabs({ tabs, value, onChange }: { tabs: { value: string; label: ReactNode }[]; value: string; onChange: (v: string) => void }) {
   return (
-    <div className="no-print mb-4 flex gap-1 overflow-x-auto border-b border-slate-200">
+    <div className="no-print mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 [scrollbar-width:none]">
       {tabs.map((t) => (
         <button
           key={t.value}

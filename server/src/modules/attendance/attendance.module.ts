@@ -5,6 +5,7 @@ import { Type } from 'class-transformer';
 import { IsArray, IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
+import { ScheduleService } from '../schedule/schedule.service';
 import { NotifyService } from '../../core/notify.service';
 import { NO_ACCESS, ScopeService } from '../../core/scope.service';
 import { CurrentUser, RequirePermissions, Roles } from '../../common/decorators';
@@ -38,7 +39,7 @@ export const ATTENDANCE_LABELS: Record<AttendanceStatus, string> = { PRESENT: 'Ø
 
 @Injectable()
 export class AttendanceService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService, private notify: NotifyService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService, private notify: NotifyService, private schedule: ScheduleService) {}
 
   private async assertCanRecord(user: AuthUser, sectionId: string) {
     if (user.role === 'PARENT') throw new ForbiddenException(NO_ACCESS);
@@ -58,10 +59,7 @@ export class AttendanceService {
         include: { student: { select: { id: true, fullName: true, studentNumber: true } } },
         orderBy: { student: { fullName: 'asc' } },
       }),
-      this.prisma.timetableEntry.findUnique({
-        where: { sectionId_day_periodNo: { sectionId: q.sectionId, day: date.getUTCDay(), periodNo: q.periodNo } },
-        include: { sectionSubject: { include: { subject: true } }, teacher: { include: { user: { select: { fullName: true } } } } },
-      }),
+      this.schedule.lessonAt(q.sectionId, date, q.periodNo),
     ]);
     return {
       section,
@@ -193,11 +191,7 @@ export class AttendanceService {
   async myToday(user: AuthUser, dateStr?: string) {
     const date = dateStr ? toDateOnly(dateStr) : today();
     const year = await this.scope.currentYear();
-    const entries = await this.prisma.timetableEntry.findMany({
-      where: { teacherId: user.teacherId, yearId: year.id, day: date.getUTCDay() },
-      include: { section: { include: { gradeLevel: true } }, sectionSubject: { include: { subject: true } } },
-      orderBy: { periodNo: 'asc' },
-    });
+    const entries = await this.schedule.teacherDay(user.teacherId!, year.id, date);
     const sessions = await this.prisma.attendanceSession.findMany({
       where: { date, OR: entries.map((e) => ({ sectionId: e.sectionId, periodNo: e.periodNo })) },
       include: { _count: { select: { records: true } } },

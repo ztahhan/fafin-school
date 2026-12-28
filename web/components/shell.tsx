@@ -196,6 +196,9 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
         if (m.mustChangePassword) return router.replace('/change-password');
         if (m.role !== role) return router.replace(homeFor(m.role));
         setMe(m);
+        // المنطقة الزمنية لأوقات الإشعارات. تُرسل عند تغيرها فقط
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone, key = `harf-tz:${m.id}`;
+        if (timezone && localStorage.getItem(key) !== timezone) api.put('/schedule/timezone', { timezone }).then(() => localStorage.setItem(key, timezone)).catch(() => {});
       })
       .catch(() => router.replace(`/login?next=${encodeURIComponent(pathname)}`));
     // eslint-disable-next-line react-hooks/exhaustive-deps

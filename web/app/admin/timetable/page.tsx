@@ -2,7 +2,7 @@
 import { tx } from '@/lib/i18n';
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Printer } from 'lucide-react';
+import { Plus, Printer } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
@@ -10,8 +10,9 @@ import { DAY_NAMES } from '@/lib/format';
 import { useFeedback } from '@/components/feedback';
 import { SectionSelect, sectionLabel } from '@/components/pickers';
 import { useTeacherOptions } from '@/components/section-form';
+import { AvailabilityEditor, ExtraLesson, LessonsView } from '@/components/lessons';
 import { TimetableGrid, TTData, TTEntry } from '@/components/timetable';
-import { Button, Card, DataState, Field, Input, Loading, Modal, PageHeader, Select } from '@/components/ui';
+import { Button, Card, DataState, Field, Input, Loading, Modal, PageHeader, Select, Tabs } from '@/components/ui';
 
 interface SectionFull {
   id: string;
@@ -34,6 +35,8 @@ function Timetable() {
   const [mode, setMode] = useState<'section' | 'teacher'>(params.get('teacher') ? 'teacher' : 'section');
   const [sectionId, setSectionId] = useState(params.get('section') ?? '');
   const [teacherId, setTeacherId] = useState(params.get('teacher') ?? '');
+  const [view, setView] = useState(params.get('view') === 'lessons' ? 'lessons' : 'weekly');
+  const [extra, setExtra] = useState(false);
   const teachers = useTeacherOptions();
   const { can } = useSession();
   return (
@@ -41,12 +44,13 @@ function Timetable() {
       <PageHeader
         title={tx('الجدول الدراسي')}
         subtitle={tx('يمنع النظام تعارض الحصص للأستاذ أو للمستوى في نفس اليوم والحصة')}
-        actions={
+        actions={view === 'weekly' &&
           <Button variant="secondary" onClick={() => window.print()}>
             <Printer className="h-4 w-4" /> {tx('طباعة')}
           </Button>
         }
       />
+      <Tabs value={view} onChange={setView} tabs={[{ value: 'weekly', label: tx('الجدول الأسبوعي') }, { value: 'lessons', label: tx('الحصص بالتاريخ') }]} />
       <div className="no-print mb-4 flex flex-wrap items-center gap-3">
         <Select className="w-40" value={mode} onChange={(e) => setMode(e.target.value as 'section' | 'teacher')} options={[{ value: 'section', label: tx('جدول مستوى') }, { value: 'teacher', label: tx('جدول أستاذ') }]} />
         {mode === 'section' ? (
@@ -55,9 +59,25 @@ function Timetable() {
           <Select className="w-60" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder={tx('اختر الأستاذ')} options={teachers} />
         )}
       </div>
-      {mode === 'section' && sectionId && <SectionTimetable key={sectionId} sectionId={sectionId} manage={can('timetable.manage')} />}
-      {mode === 'teacher' && teacherId && <TeacherTimetable key={teacherId} teacherId={teacherId} title={teachers.find((t) => t.value === teacherId)?.label ?? ''} />}
-      {((mode === 'section' && !sectionId) || (mode === 'teacher' && !teacherId)) && (
+      {view === 'lessons' && (mode === 'section' || teacherId) && (
+        <div className="space-y-5">
+          <LessonsView
+            key={`${mode}${mode === 'section' ? sectionId : teacherId}`}
+            filter={mode === 'section' ? { sectionId } : { teacherId }}
+            show={mode === 'teacher' ? 'section' : sectionId ? 'teacher' : 'both'}
+            actions={(reload, week) => mode === 'section' && sectionId && can('timetable.manage') && (
+              <>
+                <Button size="sm" onClick={() => setExtra(true)}><Plus className="h-4 w-4" /> {tx('حصة إضافية')}</Button>
+                {extra && <ExtraLesson sectionId={sectionId} week={week} onClose={() => setExtra(false)} onSaved={reload} />}
+              </>
+            )}
+          />
+          {mode === 'teacher' && <AvailabilityEditor key={teacherId} filter={{ teacherId }} hint={tx('الأوقات التي تناسب هذا المعلم. يمكنه تعديلها من حسابه.')} />}
+        </div>
+      )}
+      {view === 'weekly' && mode === 'section' && sectionId && <SectionTimetable key={sectionId} sectionId={sectionId} manage={can('timetable.manage')} />}
+      {view === 'weekly' && mode === 'teacher' && teacherId && <TeacherTimetable key={teacherId} teacherId={teacherId} title={teachers.find((t) => t.value === teacherId)?.label ?? ''} />}
+      {((mode === 'section' && !sectionId && view === 'weekly') || (mode === 'teacher' && !teacherId)) && (
         <Card>
           <p className="text-sm text-slate-500">{tx('اختر {0} لعرض الجدول.', mode === 'section' ? tx('مستوى') : tx('أستاذاً'))}</p>
         </Card>

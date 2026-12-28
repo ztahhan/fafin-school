@@ -4,6 +4,7 @@ import { AbsentScorePolicy } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsDateString, IsEmail, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUrl, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ScheduleService } from '../schedule/schedule.service';
 import { AuditService } from '../../core/audit.service';
 import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
@@ -66,7 +67,7 @@ class PeriodsDto {
 
 @Injectable()
 export class SettingsService {
-  constructor(private prisma: PrismaService, private audit: AuditService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private schedule: ScheduleService) {}
 
   async get() {
     return (await this.prisma.schoolSettings.findUnique({ where: { id: 1 } })) ?? this.prisma.schoolSettings.create({ data: { id: 1 } });
@@ -75,6 +76,7 @@ export class SettingsService {
   async update(actor: AuthUser, dto: SettingsDto) {
     await this.get();
     const s = await this.prisma.schoolSettings.update({ where: { id: 1 }, data: dto });
+    this.schedule.touch();
     await this.audit.log({ userId: actor.id, action: 'SETTINGS_UPDATED', entity: 'SchoolSettings', entityId: '1', details: { ...dto } });
     return s;
   }
@@ -117,6 +119,7 @@ export class SettingsService {
         endDate: dto.endDate ? toDateOnly(dto.endDate) : undefined,
       },
     });
+    this.schedule.touch();
     await this.audit.log({ userId: actor.id, action: 'YEAR_UPDATED', entity: 'AcademicYear', entityId: id, details: { ...dto } });
     return y;
   }
@@ -129,6 +132,7 @@ export class SettingsService {
       this.prisma.academicYear.updateMany({ data: { isCurrent: false } }),
       this.prisma.academicYear.update({ where: { id }, data: { isCurrent: true } }),
     ]);
+    this.schedule.touch();
     await this.audit.log({ userId: actor.id, action: 'YEAR_SET_CURRENT', entity: 'AcademicYear', entityId: id });
     return { message: `أصبحت ${y.name} السنة الدراسية الحالية` };
   }
@@ -206,6 +210,7 @@ export class SettingsService {
       this.prisma.periodSlot.deleteMany({ where: { number: { notIn: nums } } }),
       ...dto.periods.map((p) => this.prisma.periodSlot.upsert({ where: { number: p.number }, update: p, create: p })),
     ]);
+    this.schedule.touch();
     await this.audit.log({ userId: actor.id, action: 'PERIODS_UPDATED', entity: 'PeriodSlot', details: { periods: dto.periods } });
     return this.periods();
   }

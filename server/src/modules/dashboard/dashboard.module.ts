@@ -5,11 +5,12 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ScopeService } from '../../core/scope.service';
 import { CurrentUser, RequirePermissions, Roles } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
+import { ScheduleService } from '../schedule/schedule.service';
 import { paginate, today as schoolToday } from '../../common/utils';
 
 @Injectable()
 export class DashboardService {
-  constructor(private prisma: PrismaService, private scope: ScopeService) {}
+  constructor(private prisma: PrismaService, private scope: ScopeService, private schedule: ScheduleService) {}
 
   async admin() {
     const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true }, include: { terms: { orderBy: { order: 'asc' } } } });
@@ -59,7 +60,7 @@ export class DashboardService {
     const today = schoolToday();
     const [classes, todayEntries, drafts, returned, homework, notes, students] = await Promise.all([
       this.prisma.sectionSubject.findMany({ where: { id: { in: ssIds } }, include: { subject: true, section: { include: { gradeLevel: true, _count: { select: { enrollments: { where: { student: { status: 'ACTIVE' } } } } } } } } }),
-      this.prisma.timetableEntry.findMany({ where: { teacherId: user.teacherId, yearId: year.id, day: today.getUTCDay() }, include: { section: { include: { gradeLevel: true } }, sectionSubject: { include: { subject: true } } }, orderBy: { periodNo: 'asc' } }),
+      this.schedule.teacherDay(user.teacherId!, year.id, today),
       this.prisma.assessment.count({ where: { sectionSubjectId: { in: ssIds }, status: 'DRAFT' } }),
       this.prisma.assessment.findMany({ where: { sectionSubjectId: { in: ssIds }, status: 'DRAFT', reviewNote: { not: null } }, include: { sectionSubject: { include: { subject: true } } }, take: 5 }),
       this.prisma.homework.findMany({ where: { sectionSubjectId: { in: ssIds }, dueDate: { gte: new Date() } }, include: { sectionSubject: { include: { subject: true, section: { include: { gradeLevel: true } } } } }, orderBy: { dueDate: 'asc' }, take: 5 }),

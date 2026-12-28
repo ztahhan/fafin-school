@@ -33,6 +33,8 @@ model User {
   mustChangePassword Boolean   @default(false)
   tokenVersion       Int       @default(0)
   lastLoginAt        DateTime?
+  /// المنطقة الزمنية لجهاز المستخدم، لأوقات الإشعارات
+  timezone           String?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -49,6 +51,7 @@ model User {
   approvedAssessments Assessment[]              @relation("AssessmentApprover")
   attendanceTaken     AttendanceSession[]
   approvedLessons     Lesson[]
+  changedLessons      ScheduledLesson[]
 
   @@index([role])
 }
@@ -121,17 +124,18 @@ enum YearStatus {
 }
 
 model AcademicYear {
-  id          String           @id @default(uuid())
-  name        String           @unique
-  startDate   DateTime         @db.Date
-  endDate     DateTime         @db.Date
-  isCurrent   Boolean          @default(false)
-  status      YearStatus       @default(ACTIVE)
-  createdAt   DateTime         @default(now())
+  id          String            @id @default(uuid())
+  name        String            @unique
+  startDate   DateTime          @db.Date
+  endDate     DateTime          @db.Date
+  isCurrent   Boolean           @default(false)
+  status      YearStatus        @default(ACTIVE)
+  createdAt   DateTime          @default(now())
   terms       Term[]
   sections    Section[]
   enrollments Enrollment[]
   timetable   TimetableEntry[]
+  lessons     ScheduledLesson[]
 }
 
 model Term {
@@ -240,6 +244,7 @@ model Section {
   timetable         TimetableEntry[]
   attendance        AttendanceSession[]
   announcements     Announcement[]
+  lessons           ScheduledLesson[]
 
   @@unique([yearId, gradeLevelId, name])
 }
@@ -258,6 +263,7 @@ model SectionSubject {
   assessments   Assessment[]
   homework      Homework[]
   attendance    AttendanceSession[]
+  lessons       ScheduledLesson[]
 
   @@unique([sectionId, subjectId])
 }
@@ -282,6 +288,8 @@ model Teacher {
   timetable        TimetableEntry[]
   assessments      Assessment[]
   homework         Homework[]
+  lessons          ScheduledLesson[]
+  availability     AvailabilitySlot[]
 }
 
 /// توزيع أستاذ على مادة في شعبة
@@ -357,6 +365,7 @@ model Student {
   quranTrack       StudentQuranTrack?
   memorization     MemorizationRecord[]
   recitations      RecitationSubmission[]
+  availability     AvailabilitySlot[]
 
   @@index([fullName])
   @@index([status])
@@ -393,23 +402,83 @@ model Enrollment {
 // ---------------------------------------------------------------
 
 model TimetableEntry {
-  id               String         @id @default(uuid())
+  id               String            @id @default(uuid())
   yearId           String
-  year             AcademicYear   @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  year             AcademicYear      @relation(fields: [yearId], references: [id], onDelete: Cascade)
   sectionId        String
-  section          Section        @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  section          Section           @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   sectionSubjectId String
-  sectionSubject   SectionSubject @relation(fields: [sectionSubjectId], references: [id], onDelete: Cascade)
+  sectionSubject   SectionSubject    @relation(fields: [sectionSubjectId], references: [id], onDelete: Cascade)
   teacherId        String
-  teacher          Teacher        @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  teacher          Teacher           @relation(fields: [teacherId], references: [id], onDelete: Cascade)
   day              Int
   periodNo         Int
   room             String?
+  lessons          ScheduledLesson[]
 
   /// لا يجوز للشعبة حصتان في الوقت نفسه
   @@unique([sectionId, day, periodNo])
   /// لا يجوز للأستاذ حصتان في الوقت نفسه
   @@unique([teacherId, yearId, day, periodNo])
+}
+
+enum LessonStatus {
+  SCHEDULED
+  CANCELLED
+}
+
+/// حصة في تاريخ محدد. تتولد من الجدول الأسبوعي، ويمكن تأجيلها أو إلغاؤها أو إضافة حصة منفردة.
+/// منع التعارض بفهرسين جزئيين في الترحيل dated_lessons (section/teacher + date + periodNo للحصص غير الملغاة)
+model ScheduledLesson {
+  id               String          @id @default(uuid())
+  yearId           String
+  year             AcademicYear    @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  sectionId        String
+  section          Section         @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  sectionSubjectId String
+  sectionSubject   SectionSubject  @relation(fields: [sectionSubjectId], references: [id], onDelete: Cascade)
+  teacherId        String
+  teacher          Teacher         @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  /// null لحصة منفردة، أو لحصة حُذفت من الجدول الأسبوعي بعد انعقادها
+  timetableEntryId String?
+  timetableEntry   TimetableEntry? @relation(fields: [timetableEntryId], references: [id], onDelete: SetNull)
+  /// التاريخ بتوقيت المدرسة، ومعه رقم الحصة. و startsAt/endsAt هما الوقت الفعلي بتوقيت UTC
+  date             DateTime        @db.Date
+  periodNo         Int
+  startsAt         DateTime
+  endsAt           DateTime
+  room             String?
+  status           LessonStatus    @default(SCHEDULED)
+  /// الموعد الأصلي في الجدول، وهو فارغ للحصة المنفردة
+  originalDate     DateTime?       @db.Date
+  originalPeriodNo Int?
+  movedAt          DateTime?
+  reason           String?
+  changedById      String?
+  changedBy        User?           @relation(fields: [changedById], references: [id], onDelete: SetNull)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@unique([timetableEntryId, originalDate])
+  @@index([startsAt])
+  @@index([sectionId, date])
+  @@index([teacherId, date])
+}
+
+/// وقت أسبوعي يناسب معلماً أو طالباً، بتوقيت من أدخله. من لا أوقات له فلا قيد عليه
+model AvailabilitySlot {
+  id        String   @id @default(uuid())
+  teacherId String?
+  teacher   Teacher? @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  studentId String?
+  student   Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  day       Int
+  startTime String
+  endTime   String
+  timezone  String
+
+  @@index([teacherId])
+  @@index([studentId])
 }
 
 // ---------------------------------------------------------------

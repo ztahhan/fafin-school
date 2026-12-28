@@ -5,6 +5,7 @@ import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsNumber,
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
 import { ScopeService } from '../../core/scope.service';
+import { ScheduleService } from '../schedule/schedule.service';
 import { NotifyService } from '../../core/notify.service';
 import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
@@ -95,7 +96,7 @@ class AssignmentsQuery {
 
 @Injectable()
 export class ClassesService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService, private notify: NotifyService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService, private notify: NotifyService, private schedule: ScheduleService) {}
 
   // ---------------------------------------------------- المستويات
   async gradeLevels(yearId?: string) {
@@ -647,12 +648,14 @@ export class ClassesService {
       if (clashes.length) {
         throw new ConflictException(`تعارض في جدول المعلم الجديد: ${clashes.map((c) => `${DAY_NAMES[c.day] ?? c.day} الحصة ${c.periodNo} (${groupName(c.section)})`).join('، ')}`);
       }
+      for (const e of entries) await this.schedule.assertWeeklySlotFree({ teacherId, sectionId: e.sectionId, day: e.day, periodNo: e.periodNo });
     }
     await this.prisma.$transaction([
       this.prisma.teacherSubject.createMany({ data: [{ teacherId, subjectId: target.subjectId }], skipDuplicates: true }),
       this.prisma.timetableEntry.updateMany({ where: { id: { in: entries.map((e) => e.id) } }, data: { teacherId } }),
       this.prisma.teachingAssignment.update({ where: { id }, data: { teacherId, sectionSubjectId: ssId } }),
     ]);
+    this.schedule.touch();
     await this.audit.log({
       userId: actor.id,
       action: 'ASSIGNMENT_UPDATED',
@@ -726,6 +729,7 @@ export class ClassesService {
     const inTimetable = await this.prisma.timetableEntry.count({ where });
     if (inTimetable && !removePeriods) throw new ConflictException(`للمعلم ${inTimetable} حصة في الجدول لهذه المادة في هذا المستوى. احذفها من الجدول أولاً أو احذف الإسناد مع حصصه`);
     await this.prisma.$transaction([this.prisma.timetableEntry.deleteMany({ where }), this.prisma.teachingAssignment.delete({ where: { id } })]);
+    this.schedule.touch();
     await this.audit.log({ userId: actor.id, action: 'TEACHER_UNASSIGNED', entity: 'TeachingAssignment', entityId: id, details: { teacherId: a.teacherId, sectionSubjectId: a.sectionSubjectId, removedPeriods: inTimetable } });
     return { message: inTimetable ? `تم إلغاء الإسناد وحذف ${inTimetable} حصة من الجدول` : 'تم إلغاء الإسناد' };
   }
