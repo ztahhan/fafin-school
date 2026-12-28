@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { LessonKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import type { Permission } from '../common/permissions';
 import { MailService } from './mail.service';
+import { PermissionsService } from './permissions.service';
 import { PushService } from './push.service';
 
 export interface NotifyPayload {
@@ -14,18 +16,18 @@ export interface NotifyPayload {
 /** أنواع الإشعارات مجمعة كما تظهر في التفضيلات. نوع بلا مجموعة لا يمكن إيقافه */
 const GROUPS: Record<string, string> = {
   LESSON: 'LESSON', REMINDER: 'REMINDER', MESSAGE: 'MESSAGE', ANNOUNCEMENT: 'ANNOUNCEMENT', ATTENDANCE: 'ATTENDANCE', GRADES_PUBLISHED: 'GRADES', HOMEWORK_NEW: 'HOMEWORK', HOMEWORK_MISSING: 'HOMEWORK',
-  NOTE: 'NOTE', LEARNING: 'LEARNING', QUIZ: 'LEARNING', QURAN: 'LEARNING', EXAM: 'EXAM', CERTIFICATE: 'CERTIFICATE', INVOICE: 'BILLING', PAYMENT: 'BILLING', SUBSCRIPTION: 'BILLING', REFERRAL: 'MARKETING', MARKETING: 'MARKETING',
+  NOTE: 'NOTE', LEARNING: 'LEARNING', QUIZ: 'LEARNING', QURAN: 'LEARNING', EXAM: 'EXAM', REPORT: 'REPORT', ACHIEVEMENT: 'ACHIEVEMENT', CERTIFICATE: 'CERTIFICATE', INVOICE: 'BILLING', PAYMENT: 'BILLING', SUBSCRIPTION: 'BILLING', REFERRAL: 'MARKETING', MARKETING: 'MARKETING',
 };
 /** نص البريد وإشعار الهاتف عام لكل نوع: لا أسماء أطفال ولا درجات خارج المنصة */
 const EMAIL_TITLES: Record<string, string> = {
   LESSON: 'تغيير في مواعيد الحصص', REMINDER: 'تذكير بحصة قريبة', MESSAGE: 'رسالة جديدة في المنصة', ANNOUNCEMENT: 'إعلان جديد', ATTENDANCE: 'تحديث في الحضور', GRADES: 'علامات جديدة', HOMEWORK: 'تحديث في الواجبات',
-  NOTE: 'ملاحظة جديدة', LEARNING: 'تحديث في التعلم', EXAM: 'تحديث في الاختبارات', CERTIFICATE: 'شهادة جديدة', BILLING: 'تحديث في الفواتير والاشتراك', MARKETING: 'خبر من برنامج الإحالة',
+  NOTE: 'ملاحظة جديدة', LEARNING: 'تحديث في التعلم', EXAM: 'تحديث في الاختبارات', REPORT: 'تقرير حصة جديد', ACHIEVEMENT: 'إنجاز جديد', CERTIFICATE: 'شهادة جديدة', BILLING: 'تحديث في الفواتير والاشتراك', MARKETING: 'خبر من برنامج الإحالة',
 };
 
 /** إنشاء إشعارات داخل النظام، ونسخة بالبريد لمن طلبها */
 @Injectable()
 export class NotifyService {
-  constructor(private prisma: PrismaService, private mail: MailService, private push: PushService) {}
+  constructor(private prisma: PrismaService, private mail: MailService, private push: PushService, private perms: PermissionsService) {}
 
   async notify(userIds: (string | null | undefined)[], payload: NotifyPayload) {
     let ids = [...new Set(userIds.filter((x): x is string => !!x))];
@@ -50,7 +52,7 @@ export class NotifyService {
   /** حسابات أولياء أمور طلاب محددين */
   async guardianUserIds(studentIds: string[]) {
     const rows = await this.prisma.studentGuardian.findMany({
-      where: { studentId: { in: studentIds } },
+      where: { studentId: { in: studentIds }, authorized: true },
       select: { guardian: { select: { userId: true, user: { select: { isActive: true } } } } },
     });
     return rows.filter((r) => r.guardian.user.isActive).map((r) => r.guardian.userId);
@@ -68,8 +70,10 @@ export class NotifyService {
     return this.guardianUserIds((await this.prisma.lessonStudent.findMany({ where: { lessonId: l.id }, select: { studentId: true } })).map((x) => x.studentId));
   }
 
-  async adminUserIds() {
-    const admins = await this.prisma.user.findMany({ where: { role: 'ADMIN', isActive: true }, select: { id: true } });
-    return admins.map((a) => a.id);
+  /** المدراء الذين يملكون الصلاحية: لا يصل إشعار إلى من لا يستطيع فتح صفحته */
+  async adminUserIds(permission: Permission) {
+    const admins = await this.prisma.user.findMany({ where: { role: 'ADMIN', isActive: true }, select: { id: true, role: true, adminRole: true, permissionOverrides: true } });
+    const ok = await Promise.all(admins.map(async (a) => (await this.perms.effective(a)).includes(permission)));
+    return admins.filter((_, i) => ok[i]).map((a) => a.id);
   }
 }

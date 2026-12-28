@@ -6,7 +6,7 @@ import { NotifyService } from '../../core/notify.service';
 import { groupName } from '../../core/levels';
 import { NO_ACCESS } from '../../core/scope.service';
 import type { AuthUser } from '../../common/auth-user';
-import { toDateOnly, today } from '../../common/utils';
+import { attended, toDateOnly, today } from '../../common/utils';
 import { DAY, iso, money } from './finance.service';
 
 type Outcome = 'COMPLETED' | 'ALL_ABSENT' | 'CANCELLED' | 'UNVERIFIED';
@@ -79,7 +79,7 @@ export class PayrollService {
     const taken = new Map(sessions.map((x) => [`${x.sectionId}|${iso(x.date)}|${x.periodNo}`, x.records]));
     const lines = lessons.map((l) => {
       const rec = taken.get(`${l.sectionId}|${iso(l.date)}|${l.periodNo}`);
-      const outcome: Outcome = l.status === 'CANCELLED' ? 'CANCELLED' : !rec?.length ? 'UNVERIFIED' : rec.some((r) => r.status === 'PRESENT' || r.status === 'LATE') ? 'COMPLETED' : 'ALL_ABSENT';
+      const outcome: Outcome = l.status === 'CANCELLED' ? 'CANCELLED' : !rec?.length ? 'UNVERIFIED' : rec.some((r) => attended(r.status)) ? 'COMPLETED' : rec.some((r) => r.status === 'REVIEW') ? 'UNVERIFIED' : 'ALL_ABSENT';
       const percent = l.payPercent ?? { COMPLETED: 100, ALL_ABSENT: s.payAllAbsentPercent, CANCELLED: s.payCancelledPercent, UNVERIFIED: 0 }[outcome];
       return { l, line: { lessonId: l.id, date: iso(l.date), periodNo: l.periodNo, subject: l.sectionSubject.subject.name, section: groupName(l.section), outcome, percent, note: l.payNote, minutes: Math.round((+l.endsAt - +l.startsAt) / 60_000), model: null, amountMinor: 0 } as LessonLine };
     });

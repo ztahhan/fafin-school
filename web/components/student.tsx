@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
-import { ASSESSMENT_STATUS, ATTENDANCE_LABELS, fmtDate, fmtDateTime, fmtNum, GENDER_LABELS, HOMEWORK_STATUS, NOTE_CATEGORIES, ROLE_LABELS, scoreColor, STUDENT_STATUS } from '@/lib/format';
+import { ASSESSMENT_STATUS, ATTENDANCE_COLORS, ATTENDANCE_LABELS, fmtDate, fmtDateTime, fmtNum, GENDER_LABELS, HOMEWORK_STATUS, NOTE_CATEGORIES, ROLE_LABELS, scoreColor, STUDENT_STATUS } from '@/lib/format';
 import { useFeedback } from './feedback';
 import { PhoneText } from './phone';
 import { Badge, Button, Card, Checkbox, DataState, Empty, Field, Modal, Select, StatCard, Table, Td, Textarea, Th } from './ui';
@@ -184,7 +184,7 @@ export function StudentAttendance({ studentId }: { studentId: string }) {
                       <Td className="tabular">{periodLabel(r.periodNo, r.startsAt)}</Td>
                       <Td>{r.subject ?? '—'}</Td>
                       <Td>
-                        <Badge color={r.status === 'ABSENT' ? 'red' : r.status === 'LATE' ? 'amber' : 'blue'}>{ATTENDANCE_LABELS[r.status]}</Badge>
+                        <Badge color={ATTENDANCE_COLORS[r.status]}>{ATTENDANCE_LABELS[r.status]}</Badge>
                       </Td>
                       <Td className="text-slate-500">{r.note ?? ''}</Td>
                     </tr>

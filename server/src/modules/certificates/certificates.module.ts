@@ -10,7 +10,8 @@ import { NotifyService } from '../../core/notify.service';
 import { ScopeService } from '../../core/scope.service';
 import { CurrentUser, Public, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
-import { toDateOnly, today } from '../../common/utils';
+import { attended, toDateOnly, today } from '../../common/utils';
+import { DesignModule, DesignService } from '../rewards/design.module';
 import { randomCode } from '../finance/marketing.service';
 
 const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
@@ -20,6 +21,15 @@ class TemplateDto {
   @Trim() @IsString() @IsNotEmpty({ message: 'نص الشهادة مطلوب' }) @MaxLength(600) body: string;
   @Trim() @IsString() @IsNotEmpty({ message: 'اسم الدورة أو المستوى مطلوب' }) @MaxLength(120) course: string;
   @IsIn(['CLASSIC', 'PLAYFUL']) layout: string;
+  @IsOptional() @IsIn(['COURSE', 'LEVEL', 'SKILL', 'SPECIAL', 'QURAN', 'ADMIN']) category?: string;
+  @IsOptional() @IsIn(['AR', 'EN', 'BI']) language?: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(100) titleEn?: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(600) bodyEn?: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(120) courseEn?: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(100) signatoryEn?: string;
+  /** تصميم من الاستوديو. بلا اختيار يبقى الشكل السابق */
+  @IsOptional() @IsBoolean() usesDesign?: boolean;
+  @IsOptional() @IsArray() @ArrayMaxSize(12) @IsUUID('all', { each: true }) designIds?: string[];
   @IsOptional() @Trim() @IsString() @MaxLength(100) signatory?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(100) signatoryTitle?: string;
   @IsEnum(CertificateRule) rule: CertificateRule;
@@ -39,6 +49,10 @@ class IssueDto {
 class ReasonDto {
   @Trim() @IsString() @MinLength(3, { message: 'اكتب السبب' }) @MaxLength(300) reason: string;
 }
+class ReissueDto extends ReasonDto {
+  /** CORRECTION: في الشهادة السابقة خطأ */
+  @IsOptional() @IsIn(['REISSUE', 'CORRECTION']) kind?: 'REISSUE' | 'CORRECTION';
+}
 class ListQuery {
   @IsOptional() @IsUUID() studentId?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(100) search?: string;
@@ -52,7 +66,7 @@ export const maskName = (full: string) => {
 
 @Injectable()
 export class CertificatesService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private notify: NotifyService, private scope: ScopeService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private notify: NotifyService, private scope: ScopeService, private designs: DesignService) {}
 
   templates() {
     return this.prisma.certificateTemplate.findMany({ orderBy: { createdAt: 'desc' }, include: { _count: { select: { certificates: true } } } });
@@ -62,6 +76,9 @@ export class CertificatesService {
     if (d.rule === 'CURRICULUM' && !d.curriculumId) throw new BadRequestException('اختر المنهاج');
     if (d.rule === 'EXAM' && !d.examId) throw new BadRequestException('اختر الاختبار');
     if (d.rule === 'ATTENDANCE' && !d.minAttendance) throw new BadRequestException('اكتب أقل نسبة حضور');
+    if (d.language && d.language !== 'AR' && !(d.titleEn && d.bodyEn && d.courseEn)) throw new BadRequestException('أكمل العنوان والنص واسم الدورة بالإنجليزية');
+    if (d.language && d.language !== 'AR' && !d.usesDesign) throw new BadRequestException('الشهادة الإنجليزية أو ثنائية اللغة تحتاج إلى تصميم من الاستوديو');
+    if (d.designIds?.length) await this.designs.assertUsable(d.designIds, 'CERTIFICATE');
     if (d.autoIssue && d.rule === 'MANUAL') throw new BadRequestException('الإصدار التلقائي يحتاج إلى شرط');
     if (d.curriculumId && !(await this.prisma.curriculum.count({ where: { id: d.curriculumId } }))) throw new NotFoundException('المنهاج غير موجود');
     if (d.examId && !(await this.prisma.exam.count({ where: { id: d.examId } }))) throw new NotFoundException('الاختبار غير موجود');
@@ -111,7 +128,7 @@ export class CertificatesService {
     if (t.minAttendance) {
       const rows = await this.prisma.attendanceRecord.groupBy({ by: ['studentId', 'status'], where: { studentId: { in: ids }, session: { section: { yearId: year.id } } }, _count: true });
       for (const id of ids) {
-        const mine = rows.filter((r) => r.studentId === id), all = mine.reduce((a, r) => a + r._count, 0), here = mine.filter((r) => r.status === 'PRESENT' || r.status === 'LATE').reduce((a, r) => a + r._count, 0);
+        const mine = rows.filter((r) => r.studentId === id), all = mine.filter((r) => r.status !== 'REVIEW').reduce((a, r) => a + r._count, 0), here = mine.filter((r) => attended(r.status)).reduce((a, r) => a + r._count, 0);
         const v = all ? (here / all) * 100 : null;
         attendance.set(id, v === null ? null : Math.round(v));
         if (!missing.has(id) && (v === null || v < t.minAttendance)) missing.set(id, v === null ? 'لا حضور مسجل' : `الحضور ${Math.round(v)}% والمطلوب ${t.minAttendance}%`);
@@ -121,11 +138,14 @@ export class CertificatesService {
   }
 
   // ------------------------------------------------------------ الإصدار
-  private fill(t: CertificateTemplate, name: string, date: Date) {
+  private fill(t: { body: string; course: string }, name: string, date: Date) {
     return t.body.replaceAll('{student}', name).replaceAll('{course}', t.course).replaceAll('{date}', date.toISOString().slice(0, 10));
   }
 
-  private async create(t: CertificateTemplate, student: { id: string; fullName: string }, issuedOn: Date, issuedById: string | null, replacesId?: string) {
+  private async create(t: CertificateTemplate, student: { id: string; fullName: string }, issuedOn: Date, issuedById: string | null, old?: { id: string; kind: string; reason: string }) {
+    const stage = await this.designs.stageOf(student.id), design = t.usesDesign ? await this.designs.pick('CERTIFICATE', t.designIds, stage) : null;
+    // قالب بلا تصميم منشور يأخذ التصميم الأساسي لعمر الطالب، ويُحفظ مع الشهادة فلا تتغير بعد إصدارها
+    const extra = t.usesDesign ? { language: t.language, category: t.category, titleEn: t.titleEn, courseEn: t.courseEn, signatoryEn: t.signatoryEn, bodyEn: t.bodyEn && this.fill({ body: t.bodyEn, course: t.courseEn ?? t.course }, student.fullName, issuedOn) } : Prisma.DbNull;
     const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true }, select: { id: true } });
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM "Student" WHERE "id" = ${student.id} FOR UPDATE`;
@@ -133,7 +153,7 @@ export class CertificatesService {
       return tx.certificate.create({
         data: {
           serial: `HARF-${issuedOn.getUTCFullYear()}-${randomCode(8)}`, templateId: t.id, studentId: student.id, yearId: year?.id, studentName: student.fullName, title: t.title, body: this.fill(t, student.fullName, issuedOn), course: t.course,
-          layout: t.layout, signatory: t.signatory, signatoryTitle: t.signatoryTitle, issuedOn, issuedById, replacesId,
+          layout: t.layout, signatory: t.signatory, signatoryTitle: t.signatoryTitle, issuedOn, issuedById, replacesId: old?.id, replaceKind: old?.kind, replaceReason: old?.reason, stage: t.usesDesign ? stage : null, design: design ?? Prisma.DbNull, extra,
         },
       });
     });
@@ -188,14 +208,14 @@ export class CertificatesService {
   }
 
   /** يلغي القديمة ويصدر بديلة بالاسم الحالي ونص القالب الحالي ورقم جديد */
-  async reissue(user: AuthUser, id: string, reason: string) {
+  async reissue(user: AuthUser, id: string, reason: string, kind = 'REISSUE') {
     const old = await this.prisma.certificate.findUnique({ where: { id }, include: { template: true, student: { select: { id: true, fullName: true } } } });
     if (!old) throw new NotFoundException('الشهادة غير موجودة');
     if (await this.prisma.certificate.count({ where: { replacesId: id } })) throw new ConflictException('صدرت شهادة بديلة لهذه من قبل');
     if (old.status === 'ISSUED') await this.revoke(user, id, reason);
-    const c = await this.create(old.template, old.student, today(), user.id, id);
+    const c = await this.create(old.template, old.student, today(), user.id, { id, kind, reason });
     if (!c) throw new ConflictException('للطالب شهادة سارية من هذا القالب');
-    await this.audit.log({ userId: user.id, action: 'CERTIFICATE_REISSUED', entity: 'Certificate', entityId: c.id, details: { replaces: old.serial, serial: c.serial, reason } });
+    await this.audit.log({ userId: user.id, action: 'CERTIFICATE_REISSUED', entity: 'Certificate', entityId: c.id, details: { replaces: old.serial, serial: c.serial, reason, kind } });
     await this.tell([c]);
     return c;
   }
@@ -214,7 +234,10 @@ export class CertificatesService {
   async verify(serial: string) {
     const c = await this.prisma.certificate.findUnique({ where: { serial: serial.trim().toUpperCase().slice(0, 40) } });
     if (!c) return { found: false };
-    return { found: true, serial: c.serial, valid: c.status === 'ISSUED', holder: maskName(c.studentName), title: c.title, course: c.course, issuedOn: c.issuedOn, revokedAt: c.revokedAt };
+    const next = await this.prisma.certificate.findFirst({ where: { replacesId: c.id }, select: { replaceKind: true } });
+    // CORRECTED و REISSUED: صدرت بديلة، فهذه النسخة لم تعد سارية
+    const state = c.status === 'ISSUED' ? 'VALID' : !next ? 'REVOKED' : next.replaceKind === 'CORRECTION' ? 'CORRECTED' : 'REISSUED';
+    return { found: true, serial: c.serial, valid: c.status === 'ISSUED', state, holder: maskName(c.studentName), title: c.title, course: c.course, issuedOn: c.issuedOn, revokedAt: c.revokedAt };
   }
 }
 
@@ -231,8 +254,8 @@ export class CertificatesController {
   @Delete('certificates/templates/:id') @RequirePermissions('certificates.manage') del(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.remove(u, id); }
   @Get('certificates/templates/:id/students') @RequirePermissions('certificates.manage') check(@Param('id', ParseUUIDPipe) id: string) { return this.s.check(id); }
   @Post('certificates/:id/revoke') @HttpCode(200) @RequirePermissions('certificates.manage') revoke(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: ReasonDto) { return this.s.revoke(u, id, d.reason); }
-  @Post('certificates/:id/reissue') @HttpCode(200) @RequirePermissions('certificates.manage') reissue(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: ReasonDto) { return this.s.reissue(u, id, d.reason); }
+  @Post('certificates/:id/reissue') @HttpCode(200) @RequirePermissions('certificates.manage') reissue(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: ReissueDto) { return this.s.reissue(u, id, d.reason, d.kind); }
 }
 
-@Module({ controllers: [CertificatesController], providers: [CertificatesService], exports: [CertificatesService] })
+@Module({ imports: [DesignModule], controllers: [CertificatesController], providers: [CertificatesService], exports: [CertificatesService] })
 export class CertificatesModule {}

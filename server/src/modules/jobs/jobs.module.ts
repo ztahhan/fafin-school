@@ -5,6 +5,10 @@ import { groupName } from '../../core/levels';
 import { localTime, schoolTz } from '../../common/timezone';
 import { CertificatesModule, CertificatesService } from '../certificates/certificates.module';
 import { FinanceService } from '../finance/finance.service';
+import { CreditsService } from '../credits/credits.service';
+import { RewardsModule } from '../rewards/rewards.module';
+import { AchievementsService } from '../rewards/achievements.service';
+import { ReplacementService } from '../schedule/replacement.service';
 import { ScheduleService } from '../schedule/schedule.service';
 import { AppClientModule } from '../app-client/app-client.module';
 import { PlayService } from '../app-client/play.service';
@@ -24,7 +28,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   private logger = new Logger('Jobs');
   private timer?: NodeJS.Timeout;
   private hourly = 0;
-  constructor(private prisma: PrismaService, private notify: NotifyService, private finance: FinanceService, private certificates: CertificatesService, private schedule: ScheduleService, private play: PlayService, private zoom: ZoomService) {}
+  constructor(private prisma: PrismaService, private notify: NotifyService, private finance: FinanceService, private certificates: CertificatesService, private schedule: ScheduleService, private play: PlayService, private zoom: ZoomService, private replacements: ReplacementService, private credits: CreditsService, private achievements: AchievementsService) {}
 
   onModuleInit() {
     if (process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID) return;
@@ -39,11 +43,15 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   async tick() {
     await this.safe('reminders', () => this.lessonReminders());
     await this.safe('zoom', () => this.zoom.maintain());
+    await this.safe('replacements', async () => { await this.replacements.expire(); await this.replacements.coverLeaves(); });
     if (Date.now() - this.hourly < HOUR) return;
     this.hourly = Date.now();
     await this.safe('play', () => this.play.sync());
     await this.safe('subscriptions', () => this.finance.remindExpiring());
     await this.safe('certificates', () => this.certificates.autoIssue());
+    await this.safe('credits', () => this.credits.closeEnded());
+    await this.safe('achievements', () => this.achievements.evaluateAll());
+    await this.safe('sessions', () => this.prisma.userSession.deleteMany({ where: { lastSeenAt: { lt: new Date(Date.now() - 90 * 24 * HOUR) } } }));
     await this.safe('retention', () => this.retention());
   }
   private async safe(name: string, fn: () => Promise<unknown>) {
@@ -88,5 +96,5 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   }
 }
 
-@Module({ imports: [CertificatesModule, AppClientModule], providers: [JobsService], exports: [JobsService] })
+@Module({ imports: [CertificatesModule, AppClientModule, RewardsModule], providers: [JobsService], exports: [JobsService] })
 export class JobsModule {}

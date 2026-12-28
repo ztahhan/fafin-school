@@ -1,0 +1,25 @@
+/** مجموعة مقترحة تضيفها الإدارة بضغطة، متوقفة حتى تراجعها وتشغّلها. subject رمز المادة */
+type Row = { code: string; kind: 'BADGE' | 'MEDAL' | 'TROPHY' | 'ITEM'; tier?: 'GOLD' | 'SILVER' | 'BRONZE'; icon: string; rule: string; target: number; subject?: string; stage?: string; ar: [string, string]; en: [string, string] };
+export const SUGGESTED: Row[] = [
+  { code: 'JOIN_1', kind: 'BADGE', icon: 'balloon', rule: 'LESSONS_ATTENDED', target: 1, ar: ['أول حصة', 'حضر أول حصة له'], en: ['First class', 'Attended the first live class'] },
+  { code: 'JOIN_10', kind: 'BADGE', icon: 'calendar', rule: 'LESSONS_ATTENDED', target: 10, ar: ['مواظب', 'حضر عشر حصص'], en: ['Regular learner', 'Attended ten classes'] },
+  { code: 'JOIN_30', kind: 'BADGE', icon: 'heart', rule: 'LESSONS_ATTENDED', target: 30, ar: ['رفيق الحصص', 'حضر ثلاثين حصة'], en: ['Class companion', 'Attended thirty classes'] },
+  { code: 'LEARN_5', kind: 'MEDAL', tier: 'BRONZE', icon: 'book', rule: 'LESSONS_MASTERED', target: 5, ar: ['ميدالية التعلم البرونزية', 'أتقن خمسة دروس'], en: ['Bronze learning medal', 'Mastered five lessons'] },
+  { code: 'LEARN_20', kind: 'MEDAL', tier: 'SILVER', icon: 'book', rule: 'LESSONS_MASTERED', target: 20, ar: ['ميدالية التعلم الفضية', 'أتقن عشرين درساً'], en: ['Silver learning medal', 'Mastered twenty lessons'] },
+  { code: 'LEARN_50', kind: 'MEDAL', tier: 'GOLD', icon: 'book', rule: 'LESSONS_MASTERED', target: 50, ar: ['ميدالية التعلم الذهبية', 'أتقن خمسين درساً'], en: ['Gold learning medal', 'Mastered fifty lessons'] },
+  { code: 'ARABIC_10', kind: 'BADGE', icon: 'letter', rule: 'LESSONS_MASTERED', target: 10, subject: 'AR', ar: ['قارئ نجيب', 'أتقن عشرة دروس في العربية'], en: ['Bright reader', 'Mastered ten Arabic lessons'] },
+  { code: 'MATH_10', kind: 'BADGE', icon: 'abacus', rule: 'LESSONS_MASTERED', target: 10, subject: 'MATH', ar: ['بطل الأرقام', 'أتقن عشرة دروس في الرياضيات'], en: ['Number hero', 'Mastered ten math lessons'] },
+  { code: 'SCIENCE_10', kind: 'BADGE', icon: 'flask', rule: 'LESSONS_MASTERED', target: 10, subject: 'SCI', ar: ['عالم صغير', 'أتقن عشرة دروس في العلوم'], en: ['Young scientist', 'Mastered ten science lessons'] },
+  { code: 'QURAN_1', kind: 'BADGE', icon: 'quran', rule: 'QURAN_MEMORIZED', target: 1, ar: ['بداية الحفظ', 'أتم حفظ أول مقطع'], en: ['First memorization', 'Completed the first memorized passage'] },
+  { code: 'QURAN_10', kind: 'TROPHY', tier: 'GOLD', icon: 'quran', rule: 'QURAN_MEMORIZED', target: 10, ar: ['كأس الحفظ', 'أتم حفظ عشرة مقاطع'], en: ['Memorization trophy', 'Completed ten memorized passages'] },
+  { code: 'EXAM_1', kind: 'BADGE', icon: 'check', rule: 'EXAMS_PASSED', target: 1, ar: ['ناجح', 'نجح في أول اختبار'], en: ['Passed', 'Passed the first exam'] },
+  { code: 'EXAM_5', kind: 'TROPHY', tier: 'SILVER', icon: 'check', rule: 'EXAMS_PASSED', target: 5, ar: ['كأس الاختبارات', 'نجح في خمسة اختبارات'], en: ['Exam trophy', 'Passed five exams'] },
+  { code: 'HOMEWORK_10', kind: 'BADGE', icon: 'pencil', rule: 'HOMEWORK_DONE', target: 10, ar: ['منجز الواجبات', 'سلّم عشرة واجبات'], en: ['Homework finisher', 'Handed in ten assignments'] },
+  { code: 'CERT_1', kind: 'TROPHY', tier: 'BRONZE', icon: 'scroll', rule: 'CERTIFICATES', target: 1, ar: ['أول شهادة', 'حصل على أول شهادة'], en: ['First certificate', 'Earned the first certificate'] },
+  { code: 'ITEM_RABBIT', kind: 'ITEM', icon: 'rabbit', rule: 'POINTS', target: 50, stage: 'FOUNDATION', ar: ['الأرنب السريع', 'صديق جديد عند 50 نقطة'], en: ['Swift rabbit', 'A new friend at 50 points'] },
+  { code: 'ITEM_LION', kind: 'ITEM', icon: 'lion', rule: 'POINTS', target: 200, stage: 'FOUNDATION', ar: ['الأسد الشجاع', 'صديق جديد عند 200 نقطة'], en: ['Brave lion', 'A new friend at 200 points'] },
+  { code: 'ITEM_ROCKET', kind: 'ITEM', icon: 'rocket', rule: 'POINTS', target: 50, stage: 'DEVELOPMENT', ar: ['صاروخ المستكشف', 'أداة رحلة عند 50 نقطة'], en: ["Explorer's rocket", 'Travel gear at 50 points'] },
+  { code: 'ITEM_PLANET', kind: 'ITEM', icon: 'planet', rule: 'POINTS', target: 200, stage: 'DEVELOPMENT', ar: ['كوكب زحل', 'كوكب جديد عند 200 نقطة'], en: ['Planet Saturn', 'A new planet at 200 points'] },
+  { code: 'ITEM_COMPASS', kind: 'ITEM', icon: 'compass', rule: 'POINTS', target: 50, stage: 'MASTERY', ar: ['البوصلة', 'رمز الاتجاه الصحيح عند 50 نقطة'], en: ['Compass', 'A symbol of direction at 50 points'] },
+  { code: 'ITEM_CROWN', kind: 'ITEM', icon: 'crown', rule: 'POINTS', target: 200, stage: 'MASTERY', ar: ['تاج التميز', 'رمز التميز عند 200 نقطة'], en: ['Crown of excellence', 'A symbol of excellence at 200 points'] },
+];

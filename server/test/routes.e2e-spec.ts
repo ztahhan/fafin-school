@@ -8,7 +8,7 @@ import { resetDb } from './reset-db';
 const PUBLIC = [
   'GET /api/health', 'GET /api/app/config', 'GET /api/public/site', 'POST /api/public/inquiries', 'POST /api/public/applications', 'POST /api/public/zoom/webhook', 'GET /api/public/certificates/{serial}',
   'POST /api/auth/login', 'POST /api/auth/logout', 'POST /api/auth/mobile-login', 'POST /api/auth/teacher-mobile-login', 'POST /api/auth/app-login',
-  'POST /api/auth/forgot', 'POST /api/auth/reset', 'POST /api/auth/verify-email',
+  'POST /api/auth/forgot', 'POST /api/auth/reset', 'POST /api/auth/verify-email', 'POST /api/auth/invitation', 'POST /api/auth/invitation/accept',
 ];
 const NIL = '00000000-0000-4000-8000-000000000000';
 /** ما لا يجوز لولي أمر أن يصل إليه مهما كانت الصلاحيات الافتراضية */

@@ -74,7 +74,7 @@ describe('Lesson scheduling and Zoom management (e2e)', () => {
   it('lets a teacher schedule only their own subjects, levels and students', async () => {
     const r = await add(t1, { studentIds: [f.s1.id], title: 'مراجعة الكسور', description: 'تفاصيل' }).expect(201);
     solo = r.body.lesson;
-    expect(solo).toMatchObject({ kind: 'INDIVIDUAL', title: 'مراجعة الكسور', state: 'SCHEDULED', durationMinutes: 45, freeTime: true, status: 'SCHEDULED' });
+    expect(solo).toMatchObject({ kind: 'INDIVIDUAL', title: 'مراجعة الكسور', state: 'CONFIRMED', durationMinutes: 45, freeTime: true, status: 'SCHEDULED' });
     expect(solo.startsAt).toBe(zonedToUtc(toDateOnly(sun), '17:00', TZ).toISOString());
     await add(t1, { sectionSubjectId: f.ssAAr.id, startTime: '19:00' }).expect(403);
     await add(t1, { teacherId: f.teacher2.id, startTime: '19:00' }).expect(403);
@@ -190,7 +190,7 @@ describe('Lesson scheduling and Zoom management (e2e)', () => {
 
   // ---------------------------------------------------------------- التعديل والتأكيد
   it('confirms, edits, and reassigns to an assigned teacher only; the old teacher loses access', async () => {
-    expect((await t1.post(`/api/schedule/${solo.id}/confirm`).expect(200)).body.lesson.state).toBe('CONFIRMED');
+    // التأكيد تلقائي منذ الحجز
     await t1.post(`/api/schedule/${solo.id}/confirm`).expect(400);
     expect((await t1.patch(`/api/schedule/${solo.id}`, { title: 'عنوان جديد', room: 'أ1' }).expect(200)).body.lesson).toMatchObject({ title: 'عنوان جديد', room: 'أ1' });
     await t1.patch(`/api/schedule/${solo.id}`, { teacherId: f.teacher2.id }).expect(403);
@@ -308,11 +308,15 @@ describe('Lesson scheduling and Zoom management (e2e)', () => {
     expect(m.zoomId).toBe(id);
     expect(meetings.get(id)!.start_time).toBe(m.startsAt.toISOString().replace('.000Z', 'Z'));
     const same = { sectionSubjectId: f.ssBMath.id, date: plus(sun, 1), online: true };
-    expect((await add(t2, same).expect(201)).body.warnings[0]).toContain('مضيفي Zoom');
-    const r = (await add(t2, { ...same, confirm: true }).expect(201)).body;
+    // المعلم لا يتجاوز فحصاً إلزامياً، والإدارة تتجاوزه بتأكيد
+    expect((await add(t2, { ...same, confirm: true }).expect(400)).body.message).toContain('مضيفي Zoom');
+    const forced = { ...same, teacherId: f.teacher2.id };
+    expect((await add(admin, forced).expect(201)).body.warnings[0]).toContain('مضيفي Zoom');
+    const r = (await add(admin, { ...forced, confirm: true }).expect(201)).body;
     expect(r.zoomWarning).toContain('مشغولون');
     expect(r.lesson.zoom).toBe('ERROR');
-    expect(await prisma.notification.count({ where: { userId: f.admin2.id, type: 'ZOOM' } })).toBe(1);
+    // من حجز من الإدارة رأى السبب في الرد، فلا إشعار فوقه
+    expect(await prisma.notification.count({ where: { userId: f.admin2.id, type: 'ZOOM' } })).toBe(0);
     expect((await p2.get(`/api/schedule/${r.lesson.id}`).expect(200)).body).toMatchObject({ zoom: 'PENDING', zoomError: null });
     expect((await admin.get('/api/schedule/conflicts')).body.filter((c: any) => c.kind === 'ZOOM')).toHaveLength(1);
     const st = (await admin.get('/api/zoom').expect(200)).body;
@@ -337,6 +341,7 @@ describe('Lesson scheduling and Zoom management (e2e)', () => {
     oauthOk = true; down = true;
     const r = (await add(t1, { online: true, date: plus(sun, 3) }).expect(201)).body;
     expect(r.zoomWarning).toContain('تعذر');
+    expect(await prisma.notification.count({ where: { userId: f.admin2.id, type: 'ZOOM' } })).toBe(1);
     down = false;
     await prisma.scheduleSettings.upsert({ where: { id: 1 }, create: { zoomAheadHours: 336 }, update: { zoomAheadHours: 336 } });
     await prisma.scheduledLesson.updateMany({ where: { id: r.lesson.id }, data: { startsAt: new Date(Date.now() + 86_400_000), endsAt: new Date(Date.now() + 86_400_000 + 45 * 60_000) } });
@@ -400,7 +405,8 @@ describe('Lesson scheduling and Zoom management (e2e)', () => {
     expect(await titles()).toEqual(['حصة خلال يوم', 'حصة خلال 15 دقيقة']);
     expect(await prisma.notification.count({ where: { type: 'REMINDER', user: { username: 'parentb' }, body: { contains: localTime(new Date(start), 'Asia/Damascus').text } } })).toBe(0);
     // راحة أقل من المطلوب: تنبيه يحتاج إلى تأكيد
-    expect((await add(t1, { date: plus(sun, 5), startTime: '17:55', studentIds: [f.s2.id] }).expect(201)).body.warnings).toEqual(['راحة المعلم بين الحصتين أقل من 30 دقيقة']);
+    expect((await add(admin, { teacherId: f.teacher1.id, date: plus(sun, 5), startTime: '17:55', studentIds: [f.s2.id] }).expect(201)).body.warnings).toEqual(['راحة المعلم بين الحصتين أقل من 30 دقيقة']);
+    expect((await add(t1, { date: plus(sun, 5), startTime: '17:55', studentIds: [f.s2.id] }).expect(400)).body.message).toContain('راحة المعلم');
   });
 
   it('uses the configured joining window', async () => {

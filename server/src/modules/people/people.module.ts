@@ -2,7 +2,7 @@ import { Body, ConflictException, Controller, Delete, Get, HttpCode, Injectable,
 import { ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsDateString, IsEmail, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsIn, IsInt, IsNotEmpty, Max, Min, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
 import { ScopeService } from '../../core/scope.service';
@@ -10,8 +10,11 @@ import { CurrentUser, RequirePermissions, Roles } from '../../common/decorators'
 import type { AuthUser } from '../../common/auth-user';
 import { IsPhone, phoneSearch } from '../../common/phone';
 import { paginate, toDateOnly } from '../../common/utils';
+import { InvitationsService } from '../users/invitations.service';
 import { UsersService } from '../users/users.service';
 
+const STAGES = ['FOUNDATION', 'DEVELOPMENT', 'MASTERY'];
+const EMPLOYMENT = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TRIAL'];
 // ------------------------------------------------------------- DTOs
 class TeacherDto {
   @IsString() @IsNotEmpty({ message: 'اسم الأستاذ مطلوب' }) @MaxLength(150) fullName: string;
@@ -23,6 +26,15 @@ class TeacherDto {
   @IsOptional() @IsString() @MaxLength(100) specialization?: string;
   @IsOptional() @IsString() @MaxLength(100) qualification?: string;
   @IsOptional() @IsDateString() hireDate?: string;
+  @IsOptional() @IsIn(['ar', 'en']) language?: string;
+  /** دعوة بالبريد يختار فيها المعلم كلمة مروره */
+  @IsOptional() @IsBoolean() invite?: boolean;
+  @IsOptional() @IsArray() @ArrayMaxSize(40) @IsUUID('all', { each: true }) subjectIds?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(12) @IsString({ each: true }) @MaxLength(40, { each: true }) languages?: string[];
+  @IsOptional() @IsInt() @Min(0) @Max(60) experienceYears?: number;
+  @IsOptional() @IsIn(EMPLOYMENT) employmentStatus?: string;
+  @IsOptional() @IsString() @MaxLength(60) agreementRef?: string;
+  @IsOptional() @IsArray() @IsIn(STAGES, { each: true }) stages?: string[];
 }
 class UpdateTeacherDto {
   @IsOptional() @IsString() @MaxLength(150) fullName?: string;
@@ -32,11 +44,19 @@ class UpdateTeacherDto {
   @IsOptional() @IsString() @MaxLength(100) specialization?: string;
   @IsOptional() @IsString() @MaxLength(100) qualification?: string;
   @IsOptional() @IsDateString() hireDate?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(12) @IsString({ each: true }) @MaxLength(40, { each: true }) languages?: string[];
+  @IsOptional() @IsInt() @Min(0) @Max(60) experienceYears?: number;
+  @IsOptional() @IsIn(EMPLOYMENT) employmentStatus?: string;
+  @IsOptional() @IsString() @MaxLength(60) agreementRef?: string;
+  @IsOptional() @IsArray() @IsIn(STAGES, { each: true }) stages?: string[];
 }
 class ChildLink {
   @IsUUID() studentId: string;
   @IsOptional() @IsString() @MaxLength(30) relation?: string;
   @IsOptional() @IsBoolean() isPrimary?: boolean;
+  /** false: يبقى مرتبطاً ولا يرى شيئاً من بيانات الطالب */
+  @IsOptional() @IsBoolean() authorized?: boolean;
+  @IsOptional() @IsString() @MaxLength(300) authNote?: string;
 }
 class GuardianDto {
   @IsString() @IsNotEmpty({ message: 'اسم ولي الأمر مطلوب' }) @MaxLength(150) fullName: string;
@@ -47,6 +67,9 @@ class GuardianDto {
   @IsOptional() @IsString() @MaxLength(30) nationalId?: string;
   @IsOptional() @IsString() @MaxLength(100) occupation?: string;
   @IsOptional() @IsString() @MaxLength(300) address?: string;
+  @IsOptional() @IsString() @MaxLength(60) country?: string;
+  @IsOptional() @IsIn(['ar', 'en']) language?: string;
+  @IsOptional() @IsBoolean() invite?: boolean;
   @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => ChildLink) children?: ChildLink[];
 }
 class UpdateGuardianDto {
@@ -56,13 +79,15 @@ class UpdateGuardianDto {
   @IsOptional() @IsString() @MaxLength(30) nationalId?: string;
   @IsOptional() @IsString() @MaxLength(100) occupation?: string;
   @IsOptional() @IsString() @MaxLength(300) address?: string;
+  @IsOptional() @IsString() @MaxLength(60) country?: string;
+  @IsOptional() @IsIn(['ar', 'en']) language?: string;
 }
 
-const userSel = { select: { id: true, username: true, fullName: true, phone: true, email: true, isActive: true, lastLoginAt: true } } as const;
+const userSel = { select: { id: true, username: true, fullName: true, phone: true, email: true, isActive: true, lastLoginAt: true, language: true, pendingInvite: true } } as const;
 
 @Injectable()
 export class PeopleService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private users: UsersService, private scope: ScopeService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private users: UsersService, private scope: ScopeService, private invitations: InvitationsService) {}
 
   // ------------------------------------------------------- الأساتذة
   async teachers(q: { search?: string; archived?: string }) {
@@ -98,7 +123,7 @@ export class PeopleService {
   }
 
   async createTeacher(actor: AuthUser, dto: TeacherDto) {
-    return this.prisma.$transaction(async (tx) => {
+    const r = await this.prisma.$transaction(async (tx) => {
       if (dto.employeeNumber && (await tx.teacher.findUnique({ where: { employeeNumber: dto.employeeNumber } }))) {
         throw new ConflictException('الرقم الوظيفي مستخدم مسبقاً');
       }
@@ -110,11 +135,14 @@ export class PeopleService {
           specialization: dto.specialization,
           qualification: dto.qualification,
           hireDate: dto.hireDate ? toDateOnly(dto.hireDate) : null,
+          languages: dto.languages, experienceYears: dto.experienceYears, employmentStatus: dto.employmentStatus, agreementRef: dto.agreementRef || null, stages: dto.stages,
+          subjects: dto.subjectIds?.length ? { create: [...new Set(dto.subjectIds)].map((subjectId) => ({ subjectId })) } : undefined,
         },
       });
       await this.audit.log({ userId: actor.id, action: 'TEACHER_CREATED', entity: 'Teacher', entityId: teacher.id, details: { fullName: dto.fullName, username: user.username } }, tx);
       return { teacher, user, credentials: { username: user.username, tempPassword } };
     });
+    return { ...r, invitation: dto.invite ? await this.invitations.send(actor, r.user.id) : null };
   }
 
   async updateTeacher(actor: AuthUser, id: string, dto: UpdateTeacherDto) {
@@ -124,14 +152,22 @@ export class PeopleService {
       throw new ConflictException('الرقم الوظيفي مستخدم مسبقاً');
     }
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: t.userId }, data: { fullName: dto.fullName?.trim() || undefined, phone: dto.phone, email: dto.email } }),
+      this.prisma.user.update({ where: { id: t.userId }, data: await this.contact(t.userId, dto) }),
       this.prisma.teacher.update({
         where: { id },
-        data: { employeeNumber: dto.employeeNumber, specialization: dto.specialization, qualification: dto.qualification, hireDate: dto.hireDate ? toDateOnly(dto.hireDate) : dto.hireDate },
+        data: { languages: dto.languages, experienceYears: dto.experienceYears, employmentStatus: dto.employmentStatus, agreementRef: dto.agreementRef, stages: dto.stages, employeeNumber: dto.employeeNumber, specialization: dto.specialization, qualification: dto.qualification, hireDate: dto.hireDate ? toDateOnly(dto.hireDate) : dto.hireDate },
       }),
     ]);
     await this.audit.log({ userId: actor.id, action: 'TEACHER_UPDATED', entity: 'Teacher', entityId: id, details: { ...dto } });
     return this.teacher(id);
+  }
+
+  /** بريد جديد يحتاج إلى تأكيد جديد، ولا تعمل الدعوة المرسلة إلى القديم */
+  private async contact(userId: string, d: { fullName?: string; phone?: string; email?: string; language?: string }) {
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } }), email = d.email?.toLowerCase();
+    const changed = email !== undefined && email !== u.email?.toLowerCase();
+    if (changed) await this.prisma.invitation.updateMany({ where: { userId, acceptedAt: null, revokedAt: null }, data: { revokedAt: new Date() } });
+    return { fullName: d.fullName?.trim() || undefined, phone: d.phone, language: d.language, ...(changed ? { email: email || null, emailVerifiedAt: null } : {}) };
   }
 
   async archiveTeacher(actor: AuthUser, id: string, archive: boolean) {
@@ -139,7 +175,9 @@ export class PeopleService {
     if (!t) throw new NotFoundException('الأستاذ غير موجود');
     await this.prisma.$transaction([
       this.prisma.teacher.update({ where: { id }, data: { archivedAt: archive ? new Date() : null } }),
-      this.prisma.user.update({ where: { id: t.userId }, data: { isActive: !archive, ...(archive ? { tokenVersion: { increment: 1 } } : {}) } }),
+      this.prisma.user.update({ where: { id: t.userId }, data: archive ? { isActive: false, closedAt: new Date(), tokenVersion: { increment: 1 } } : { isActive: !(await this.prisma.user.findUniqueOrThrow({ where: { id: t.userId } })).pendingInvite, closedAt: null, suspendedAt: null, suspendReason: null } }),
+      this.prisma.userSession.updateMany({ where: archive ? { userId: t.userId, revokedAt: null } : { id: '' }, data: { revokedAt: new Date() } }),
+      this.prisma.invitation.updateMany({ where: archive ? { userId: t.userId, acceptedAt: null, revokedAt: null } : { id: '' }, data: { revokedAt: new Date() } }),
     ]);
     await this.audit.log({ userId: actor.id, action: archive ? 'TEACHER_ARCHIVED' : 'TEACHER_RESTORED', entity: 'Teacher', entityId: id });
     return { message: archive ? 'تمت أرشفة الأستاذ وإيقاف حسابه مع الاحتفاظ بكل بياناته' : 'تمت استعادة الأستاذ وتفعيل حسابه' };
@@ -192,7 +230,7 @@ export class PeopleService {
   }
 
   async createGuardian(actor: AuthUser, dto: GuardianDto) {
-    return this.prisma.$transaction(async (tx) => {
+    const r = await this.prisma.$transaction(async (tx) => {
       const { user, tempPassword } = await this.users.createAccount(tx, { ...dto, role: 'PARENT' });
       const g = await tx.guardian.create({
         data: {
@@ -200,34 +238,38 @@ export class PeopleService {
           nationalId: dto.nationalId,
           occupation: dto.occupation,
           address: dto.address,
+          country: dto.country,
           students: dto.children?.length
-            ? { create: dto.children.map((c) => ({ studentId: c.studentId, relation: c.relation ?? 'ولي أمر', isPrimary: c.isPrimary ?? false })) }
+            ? { create: dto.children.map((c) => ({ studentId: c.studentId, relation: c.relation ?? 'ولي أمر', isPrimary: c.isPrimary ?? false, authorized: c.authorized ?? true, authNote: c.authNote })) }
             : undefined,
         },
       });
       await this.audit.log({ userId: actor.id, action: 'GUARDIAN_CREATED', entity: 'Guardian', entityId: g.id, details: { fullName: dto.fullName, username: user.username, children: dto.children } }, tx);
       return { guardian: g, user, credentials: { username: user.username, tempPassword } };
     });
+    return { ...r, invitation: dto.invite ? await this.invitations.send(actor, r.user.id) : null };
   }
 
   async updateGuardian(actor: AuthUser, id: string, dto: UpdateGuardianDto) {
     const g = await this.prisma.guardian.findUnique({ where: { id } });
     if (!g) throw new NotFoundException('ولي الأمر غير موجود');
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: g.userId }, data: { fullName: dto.fullName?.trim() || undefined, phone: dto.phone, email: dto.email } }),
-      this.prisma.guardian.update({ where: { id }, data: { nationalId: dto.nationalId, occupation: dto.occupation, address: dto.address } }),
+      this.prisma.user.update({ where: { id: g.userId }, data: await this.contact(g.userId, dto) }),
+      this.prisma.guardian.update({ where: { id }, data: { nationalId: dto.nationalId, occupation: dto.occupation, address: dto.address, country: dto.country } }),
     ]);
     await this.audit.log({ userId: actor.id, action: 'GUARDIAN_UPDATED', entity: 'Guardian', entityId: id, details: { ...dto } });
     return this.guardian(id);
   }
 
   async linkChild(actor: AuthUser, guardianId: string, dto: ChildLink) {
+    const key = { studentId_guardianId: { studentId: dto.studentId, guardianId } };
+    const old = await this.prisma.studentGuardian.findUnique({ where: key, select: { relation: true, isPrimary: true, authorized: true, authNote: true } });
     const r = await this.prisma.studentGuardian.upsert({
-      where: { studentId_guardianId: { studentId: dto.studentId, guardianId } },
-      update: { relation: dto.relation, isPrimary: dto.isPrimary },
-      create: { studentId: dto.studentId, guardianId, relation: dto.relation ?? 'ولي أمر', isPrimary: dto.isPrimary ?? false },
+      where: key,
+      update: { relation: dto.relation, isPrimary: dto.isPrimary, authorized: dto.authorized, authNote: dto.authNote },
+      create: { studentId: dto.studentId, guardianId, relation: dto.relation ?? 'ولي أمر', isPrimary: dto.isPrimary ?? false, authorized: dto.authorized ?? true, authNote: dto.authNote },
     });
-    await this.audit.log({ userId: actor.id, action: 'GUARDIAN_LINKED', entity: 'Guardian', entityId: guardianId, details: { ...dto } });
+    await this.audit.log({ userId: actor.id, action: old ? 'GUARDIAN_LINK_CHANGED' : 'GUARDIAN_LINKED', entity: 'Guardian', entityId: guardianId, details: { studentId: dto.studentId }, before: old ?? undefined, after: { relation: r.relation, isPrimary: r.isPrimary, authorized: r.authorized, authNote: r.authNote } });
     return r;
   }
 
@@ -241,7 +283,7 @@ export class PeopleService {
   async myChildren(user: AuthUser) {
     const yearId = await this.scope.resolveYearId().catch(() => undefined);
     const rows = await this.prisma.studentGuardian.findMany({
-      where: { guardianId: user.guardianId, student: { status: { not: 'ARCHIVED' } } },
+      where: { guardianId: user.guardianId, authorized: true, student: { status: { not: 'ARCHIVED' } } },
       include: {
         student: {
           select: {

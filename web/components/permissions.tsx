@@ -3,7 +3,7 @@ import { tx, tr } from '@/lib/i18n';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
-import { ROLE_LABELS } from '@/lib/format';
+import { ADMIN_ROLE_LABELS, ROLE_LABELS } from '@/lib/format';
 import { useFeedback } from './feedback';
 import { Badge, Button, DataState, Modal, Select, Table, Td, Th } from './ui';
 
@@ -12,12 +12,23 @@ export interface PermDef {
   group: string;
   label: string;
   adminOnly: boolean;
+  /** لا يغيّرها إلا المدير الأعلى */
+  critical: boolean;
+  /** عند المستخدم الحالي، فلا يمنح أحد ما لا يملكه */
+  mine: boolean;
+  implies: string[];
 }
 export interface Catalog {
   permissions: PermDef[];
   roles: Record<string, string[]>;
+  adminRoles: Record<string, string[]>;
+  grantable: string[];
+  superAdmin: boolean;
   locked: string[];
 }
+
+/** هل يستطيع المستخدم الحالي تغيير هذه الصلاحية لحساب إداري؟ القرار النهائي للخادم */
+export const canChange = (cat: Catalog, p: PermDef, on: boolean) => cat.superAdmin || (!p.critical && (p.mine || on));
 
 export function groupPerms(perms: PermDef[]) {
   const m = new Map<string, PermDef[]>();
@@ -26,7 +37,7 @@ export function groupPerms(perms: PermDef[]) {
 }
 
 interface UserPerms {
-  user: { id: string; fullName: string; role: string };
+  user: { id: string; fullName: string; role: string; adminRole: string | null };
   rolePermissions: string[];
   overrides: { permission: string; granted: boolean }[];
   effective: string[];
@@ -62,7 +73,7 @@ export function UserPermissionsModal({ userId, onClose }: { userId: string; onCl
   };
 
   return (
-    <Modal open onClose={onClose} size="xl" title={q.data ? tx('صلاحيات {0} ({1})', q.data.user.fullName, ROLE_LABELS[q.data.user.role]) : tx('الصلاحيات')} footer={<><Button onClick={save} loading={saving}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
+    <Modal open onClose={onClose} size="xl" title={q.data ? tx('صلاحيات {0} ({1})', q.data.user.fullName, q.data.user.adminRole ? ADMIN_ROLE_LABELS[q.data.user.adminRole] : ROLE_LABELS[q.data.user.role]) : tx('الصلاحيات')} footer={<><Button onClick={save} loading={saving}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <DataState {...q}>
         {(u) => (
           <div className="max-h-[60vh] overflow-y-auto">
@@ -91,7 +102,7 @@ export function UserPermissionsModal({ userId, onClose }: { userId: string; onCl
                           <Td>{tr(p.label)} <span className="text-[11px] text-slate-400" dir="ltr">{p.key}</span></Td>
                           <Td>{fromRole ? <Badge color="green">{tx('نعم')}</Badge> : <Badge>{tx('لا')}</Badge>}</Td>
                           <Td>
-                            <Select className="w-32" value={v} onChange={(e) => setOv({ ...ov, [p.key]: e.target.value as '' | 'grant' | 'deny' })} options={[{ value: '', label: tx('افتراضي') }, { value: 'grant', label: tx('منح') }, { value: 'deny', label: tx('سحب') }]} />
+                            <Select className="w-32" value={v} disabled={u.user.role === 'ADMIN' && !!cat.data && !canChange(cat.data, p, eff)} onChange={(e) => setOv({ ...ov, [p.key]: e.target.value as '' | 'grant' | 'deny' })} options={[{ value: '', label: tx('افتراضي') }, { value: 'grant', label: tx('منح') }, { value: 'deny', label: tx('سحب') }]} />
                           </Td>
                           <Td>{eff ? <Badge color="green">{tx('مسموح')}</Badge> : <Badge color="red">{tx('ممنوع')}</Badge>}</Td>
                         </tr>

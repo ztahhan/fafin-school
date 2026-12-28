@@ -26,3 +26,7 @@ export function paginate(page?: number | string, pageSize?: number | string) {
 }
 
 export const DAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+/** حالات تعني أن الطالب حضر الحصة فعلاً. REVIEW ليست حضوراً ولا غياباً حتى تُراجع */
+export const ATTENDED = ['PRESENT', 'LATE', 'LEFT_EARLY'] as const;
+export const attended = (s: string) => (ATTENDED as readonly string[]).includes(s);

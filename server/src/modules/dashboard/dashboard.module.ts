@@ -56,6 +56,7 @@ export class DashboardService {
         ? this.prisma.gradeLevel.findMany({ orderBy: { number: 'asc' }, select: { name: true, stage: true, learningLevel: { select: { age: true } }, sections: { where: { yearId: year.id }, select: { _count: { select: { enrollments: { where: { student: { status: 'ACTIVE' } } } } } } } } })
         : [],
     ]);
+    const sees = (p: string) => user.permissions.includes(p);
     const pendingCount = await this.prisma.assessment.count({ where: { status: 'SUBMITTED' } });
     const unenrolled = year ? await this.prisma.student.count({ where: { status: 'ACTIVE', enrollments: { none: { yearId: year.id } } } }) : 0;
     // إجماليات التوزيع: المواد، المواد المقررة على المستويات بلا معلم، المعلمون بلا مواد
@@ -71,8 +72,8 @@ export class DashboardService {
       work,
       year,
       counts: { students, teachers, guardians, sections, subjects, sectionSubjects, uncovered, subjectsShort, teachersWithoutSubjects, pendingApprovals: pendingCount, todaySessions, todayAbsent, homeworkWeek, unenrolled },
-      pending,
-      recentAudit,
+      pending: sees('assessments.view') ? pending : [],
+      recentAudit: sees('audit.view') ? recentAudit : [],
       byGrade: byGrade.map((g) => ({ name: g.name, stage: g.stage, age: g.learningLevel?.age ?? null, students: g.sections.reduce((a, s) => a + s._count.enrollments, 0), sections: g.sections.length })),
     };
   }

@@ -15,6 +15,16 @@ datasource db {
 // الحسابات والصلاحيات
 // ---------------------------------------------------------------
 
+/// نوع الحساب الإداري. فارغ: مدير بصلاحيات دور الإدارة كما كان
+enum AdminRole {
+  SUPER
+  ADMIN
+  ACADEMIC
+  FINANCIAL
+  SUPPORT
+  HR
+}
+
 enum Role {
   ADMIN
   TEACHER
@@ -62,7 +72,65 @@ model User {
   lessonSeries        LessonSeries[]
   decidedLeaves       TeacherLeave[]
 
+  adminRole     AdminRole?
+  /// ينتظر قبول الدعوة: لا كلمة مرور له ولا دخول
+  pendingInvite Boolean       @default(false)
+  suspendedAt   DateTime?
+  suspendReason String?
+  /// أُغلق الحساب (غادر صاحبه) ويبقى سجله
+  closedAt      DateTime?
+  /// بعد محاولات دخول فاشلة كثيرة
+  lockedUntil   DateTime?
+  /// لغة رسائل البريد: ar أو en
+  language      String?
+  sessions      UserSession[]
+  invitations   Invitation[]
+
   @@index([role])
+}
+
+/// جلسة دخول واحدة على جهاز. الرموز القديمة بلا جلسة تبقى صالحة حتى تنتهي
+model UserSession {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client        String    @default("web")
+  userAgent     String?
+  ip            String?
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+  /// أُكدت كلمة المرور حديثاً: تُسمح العمليات الحساسة حتى هذا الوقت
+  elevatedUntil DateTime?
+  revokedAt     DateTime?
+
+  @@index([userId])
+  @@index([lastSeenAt])
+}
+
+/// دعوة لتفعيل حساب أنشأته الإدارة. لا يُحفظ من الرمز إلا بصمته
+model Invitation {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email       String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  createdById String?
+  /// سبب فشل الإرسال إن فشل
+  error       String?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// صلاحيات أنواع المدراء. بلا أسطر لنوع ما تُستعمل القائمة الافتراضية في الكود
+model AdminRolePermission {
+  adminRole  AdminRole
+  permission String
+
+  @@id([adminRole, permission])
 }
 
 /// الصلاحيات الافتراضية لكل دور (قابلة للتعديل من الإدارة)
@@ -92,6 +160,10 @@ model AuditLog {
   entityId  String?
   details   Json?
   ip        String?
+  before    Json?
+  after     Json?
+  /// رقم الطلب، ليُجمع ما سجّله طلب واحد
+  requestId String?
   createdAt DateTime @default(now())
 
   @@index([entity, entityId])
@@ -208,6 +280,7 @@ model Subject {
   skillAssessments SkillAssessment[]
   attempts         LearningAttempt[]
   bankQuestions    BankQuestion[]
+  designs          DesignTemplate[]
 }
 
 /// المعلمون المعتمدون لتدريس مادة (لا يُسند معلم لمادة في شعبة إلا إذا كان معتمداً لها)
@@ -218,6 +291,7 @@ model TeacherSubject {
   subjectId String
   subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
+  preferred Boolean  @default(false)
 
   @@unique([teacherId, subjectId])
   @@index([subjectId])
@@ -304,6 +378,20 @@ model Teacher {
   compensation     CompensationAgreement[]
   payrollItems     PayrollItem[]
   leaves           TeacherLeave[]
+  languages        String[]                @default([])
+  experienceYears  Int?
+  /// FULL_TIME أو PART_TIME أو CONTRACT أو TRIAL
+  employmentStatus String?
+  /// رقم العقد أو اتفاقية الأجر الورقية. المبالغ في CompensationAgreement
+  agreementRef     String?
+  /// حد التدريس بالدقائق. فارغ: بلا حد
+  maxDailyMinutes  Int?
+  maxWeeklyMinutes Int?
+  /// رموز المراحل التي يناسبها المعلم بديلاً. فارغة: كلها
+  stages           String[]                @default([])
+  canSubstitute    Boolean                 @default(true)
+  replacedFrom     LessonReplacement[]     @relation("ReplacedFrom")
+  replacedTo       LessonReplacement[]     @relation("ReplacedTo")
 }
 
 /// توزيع أستاذ على مادة في شعبة
@@ -325,6 +413,7 @@ model Guardian {
   nationalId    String?
   occupation    String?
   address       String?
+  country       String?
   createdAt     DateTime             @default(now())
   students      StudentGuardian[]
   referralCode  String?              @unique
@@ -393,6 +482,13 @@ model Student {
   examAttempts     ExamAttempt[]
   playPurchases    PlayPurchase[]
   lessons          LessonStudent[]
+  /// اختيار الإدارة لتصميم المكافآت بدل المجموعة المحسوبة من العمر
+  rewardStage      String?
+  lessonReports    LessonReport[]
+  creditBuckets    LessonCreditBucket[]
+  creditUses       LessonCreditUse[]
+  creditEntries    LessonCreditEntry[]
+  awards           StudentAward[]
 
   @@index([fullName])
   @@index([status])
@@ -405,6 +501,9 @@ model StudentGuardian {
   guardian   Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
   relation   String   @default("ولي أمر")
   isPrimary  Boolean  @default(false)
+  /// غير مصرّح له: يبقى الارتباط في السجل ولا يرى شيئاً من بيانات الطالب
+  authorized Boolean  @default(true)
+  authNote   String?
 
   @@id([studentId, guardianId])
 }
@@ -457,34 +556,34 @@ enum LessonStatus {
 /// حصة في تاريخ محدد. تتولد من الجدول الأسبوعي، ويمكن تأجيلها أو إلغاؤها أو إضافة حصة منفردة.
 /// منع التعارض بفهرسين جزئيين في الترحيل dated_lessons (section/teacher + date + periodNo للحصص غير الملغاة)
 model ScheduledLesson {
-  id               String          @id @default(uuid())
+  id               String              @id @default(uuid())
   yearId           String
-  year             AcademicYear    @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  year             AcademicYear        @relation(fields: [yearId], references: [id], onDelete: Cascade)
   sectionId        String
-  section          Section         @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  section          Section             @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   sectionSubjectId String
-  sectionSubject   SectionSubject  @relation(fields: [sectionSubjectId], references: [id], onDelete: Cascade)
+  sectionSubject   SectionSubject      @relation(fields: [sectionSubjectId], references: [id], onDelete: Cascade)
   teacherId        String
-  teacher          Teacher         @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  teacher          Teacher             @relation(fields: [teacherId], references: [id], onDelete: Cascade)
   /// null لحصة منفردة، أو لحصة حُذفت من الجدول الأسبوعي بعد انعقادها
   timetableEntryId String?
-  timetableEntry   TimetableEntry? @relation(fields: [timetableEntryId], references: [id], onDelete: SetNull)
+  timetableEntry   TimetableEntry?     @relation(fields: [timetableEntryId], references: [id], onDelete: SetNull)
   /// التاريخ بتوقيت المدرسة، ومعه رقم الحصة. و startsAt/endsAt هما الوقت الفعلي بتوقيت UTC
-  date             DateTime        @db.Date
+  date             DateTime            @db.Date
   periodNo         Int
   startsAt         DateTime
   endsAt           DateTime
   room             String?
-  status           LessonStatus    @default(SCHEDULED)
+  status           LessonStatus        @default(SCHEDULED)
   /// الموعد الأصلي في الجدول، وهو فارغ للحصة المنفردة
-  originalDate     DateTime?       @db.Date
+  originalDate     DateTime?           @db.Date
   originalPeriodNo Int?
   movedAt          DateTime?
   reason           String?
   changedById      String?
-  changedBy        User?           @relation(fields: [changedById], references: [id], onDelete: SetNull)
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
+  changedBy        User?               @relation(fields: [changedById], references: [id], onDelete: SetNull)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
   /// نسبة استحقاق المعلم إن حددتها الإدارة يدوياً (حصة جزئية أو غياب المعلم)، وإلا تُطبّق السياسة
   payPercent       Int?
   payNote          String?
@@ -493,21 +592,24 @@ model ScheduledLesson {
   remindedAt       DateTime?
   title            String?
   description      String?
-  kind             LessonKind      @default(CLASS)
+  kind             LessonKind          @default(CLASS)
   /// مباشرة عبر زوم، أو حصة بلا اجتماع
-  online           Boolean         @default(true)
+  online           Boolean             @default(true)
   confirmedAt      DateTime?
   /// الموعد قبل آخر تغيير
   previousStartsAt DateTime?
   /// عُدّل معلمها أو تفاصيلها يدوياً، فلا يعيدها الجدول الأسبوعي إلى أصلها
-  isPinned         Boolean         @default(false)
+  isPinned         Boolean             @default(false)
   createdById      String?
-  createdBy        User?           @relation("LessonCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy        User?               @relation("LessonCreator", fields: [createdById], references: [id], onDelete: SetNull)
   seriesId         String?
-  series           LessonSeries?   @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  series           LessonSeries?       @relation(fields: [seriesId], references: [id], onDelete: SetNull)
   /// سبب تعذر إنشاء اجتماع زوم، ويُمحى عند نجاحه
   zoomError        String?
   students         LessonStudent[]
+  replacements     LessonReplacement[]
+  reports          LessonReport[]
+  creditUses       LessonCreditUse[]
 
   @@unique([timetableEntryId, originalDate])
   @@index([seriesId, startsAt])
@@ -554,34 +656,43 @@ model LessonSeries {
 
 /// غياب أو ارتباط للمعلم. المعتمد فقط يمنع الحصص
 model TeacherLeave {
-  id          String   @id @default(uuid())
-  teacherId   String
-  teacher     Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
-  startsAt    DateTime
-  endsAt      DateTime
-  note        String?
-  status      String   @default("PENDING")
-  decidedById String?
-  decidedBy   User?    @relation(fields: [decidedById], references: [id], onDelete: SetNull)
-  createdAt   DateTime @default(now())
+  id           String              @id @default(uuid())
+  teacherId    String
+  teacher      Teacher             @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  startsAt     DateTime
+  endsAt       DateTime
+  note         String?
+  status       String              @default("PENDING")
+  decidedById  String?
+  decidedBy    User?               @relation(fields: [decidedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime            @default(now())
+  replacements LessonReplacement[]
 
   @@index([teacherId, startsAt])
 }
 
 /// إعدادات الحصص (صف واحد). بلا صف تُستعمل القيم الافتراضية نفسها
 model ScheduleSettings {
-  id             Int      @id @default(1)
-  joinBefore     Int      @default(15)
-  joinAfter      Int      @default(15)
+  id                  Int      @id @default(1)
+  joinBefore          Int      @default(15)
+  joinAfter           Int      @default(15)
   /// دقائق قبل الحصة
-  reminders      Int[]    @default([1440, 60, 15])
+  reminders           Int[]    @default([1440, 60, 15])
   /// أقل راحة بين حصتين للمعلم. صفر: بلا تنبيه
-  breakMinutes   Int      @default(0)
+  breakMinutes        Int      @default(0)
   /// كم ساعة قبل الحصة يُنشأ اجتماعها
-  zoomAheadHours Int      @default(48)
+  zoomAheadHours      Int      @default(48)
   /// الأحداث التي تُرسل لها إشعارات
-  events         String[] @default(["CREATED", "CONFIRMED", "MOVED", "CANCELLED", "TEACHER", "ZOOM_CHANGED"])
-  updatedAt      DateTime @updatedAt
+  events              String[] @default(["CREATED", "CONFIRMED", "MOVED", "CANCELLED", "TEACHER", "ZOOM_CHANGED"])
+  updatedAt           DateTime @updatedAt
+  /// OFF: يدوي، PROPOSE: يقترح وتقرر الإدارة، AUTO: يعيّن الأنسب ويبلّغ الإدارة
+  replacementMode     String   @default("PROPOSE")
+  /// ترتيب معايير المفاضلة بين البدلاء
+  replacementOrder    String[] @default(["SAME_LEVEL", "PREFERRED", "KNOWS_LEVEL", "LOW_LOAD"])
+  /// فحوص تمنع المعلم من الحفظ. الإدارة تتجاوزها بتأكيد مسجل
+  mandatoryChecks     String[] @default(["TEACHER_TIME", "STUDENT_TIME", "BREAK", "LOAD", "ZOOM", "CREDIT"])
+  /// لا حصة فردية أو جماعية لطالب بلا اشتراك فعّال
+  requireSubscription Boolean  @default(false)
 }
 
 /// وقت أسبوعي يناسب معلماً أو طالباً، بتوقيت من أدخله. من لا أوقات له فلا قيد عليه
@@ -729,16 +840,25 @@ enum AttendanceStatus {
   ABSENT
   LATE
   EXCUSED
+  LEFT_EARLY
+  /// يحتاج إلى مراجعة قبل اعتماده
+  REVIEW
 }
 
 model AttendanceRecord {
-  id        String            @id @default(uuid())
-  sessionId String
-  session   AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  studentId String
-  student   Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  status    AttendanceStatus
-  note      String?
+  id               String             @id @default(uuid())
+  sessionId        String
+  session          AttendanceSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  studentId        String
+  student          Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  status           AttendanceStatus
+  note             String?
+  /// من دخول زوم، دليل مساعد فقط
+  firstJoinAt      DateTime?
+  lastLeaveAt      DateTime?
+  connectedMinutes Int?
+  joinCount        Int?
+  changes          AttendanceChange[]
 
   /// يمنع تكرار تسجيل الطالب في الحصة نفسها
   @@unique([sessionId, studentId])
@@ -958,6 +1078,7 @@ model Attachment {
   recitation   RecitationSubmission?
   quranAudio   QuranAudio?
   bankQuestion BankQuestion?
+  designAsset  DesignAsset?
 }
 
 /// محتوى وسائط التعلم وتسجيلات التلاوة. يُحفظ في القاعدة لأن قرص الاستضافة المجانية يُمحى مع كل نشر
@@ -1550,6 +1671,16 @@ model Plan {
   playProductId String?        @unique
   subscriptions Subscription[]
   playPurchases PlayPurchase[]
+  /// عدد الحصص. فارغ: الباقة لا تعدّ الحصص
+  lessonCredits Int?
+  /// TOTAL: للاشتراك كله، MONTH: كل شهر
+  creditPeriod  String         @default("TOTAL")
+  /// أنواع الحصص التي تُحسب من الرصيد
+  creditKinds   String[]       @default(["INDIVIDUAL", "GROUP"])
+  /// قرارات الإدارة. ما لم يُحدد يذهب إلى قائمة القرارات ولا يُخمَّن
+  creditRules   Json?
+  /// متى بدأ عدّ حصص هذه الباقة. الاشتراكات الأقدم تُمنح رصيدها بقرار الإدارة
+  creditsSince  DateTime?
 }
 
 enum SubscriptionStatus {
@@ -1560,26 +1691,27 @@ enum SubscriptionStatus {
 
 /// الانتهاء يُحسب من endsOn ولا يُخزن حالة
 model Subscription {
-  id               String             @id @default(uuid())
+  id               String               @id @default(uuid())
   studentId        String
-  student          Student            @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  student          Student              @relation(fields: [studentId], references: [id], onDelete: Restrict)
   guardianId       String
-  guardian         Guardian           @relation(fields: [guardianId], references: [id], onDelete: Restrict)
+  guardian         Guardian             @relation(fields: [guardianId], references: [id], onDelete: Restrict)
   planId           String
-  plan             Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
+  plan             Plan                 @relation(fields: [planId], references: [id], onDelete: Restrict)
   priceMinor       Int
-  startsOn         DateTime           @db.Date
-  endsOn           DateTime           @db.Date
-  status           SubscriptionStatus @default(PENDING)
+  startsOn         DateTime             @db.Date
+  endsOn           DateTime             @db.Date
+  status           SubscriptionStatus   @default(PENDING)
   cancelledAt      DateTime?
   cancelReason     String?
-  renewedFromId    String?            @unique
-  renewedFrom      Subscription?      @relation("Renewal", fields: [renewedFromId], references: [id], onDelete: SetNull)
-  renewal          Subscription?      @relation("Renewal")
+  renewedFromId    String?              @unique
+  renewedFrom      Subscription?        @relation("Renewal", fields: [renewedFromId], references: [id], onDelete: SetNull)
+  renewal          Subscription?        @relation("Renewal")
   expiryNotifiedAt DateTime?
-  createdAt        DateTime           @default(now())
+  createdAt        DateTime             @default(now())
   invoices         Invoice[]
   playPurchase     PlayPurchase?
+  creditBuckets    LessonCreditBucket[]
 
   @@index([studentId])
   @@index([status, endsOn])
@@ -1862,6 +1994,17 @@ model CertificateTemplate {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   certificates   Certificate[]
+  category       String          @default("COURSE")
+  titleEn        String?
+  bodyEn         String?
+  courseEn       String?
+  signatoryEn    String?
+  /// AR أو EN أو BI
+  language       String          @default("AR")
+  /// تصاميم منشورة من الاستوديو، يُختار منها ما يناسب عمر الطالب
+  designIds      String[]        @default([])
+  /// قالب بالتصميم الجديد. القوالب السابقة تبقى على شكلها
+  usesDesign     Boolean         @default(false)
 }
 
 enum CertificateStatus {
@@ -1892,6 +2035,13 @@ model Certificate {
   replacesId     String?             @unique
   issuedById     String?
   createdAt      DateTime            @default(now())
+  /// نسخة ثابتة من التصميم والنصوص الإنجليزية وقت الإصدار
+  design         Json?
+  extra          Json?
+  stage          String?
+  /// REISSUE أو CORRECTION، على الشهادة البديلة
+  replaceKind    String?
+  replaceReason  String?
 
   @@index([studentId])
   @@index([templateId, studentId])
@@ -2217,4 +2367,239 @@ model DeletionRequest {
   createdAt   DateTime       @default(now())
 
   @@index([status])
+}
+
+// ---------------------------------------------------------------
+// بديل المعلم وتقارير الحصص
+// ---------------------------------------------------------------
+
+/// طلب بديل لحصة. السجل لا يُحذف، فيبقى المعلم الأصلي معروفاً
+model LessonReplacement {
+  id            String          @id @default(uuid())
+  lessonId      String
+  lesson        ScheduledLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  leaveId       String?
+  leave         TeacherLeave?   @relation(fields: [leaveId], references: [id], onDelete: SetNull)
+  fromTeacherId String
+  fromTeacher   Teacher         @relation("ReplacedFrom", fields: [fromTeacherId], references: [id], onDelete: Restrict)
+  toTeacherId   String?
+  toTeacher     Teacher?        @relation("ReplacedTo", fields: [toTeacherId], references: [id], onDelete: Restrict)
+  /// PENDING أو ASSIGNED أو DISMISSED أو EXPIRED
+  status        String          @default("PENDING")
+  reason        String
+  automatic     Boolean         @default(false)
+  /// ما رُجّح به البديل عند تعيينه
+  basis         Json?
+  requestedById String?
+  resolvedById  String?
+  createdAt     DateTime        @default(now())
+  resolvedAt    DateTime?
+
+  @@index([lessonId])
+  @@index([status, createdAt])
+}
+
+model LessonReport {
+  id            String          @id @default(uuid())
+  lessonId      String
+  lesson        ScheduledLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  studentId     String
+  student       Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  topics        String?
+  skills        String?
+  /// من 1 إلى 5
+  understanding Int?
+  strengths     String?
+  improvements  String?
+  homework      String?
+  nextSteps     String?
+  parentNote    String?
+  /// للمعلم كاتبها والإدارة فقط
+  privateNote   String?
+  publishedAt   DateTime?
+  authorId      String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@unique([lessonId, studentId])
+  @@index([studentId, publishedAt])
+}
+
+/// كل تصحيح لحالة حضور بعد حفظها
+model AttendanceChange {
+  id          String           @id @default(uuid())
+  recordId    String
+  record      AttendanceRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  fromStatus  AttendanceStatus
+  toStatus    AttendanceStatus
+  reason      String?
+  changedById String?
+  createdAt   DateTime         @default(now())
+
+  @@index([recordId])
+}
+
+// ---------------------------------------------------------------
+// رصيد الحصص
+// ---------------------------------------------------------------
+
+/// رصيد مدة واحدة من اشتراك: الاشتراك كله أو شهر منه
+model LessonCreditBucket {
+  id             String              @id @default(uuid())
+  subscriptionId String
+  subscription   Subscription        @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  studentId      String
+  student        Student             @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  startsOn       DateTime            @db.Date
+  endsOn         DateTime            @db.Date
+  granted        Int
+  balance        Int
+  closedAt       DateTime?
+  createdAt      DateTime            @default(now())
+  uses           LessonCreditUse[]
+  entries        LessonCreditEntry[]
+
+  @@unique([subscriptionId, startsOn])
+  @@index([studentId, endsOn])
+}
+
+/// حصة واحدة لطالب واحد لا تُحسب إلا مرة
+model LessonCreditUse {
+  id        String             @id @default(uuid())
+  lessonId  String
+  lesson    ScheduledLesson    @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  studentId String
+  student   Student            @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  bucketId  String
+  bucket    LessonCreditBucket @relation(fields: [bucketId], references: [id], onDelete: Restrict)
+  /// RESERVED أو CHARGED أو RELEASED أو REVIEW
+  state     String
+  /// سبب الحاجة إلى قرار، أو قرار الإدارة
+  note      String?
+  /// قرار الإدارة يدوياً، فلا يغيّره الحساب التلقائي ما لم يتغير الحضور
+  decided   String?
+  version   Int                @default(0)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@unique([lessonId, studentId])
+  @@index([state])
+}
+
+/// دفتر لا يُعدّل ولا يُحذف منه سطر
+model LessonCreditEntry {
+  id             String             @id @default(uuid())
+  seq            Int                @unique @default(autoincrement())
+  /// يمنع تكرار الحركة نفسها
+  key            String             @unique
+  bucketId       String
+  bucket         LessonCreditBucket @relation(fields: [bucketId], references: [id], onDelete: Restrict)
+  studentId      String
+  student        Student            @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  subscriptionId String
+  lessonId       String?
+  type           String
+  quantity       Int
+  balanceBefore  Int
+  balanceAfter   Int
+  reason         String?
+  actorId        String?
+  createdAt      DateTime           @default(now())
+
+  @@index([studentId, createdAt])
+  @@index([bucketId])
+}
+
+// ---------------------------------------------------------------
+// المكافآت والإنجازات والتصاميم
+// ---------------------------------------------------------------
+
+/// تصميم مكافأة أو شهادة من الاستوديو
+model DesignTemplate {
+  id          String   @id @default(uuid())
+  /// REWARD أو CERTIFICATE
+  kind        String
+  name        String
+  /// رمز المرحلة العمرية، وفارغ لكل الأعمار
+  stage       String?
+  subjectId   String?
+  subject     Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  design      Json
+  /// DRAFT أو PUBLISHED أو ARCHIVED
+  status      String   @default("DRAFT")
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([kind, status])
+}
+
+/// رسوم ترفعها الإدارة. الصورة نفسها في Attachment
+model DesignAsset {
+  id           String     @id @default(uuid())
+  name         String
+  attachmentId String     @unique
+  attachment   Attachment @relation(fields: [attachmentId], references: [id], onDelete: Restrict)
+  createdAt    DateTime   @default(now())
+}
+
+model Achievement {
+  id            String         @id @default(uuid())
+  /// رمز المقترح الجاهز، يمنع إضافته مرتين
+  code          String?        @unique
+  /// BADGE أو MEDAL أو TROPHY أو ITEM
+  kind          String
+  /// GOLD أو SILVER أو BRONZE للميداليات والكؤوس
+  tier          String?
+  nameAr        String
+  nameEn        String
+  descriptionAr String         @default("")
+  descriptionEn String         @default("")
+  icon          String         @default("star")
+  /// PARTICIPATION أو LEARNING
+  category      String
+  stage         String?
+  rule          String
+  /// العدد أو النسبة المطلوبة، والمادة أو المنهاج أو الاختبار أو المهارة
+  target        Int            @default(1)
+  subjectId     String?
+  curriculumId  String?
+  examId        String?
+  skill         Skill?
+  startsOn      DateTime?      @db.Date
+  endsOn        DateTime?      @db.Date
+  isActive      Boolean        @default(false)
+  needsApproval Boolean        @default(false)
+  maxAwards     Int            @default(1)
+  designIds     String[]       @default([])
+  sortOrder     Int            @default(0)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  awards        StudentAward[]
+}
+
+/// إنجاز ناله طالب بنسخة ثابتة من اسمه وتصميمه
+model StudentAward {
+  id            String      @id @default(uuid())
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Restrict)
+  studentId     String
+  student       Student     @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  /// المرة الأولى أو الثانية... للإنجاز المتكرر
+  seq           Int         @default(1)
+  /// PENDING أو GRANTED أو REVOKED أو REJECTED
+  status        String      @default("GRANTED")
+  stage         String
+  snapshot      Json
+  automatic     Boolean     @default(true)
+  note          String?
+  awardedById   String?
+  grantedAt     DateTime?
+  revokedAt     DateTime?
+  revokeReason  String?
+  createdAt     DateTime    @default(now())
+
+  @@unique([achievementId, studentId, seq])
+  @@index([studentId, status])
+  @@index([status, createdAt])
 }

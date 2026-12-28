@@ -527,7 +527,7 @@ export class LearningService {
       points: points._sum.points ?? 0,
       badges: badges.map((b) => b.code),
       homework: homework.map((h) => ({ id: h.id, title: h.title, subject: h.sectionSubject.subject.name, dueDate: h.dueDate, status: h.statuses[0]?.status ?? 'PENDING' })),
-      attendance: { present: att('PRESENT'), absent: att('ABSENT'), late: att('LATE'), excused: att('EXCUSED') },
+      attendance: { present: att('PRESENT'), absent: att('ABSENT'), late: att('LATE'), excused: att('EXCUSED'), leftEarly: att('LEFT_EARLY') },
       skills: skills.map((s) => ({ id: s.id, skill: s.skill, subject: s.subject.name, percent: s.percent })),
       quran: {
         memorized: memorized.map((m) => ({ surah: m.surah.name, fromAyah: m.fromAyah, toAyah: m.toAyah })),
@@ -544,7 +544,7 @@ export class LearningService {
 export class LearningController {
   constructor(private s: LearningService) {}
 
-  @Get('group') @Roles('ADMIN', 'TEACHER') group(@CurrentUser() u: AuthUser, @Query() q: GroupQuery) { return this.s.group(u, q); }
+  @Get('group') @Roles('ADMIN', 'TEACHER') @RequirePermissions('learning.view') group(@CurrentUser() u: AuthUser, @Query() q: GroupQuery) { return this.s.group(u, q); }
   @Get('students/:id') overview(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.overview(u, id); }
   @Get('students/:id/weekly') weekly(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Query() q: WeekQuery) { return this.s.weekly(u, id, q.from); }
   @Get('students/:id/levels') levels(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.levelHistory(u, id); }

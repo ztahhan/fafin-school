@@ -224,7 +224,7 @@ export class AssessmentsService {
     if (scored < students) throw new BadRequestException(`لم تُدخل علامات ${students - scored} طالب. أدخل العلامة أو حدد "غائب" لكل طالب`);
     await this.prisma.assessment.update({ where: { id }, data: { status: 'SUBMITTED', submittedAt: new Date(), reviewNote: null } });
     await this.audit.log({ userId: user.id, action: 'ASSESSMENT_SUBMITTED', entity: 'Assessment', entityId: id });
-    await this.notify.notify(await this.notify.adminUserIds(), {
+    await this.notify.notify(await this.notify.adminUserIds('grades.approve'), {
       type: 'GRADES_PENDING',
       title: 'علامات بانتظار الاعتماد',
       body: `${a.title} - ${a.sectionSubject.subject.name}`,

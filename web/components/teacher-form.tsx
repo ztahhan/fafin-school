@@ -1,11 +1,14 @@
 'use client';
-import { tx } from '@/lib/i18n';
 import { useState } from 'react';
+import { tx } from '@/lib/i18n';
 import { api } from '@/lib/api';
-import { useFeedback } from './feedback';
+import { EMPLOYMENT_LABELS, STAGE_LABELS } from '@/lib/format';
+import { useApi } from '@/lib/hooks';
+import { useAction } from './learning/action';
 import { CredentialsModal } from './credentials';
 import { PhoneInput } from './phone';
-import { inputCls, Button, Field, Input, Modal } from './ui';
+import { FirstLogin, LANGUAGE_OPTIONS, Sent } from './users';
+import { Button, Checkbox, Field, Input, inputCls, Modal, Select } from './ui';
 
 export interface TeacherRow {
   id: string;
@@ -14,81 +17,64 @@ export interface TeacherRow {
   qualification: string | null;
   hireDate: string | null;
   archivedAt: string | null;
-  user: { id: string; username: string; fullName: string; phone: string | null; email: string | null; isActive: boolean; lastLoginAt: string | null };
+  languages: string[]; experienceYears: number | null; employmentStatus: string | null; agreementRef: string | null; stages: string[];
+  user: { id: string; username: string; fullName: string; phone: string | null; email: string | null; isActive: boolean; pendingInvite?: boolean; language?: string | null; lastLoginAt: string | null };
   assignments: { id: string; sectionSubject: { subject: { name: string }; section: { name: string; gradeLevel: { name: string } } } }[];
 }
+const toggle = (list: string[], v: string, on: boolean) => (on ? [...list, v] : list.filter((x) => x !== v));
 
 export function TeacherForm({ initial, onClose, onSaved }: { initial?: TeacherRow | null; onClose: () => void; onSaved: () => void }) {
-  const fb = useFeedback();
+  const a = useAction(), u = initial?.user;
+  const subjects = useApi<{ id: string; name: string }[]>(initial ? null : '/subjects');
   const [f, setF] = useState({
-    fullName: initial?.user.fullName ?? '',
-    username: '',
-    phone: initial?.user.phone ?? '',
-    email: initial?.user.email ?? '',
-    employeeNumber: initial?.employeeNumber ?? '',
-    specialization: initial?.specialization ?? '',
-    qualification: initial?.qualification ?? '',
-    hireDate: initial?.hireDate?.slice(0, 10) ?? '',
+    fullName: u?.fullName ?? '', username: '', phone: u?.phone ?? '', email: u?.email ?? '',
+    employeeNumber: initial?.employeeNumber ?? '', specialization: initial?.specialization ?? '', qualification: initial?.qualification ?? '', hireDate: initial?.hireDate?.slice(0, 10) ?? '',
+    employmentStatus: initial?.employmentStatus ?? '', agreementRef: initial?.agreementRef ?? '',
   });
-  const [creds, setCreds] = useState<{ username: string; tempPassword?: string } | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [years, setYears] = useState(initial?.experienceYears?.toString() ?? ''), [langs, setLangs] = useState((initial?.languages ?? []).join('، ')), [stages, setStages] = useState(initial?.stages ?? []), [subjectIds, setSubjects] = useState<string[]>([]), [language, setLanguage] = useState('ar');
+  const [invite, setInvite] = useState(false), [saving, setSaving] = useState(false), [creds, setCreds] = useState<{ username: string; tempPassword?: string } | null>(null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const save = async () => {
-    if (!f.fullName.trim()) return fb.error(new Error(tx('يرجى تعبئة الحقول الإلزامية')));
+    if (!f.fullName.trim()) return a.error(new Error(tx('يرجى تعبئة الحقول الإلزامية')));
     setSaving(true);
     try {
       // في التعديل يُرسل الحقل الممسوح فارغاً حتى يُمسح فعلاً
       const body: Record<string, unknown> = Object.fromEntries(Object.entries(f).filter(([, v]) => initial || v !== '').map(([k, v]) => [k, v || null]));
+      Object.assign(body, { stages, languages: [...new Set(langs.split(/[،,]/).map((x) => x.trim()).filter(Boolean))], ...(years !== '' || initial ? { experienceYears: years === '' ? null : Number(years) } : {}) });
       if (initial) {
         delete body.username;
         await api.patch(`/teachers/${initial.id}`, body);
-        fb.success(tx('تم حفظ بيانات الأستاذ'));
-        onSaved();
-        onClose();
+        a.success(tx('تم حفظ بيانات الأستاذ')); onSaved(); onClose();
       } else {
-        const r = await api.post<{ credentials: { username: string; tempPassword?: string } }>('/teachers', body);
-        fb.success(tx('تمت إضافة الأستاذ وإنشاء حسابه'));
+        const r = await api.post<{ credentials: { username: string; tempPassword?: string }; invitation: Sent }>('/teachers', { ...body, subjectIds, language, invite });
         onSaved();
-        setCreds(r.credentials);
+        if (r.invitation) { if (r.invitation.sent) a.success(r.invitation.message); else a.error(new Error(r.invitation.message)); onClose(); }
+        else { a.success(tx('تمت إضافة الأستاذ وإنشاء حسابه')); setCreds(r.credentials); }
       }
-    } catch (e) {
-      fb.error(e);
-    } finally {
-      setSaving(false);
-    }
+    } catch (e) { a.error(e); } finally { setSaving(false); }
   };
   if (creds) return <CredentialsModal creds={creds} onClose={onClose} />;
   return (
-    <Modal open onClose={onClose} title={initial ? tx('تعديل بيانات الأستاذ') : tx('إضافة أستاذ')} size="lg" footer={<><Button onClick={save} loading={saving}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
+    <Modal open onClose={onClose} title={initial ? tx('تعديل بيانات الأستاذ') : tx('إضافة أستاذ')} size="lg" footer={<><Button onClick={save} loading={saving} disabled={!initial && invite && !f.email}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={tx('الاسم الكامل')} required>
-          <Input value={f.fullName} onChange={set('fullName')} />
-        </Field>
-        {!initial && (
-          <Field label={tx('اسم المستخدم')} hint={tx('أحرف لاتينية/أرقام. يُولّد تلقائياً إن تُرك فارغاً')}>
-            <Input value={f.username} onChange={set('username')} dir="ltr" />
-          </Field>
-        )}
-        <Field label={tx('الاختصاص')}>
-          <Input value={f.specialization} onChange={set('specialization')} />
-        </Field>
-        <Field label={tx('المؤهل العلمي')}>
-          <Input value={f.qualification} onChange={set('qualification')} />
-        </Field>
-        <Field label={tx('الرقم الوظيفي')}>
-          <Input value={f.employeeNumber} onChange={set('employeeNumber')} dir="ltr" />
-        </Field>
-        <Field label={tx('تاريخ التعيين')}>
-          <Input type="date" value={f.hireDate} onChange={set('hireDate')} />
-        </Field>
-        <Field label={tx('الهاتف')}>
-          <PhoneInput value={f.phone} onChange={(phone) => setF({ ...f, phone })} className={inputCls} />
-        </Field>
-        <Field label={tx('البريد الإلكتروني')}>
-          <Input type="email" value={f.email} onChange={set('email')} dir="ltr" />
-        </Field>
+        <Field label={tx('الاسم الكامل')} required><Input value={f.fullName} onChange={set('fullName')} /></Field>
+        {!initial && <Field label={tx('اسم المستخدم')} hint={tx('أحرف لاتينية/أرقام. يُولّد تلقائياً إن تُرك فارغاً')}><Input value={f.username} onChange={set('username')} dir="ltr" /></Field>}
+        <Field label={tx('البريد الإلكتروني')} required={!initial && invite}><Input type="email" value={f.email} onChange={set('email')} dir="ltr" /></Field>
+        <Field label={tx('الهاتف')}><PhoneInput value={f.phone} onChange={(phone) => setF({ ...f, phone })} className={inputCls} /></Field>
+        <Field label={tx('المؤهل العلمي')}><Input value={f.qualification} onChange={set('qualification')} /></Field>
+        <Field label={tx('الاختصاص')}><Input value={f.specialization} onChange={set('specialization')} /></Field>
+        <Field label={tx('سنوات الخبرة')}><Input type="number" min={0} max={60} value={years} onChange={(e) => setYears(e.target.value)} /></Field>
+        <Field label={tx('اللغات التي يدرّس بها')} hint={tx('افصل بينها بفاصلة')}><Input value={langs} onChange={(e) => setLangs(e.target.value)} placeholder={tx('العربية، الإنجليزية')} /></Field>
+        <div className="sm:col-span-2"><span className="mb-1 block text-sm font-medium text-slate-700">{tx('الأعمار التي يدرّسها')}</span><div className="flex flex-wrap gap-x-5 gap-y-2">{Object.entries(STAGE_LABELS).map(([k, l]) => <Checkbox key={k} label={l} checked={stages.includes(k)} onChange={(on) => setStages(toggle(stages, k, on))} />)}</div></div>
+        {!initial && !!subjects.data?.length && <div className="sm:col-span-2"><span className="mb-1 block text-sm font-medium text-slate-700">{tx('المواد التي يدرّسها')}</span><div className="flex flex-wrap gap-x-5 gap-y-2">{subjects.data.map((s) => <Checkbox key={s.id} label={s.name} checked={subjectIds.includes(s.id)} onChange={(on) => setSubjects(toggle(subjectIds, s.id, on))} />)}</div></div>}
+        <Field label={tx('نوع العمل')}><Select value={f.employmentStatus} onChange={set('employmentStatus')} placeholder={tx('غير محدد')} options={Object.entries(EMPLOYMENT_LABELS).map(([value, label]) => ({ value, label }))} /></Field>
+        <Field label={tx('مرجع اتفاق الأجر')} hint={tx('رقم العقد أو الملف. الأجر نفسه يُضبط في صفحة الرواتب')}><Input maxLength={60} value={f.agreementRef} onChange={set('agreementRef')} /></Field>
+        <Field label={tx('الرقم الوظيفي')}><Input value={f.employeeNumber} onChange={set('employeeNumber')} dir="ltr" /></Field>
+        <Field label={tx('تاريخ التعيين')}><Input type="date" value={f.hireDate} onChange={set('hireDate')} /></Field>
+        {!initial && <Field label={tx('لغة التواصل')}><Select value={language} onChange={(e) => setLanguage(e.target.value)} options={LANGUAGE_OPTIONS} /></Field>}
+        {!initial && <FirstLogin invite={invite} onChange={setInvite} />}
       </div>
+      {!initial && <p className="mt-3 text-xs text-slate-500">{tx('أوقات الدوام وحدود الحصص تُضبط من ملف المعلم بعد إنشائه.')}</p>}
     </Modal>
   );
 }
-

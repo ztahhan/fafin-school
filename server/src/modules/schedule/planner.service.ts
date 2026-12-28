@@ -11,7 +11,9 @@ import { localTime, schoolTz, zonedToUtc } from '../../common/timezone';
 import { toDateOnly } from '../../common/utils';
 import { ZoomService } from '../zoom/zoom.module';
 import { include, iso, Lesson, ScheduleService, Span, studentsOf, Tx, Who } from './schedule.service';
-import { scheduleSettings } from './settings';
+import { CancelBy, CreditsService } from '../credits/credits.service';
+import { ReplacementService } from './replacement.service';
+import { scheduleSettings, Warning } from './settings';
 
 const DAY = 86_400_000, MIN = 60_000;
 const MAX_OCCURRENCES = 200;
@@ -27,7 +29,7 @@ interface Occurrence extends Span { date: string; startTime: string; issues: str
 /** الحصص بوقت حر والسلاسل المتكررة والغياب والتعارضات. القواعد المشتركة (التعارض والإشعار) في ScheduleService */
 @Injectable()
 export class PlannerService {
-  constructor(private prisma: PrismaService, private s: ScheduleService, private scope: ScopeService, private audit: AuditService, private notify: NotifyService, private zoom: ZoomService) {}
+  constructor(private prisma: PrismaService, private s: ScheduleService, private scope: ScopeService, private audit: AuditService, private notify: NotifyService, private zoom: ZoomService, private credits: CreditsService, private replacements: ReplacementService) {}
 
   // ------------------------------------------------------------ المواعيد
   /** تواريخ التكرار بتقويم المنطقة الزمنية المختارة. الأسبوع يبدأ الأحد */
@@ -59,7 +61,8 @@ export class PlannerService {
   }
 
   /** يملأ issues و warnings لكل موعد. يُستدعى مرة للعرض ومرة داخل القفل قبل الحفظ */
-  private async examine(tx: Tx, who: Who, list: Occurrence[], o: { except?: string[]; online?: boolean; warn?: boolean } = {}) {
+  private async examine(tx: Tx, who: Who, list: Occurrence[], o: { except?: string[]; online?: boolean; warn?: boolean; credit?: string[] | null; user?: AuthUser } = {}) {
+    const must = o.user && o.user.role !== 'ADMIN' ? (await scheduleSettings(this.prisma)).mandatoryChecks : [];
     const year = await tx.academicYear.findUniqueOrThrow({ where: { id: who.yearId } }), now = new Date();
     const clashes = await this.s.clashes(tx, who, list, o.except);
     const warnings = o.warn ? await this.s.warnings(who, list, o) : [];
@@ -71,7 +74,10 @@ export class PlannerService {
       const next = sorted[sorted.indexOf(x) + 1];
       if (next && next.startsAt < x.endsAt) x.issues.push('يتداخل مع الحصة التالية في السلسلة نفسها');
       x.issues.push(...new Set(clashes[i].map((c) => c.message)));
-      x.warnings = warnings[i] ?? [];
+      const notes = warnings[i] ?? [];
+      // ما تفرضه الإدارة يمنع المعلم، وما بقي تنبيه يؤكده
+      x.issues.push(...notes.filter((w) => must.includes(w.code)).map((w) => w.message));
+      x.warnings = notes.filter((w) => !must.includes(w.code)).map((w) => w.message);
     });
     return list;
   }
@@ -113,20 +119,20 @@ export class PlannerService {
   async check(user: AuthUser, d: Plan) {
     const { who } = await this.who(user, d);
     await this.s.sync();
-    return { occurrences: await this.examine(this.prisma, who, this.occurrences(d).list, { online: d.online ?? true, warn: true }) };
+    return { occurrences: await this.examine(this.prisma, who, this.occurrences(d).list, { online: d.online ?? true, warn: true, credit: who.students, user }) };
   }
 
   async create(user: AuthUser, d: Plan) {
     const { ss, who } = await this.who(user, d), online = d.online ?? true;
     await this.s.sync();
-    const first = await this.examine(this.prisma, who, this.occurrences(d).list, { online, warn: true });
+    const first = await this.examine(this.prisma, who, this.occurrences(d).list, { online, warn: true, credit: who.students, user });
     const stop = this.stop(first, !!d.repeat, d.confirm);
     if (stop) return stop;
 
     const { tz, list } = this.occurrences(d), kind = this.kind(who.students);
     const ids = await this.s.locked(async (tx) => {
       // الفحص الحاسم هنا: ما حُجز بين الفحص الأول والقفل يظهر الآن
-      const bad = (await this.examine(tx, who, list)).find((x) => x.issues.length);
+      const bad = (await this.examine(tx, who, list, { online, warn: true, user })).find((x) => x.issues.length);
       if (bad) throw new ConflictException(bad.issues[0]);
       const series = d.repeat && (await tx.lessonSeries.create({
         data: { frequency: d.repeat.frequency, interval: d.repeat.interval ?? 1, weekdays: d.repeat.weekdays ?? [], startDate: toDateOnly(d.date), until: d.repeat.until ? toDateOnly(d.repeat.until) : null, count: d.repeat.count ?? null, startTime: d.startTime, durationMinutes: d.durationMinutes, timezone: tz, createdById: user.id },
@@ -139,11 +145,12 @@ export class PlannerService {
           id: randomUUID(), yearId: who.yearId, sectionId: who.sectionId, sectionSubjectId: ss.id, teacherId: who.teacherId, date, periodNo: await next(date), startsAt: x.startsAt, endsAt: x.endsAt,
           room: d.room || null, title: d.title || null, description: d.description || null, kind, online, seriesId: series ? series.id : null, createdById: user.id, changedById: user.id,
           // الإشعار بالحصة يكفي الآن، فلا يلحقه تذكير حلّ وقته قبل إنشائها
-          remindedAt: now,
+          remindedAt: now, confirmedAt: now,
         });
       }
       await tx.scheduledLesson.createMany({ data: rows });
       if (who.students) await tx.lessonStudent.createMany({ data: rows.flatMap((r) => who.students!.map((studentId) => ({ lessonId: r.id!, studentId }))) });
+      await this.credits.reserve(tx, rows.map((r) => ({ id: r.id!, date: r.date as Date, kind })), who.students, user.id);
       return rows.map((r) => r.id!);
     });
 
@@ -215,19 +222,20 @@ export class PlannerService {
     if (moves.every((p) => +p.to.startsAt === +p.x.startsAt && +p.to.endsAt === +p.x.endsAt)) throw new BadRequestException('هذا هو موعد الحصة الحالي');
     const except = moves.map((p) => p.x.id);
     const examine = async (tx: Tx, list: typeof moves, warn: boolean) => {
-      for (const g of this.groups(list, (p) => ({ ...p.x, students: studentsOf(p.x) }))) await this.examine(tx, g.who, g.rows.map((p) => p.to), { except, online: l.online, warn });
+      for (const g of this.groups(list, (p) => ({ ...p.x, students: studentsOf(p.x) }))) await this.examine(tx, g.who, g.rows.map((p) => p.to), { except, online: l.online, warn, user });
       return list.map((p) => p.to);
     };
     const stop = this.stop(await examine(this.prisma, moves, true), many, d.confirm);
     if (stop) return stop;
     const changed = await this.s.locked(async (tx) => {
-      const fresh = plan(), bad = (await examine(tx, fresh, false)).find((x) => x.issues.length);
+      const fresh = plan(), bad = (await examine(tx, fresh, user.role !== 'ADMIN')).find((x) => x.issues.length);
       if (bad) throw new ConflictException(bad.issues[0]);
       const next = this.periods(tx), now = new Date(), out: Lesson[] = [];
       for (const { x, to } of fresh) {
         const date = toDateOnly(localTime(to.startsAt, schoolTz()).date), same = +date === +x.date && x.periodNo > 100;
-        out.push(await this.s.write(tx, x.id, x.updatedAt, { date, periodNo: same ? x.periodNo : await next(date), startsAt: to.startsAt, endsAt: to.endsAt, movedAt: now, previousStartsAt: x.startsAt, confirmedAt: null, reason: d.reason || null, changedById: user.id, remindedAt: now }));
+        out.push(await this.s.write(tx, x.id, x.updatedAt, { date, periodNo: same ? x.periodNo : await next(date), startsAt: to.startsAt, endsAt: to.endsAt, movedAt: now, previousStartsAt: x.startsAt, confirmedAt: now, reason: d.reason || null, changedById: user.id, remindedAt: now }));
       }
+      await this.credits.mark(tx, out.map((x) => x.id), 'RESCHEDULED', user.id);
       return out;
     });
     await this.zoom.reschedule(changed.map((x) => x.id));
@@ -237,12 +245,15 @@ export class PlannerService {
     return { message: many ? `تغيّر موعد الحصص، وعددها ${changed.length}` : 'تم تغيير موعد الحصة وإشعار أولياء الأمور', count: changed.length, lesson: this.s.view(user, r) };
   }
 
-  async cancel(user: AuthUser, id: string, reason: string, scope: Scope) {
+  async cancel(user: AuthUser, id: string, reason: string, scope: Scope, by?: CancelBy) {
     const { l, all } = await this.targets(user, id, scope);
     const ids = all.map((x) => x.id);
-    await this.s.locked((tx) => tx.scheduledLesson.updateMany({ where: { id: { in: ids }, status: 'SCHEDULED', startsAt: { gt: new Date() } }, data: { status: 'CANCELLED', reason, changedById: user.id } }));
+    await this.s.locked(async (tx) => {
+      await this.credits.cancelled(tx, all, by, user.id);
+      await tx.scheduledLesson.updateMany({ where: { id: { in: ids }, status: 'SCHEDULED', startsAt: { gt: new Date() } }, data: { status: 'CANCELLED', reason, changedById: user.id } });
+    });
     await this.zoom.release(ids);
-    await this.audit.log({ userId: user.id, action: 'LESSON_CANCELLED', entity: 'ScheduledLesson', entityId: id, details: { subject: l.sectionSubject.subject.name, startsAt: l.startsAt, reason, count: ids.length } });
+    await this.audit.log({ userId: user.id, action: 'LESSON_CANCELLED', entity: 'ScheduledLesson', entityId: id, details: { subject: l.sectionSubject.subject.name, startsAt: l.startsAt, reason, requestedBy: by, count: ids.length } });
     await this.s.tell(user, l, 'CANCELLED', 'أُلغيت حصص متكررة', (t) => `${this.s.name(l)} — عدد الحصص ${ids.length}، من ${t(all[0].startsAt)} إلى ${t(all[all.length - 1].startsAt)}`);
     return { message: `أُلغيت الحصص، وعددها ${ids.length}`, count: ids.length, lesson: this.s.view(user, await this.find(id)) };
   }
@@ -267,11 +278,10 @@ export class PlannerService {
     if (people && l.timetableEntryId && students) throw new BadRequestException('حصة الجدول الأسبوعي لكل طلاب المستوى. أضف حصة للطلاب المختارين بدلاً منها');
     const ids = all.map((x) => x.id), groups = teacher || people ? this.groups(all, (x) => ({ ...x, teacherId: teacher ?? x.teacherId, students: people ? students : studentsOf(x) })) : [];
     await this.s.sync();
-    if (!d.confirm) {
-      const warnings = new Set<string>();
-      for (const g of groups) (await this.s.warnings(g.who, g.rows, { except: ids })).flat().forEach((w) => warnings.add(w));
-      if (warnings.size) return { needsConfirm: true, warnings: [...warnings] };
-    }
+    const had = studentsOf(l) ?? [], notes: Warning[] = [];
+    for (const g of groups) notes.push(...(await this.s.warnings(g.who, g.rows, { except: ids, credit: people && students ? students.filter((x) => !had.includes(x)) : null })).flat());
+    const stop = await this.s.gate(user, notes, d.confirm);
+    if (stop) return stop;
     await this.s.locked(async (tx) => {
       for (const g of groups) {
         const [clash] = (await this.s.clashes(tx, g.who, g.rows, ids)).flat();
@@ -280,12 +290,14 @@ export class PlannerService {
       for (const x of all)
         await this.s.write(tx, x.id, x.updatedAt, {
           title: d.title === undefined ? undefined : d.title || null, description: d.description === undefined ? undefined : d.description || null, room: d.room === undefined ? undefined : d.room || null,
-          online: d.online, teacherId: teacher, kind: people ? this.kind(students) : undefined, changedById: user.id, isPinned: x.timetableEntryId ? true : undefined, confirmedAt: teacher ? null : undefined,
+          online: d.online, teacherId: teacher, kind: people ? this.kind(students) : undefined, changedById: user.id, isPinned: x.timetableEntryId ? true : undefined, confirmedAt: teacher ? new Date() : undefined,
         });
       if (people) {
         await tx.lessonStudent.deleteMany({ where: { lessonId: { in: ids } } });
         if (students) await tx.lessonStudent.createMany({ data: ids.flatMap((lessonId) => students.map((studentId) => ({ lessonId, studentId }))) });
+        await this.credits.studentsChanged(tx, all.map((x) => ({ id: x.id, date: x.date, kind: this.kind(students) })), students, user.id);
       }
+      if (teacher) await this.replaced(tx, user, all, teacher);
     });
     if (d.online === false) await this.zoom.release(ids);
     else {
@@ -300,6 +312,37 @@ export class PlannerService {
       if (old.id !== user.id) await this.notify.notify([old.id], { type: 'LESSON', title: 'نُقلت حصة إلى معلم آخر', body: `${this.s.name(r)} — ${localTime(r.startsAt, schoolTz()).text}`, link: '/teacher/timetable' });
     } else if (people) await this.s.tell(user, r, 'CREATED', 'تغيّر طلاب حصة', (t) => `${this.s.name(r)} — ${t(r.startsAt)}`);
     return { message: ids.length > 1 ? `حُفظ التعديل على الحصص، وعددها ${ids.length}` : 'حُفظ التعديل', lesson: this.s.view(user, r) };
+  }
+
+  /** تغيير المعلم يدوياً يغلق طلب البديل المفتوح، ويبقى في تاريخ الحصة */
+  private async replaced(tx: Tx, user: AuthUser, lessons: Lesson[], toTeacherId: string) {
+    const done = { status: 'ASSIGNED', toTeacherId, resolvedById: user.id, resolvedAt: new Date() };
+    for (const l of lessons.filter((x) => x.teacherId !== toTeacherId)) {
+      const { count } = await tx.lessonReplacement.updateMany({ where: { lessonId: l.id, status: 'PENDING' }, data: done });
+      if (!count) await tx.lessonReplacement.create({ data: { ...done, lessonId: l.id, fromTeacherId: l.teacherId, reason: 'تغيير من الإدارة', requestedById: user.id } });
+    }
+    await this.credits.mark(tx, lessons.map((l) => l.id), 'REPLACED', user.id);
+  }
+
+  // ------------------------------------------------------------ حدود المعلم ومواده المفضلة
+  async limits(user: AuthUser, id?: string) {
+    const teacherId = user.role === 'TEACHER' ? user.teacherId! : user.role === 'ADMIN' ? id : undefined;
+    const t = teacherId && (await this.prisma.teacher.findUnique({ where: { id: teacherId }, include: { subjects: { include: { subject: { select: { id: true, name: true } } } } } }));
+    if (!t) throw new NotFoundException('الأستاذ غير موجود');
+    return { teacherId, maxDailyMinutes: t.maxDailyMinutes, maxWeeklyMinutes: t.maxWeeklyMinutes, stages: t.stages, canSubstitute: t.canSubstitute, weekMinutes: await this.s.weekMinutes(t.id, toDateOnly(localTime(new Date(), schoolTz()).date)), subjects: t.subjects.map((x) => ({ ...x.subject, preferred: x.preferred })) };
+  }
+  async setLimits(user: AuthUser, id: string | undefined, d: { maxDailyMinutes: number | null; maxWeeklyMinutes: number | null; preferred: string[]; stages?: string[]; canSubstitute?: boolean }) {
+    const now = await this.limits(user, id), teacherId = now.teacherId!;
+    if (user.role === 'ADMIN' && !user.permissions.includes('timetable.manage')) throw new ForbiddenException(NO_ACCESS);
+    if (user.role !== 'ADMIN' && (d.stages !== undefined || d.canSubstitute !== undefined)) throw new ForbiddenException(NO_ACCESS);
+    if (d.preferred.some((x) => !now.subjects.some((s) => s.id === x))) throw new BadRequestException('اختر من المواد المسندة إلى المعلم');
+    await this.prisma.$transaction([
+      this.prisma.teacher.update({ where: { id: teacherId }, data: { maxDailyMinutes: d.maxDailyMinutes, maxWeeklyMinutes: d.maxWeeklyMinutes, stages: d.stages, canSubstitute: d.canSubstitute } }),
+      this.prisma.teacherSubject.updateMany({ where: { teacherId }, data: { preferred: false } }),
+      this.prisma.teacherSubject.updateMany({ where: { teacherId, subjectId: { in: d.preferred } }, data: { preferred: true } }),
+    ]);
+    await this.audit.log({ userId: user.id, action: 'TEACHER_LIMITS_UPDATED', entity: 'Teacher', entityId: teacherId, details: d });
+    return { message: 'حُفظت حدود التدريس' };
   }
 
   // ------------------------------------------------------------ العرض
@@ -382,8 +425,9 @@ export class PlannerService {
     if (endsAt <= new Date()) throw new BadRequestException('اختر موعداً قادماً');
     const r = await this.prisma.teacherLeave.create({ data: { teacherId, startsAt, endsAt, note: d.note || null, status: admin ? 'APPROVED' : 'PENDING', decidedById: admin ? user.id : null }, include: { teacher: { include: { user: true } } } });
     await this.audit.log({ userId: user.id, action: 'TEACHER_LEAVE_ADDED', entity: 'Teacher', entityId: teacherId, details: { startsAt, endsAt, status: r.status } });
-    if (!admin) await this.notify.notify(await this.notify.adminUserIds(), { type: 'LEAVE', title: 'طلب غياب من معلم', body: r.teacher.user.fullName, link: '/admin/timetable?view=leaves' });
+    if (!admin) await this.notify.notify(await this.notify.adminUserIds('timetable.manage'), { type: 'LEAVE', title: 'طلب غياب من معلم', body: r.teacher.user.fullName, link: '/admin/timetable?view=leaves' });
     const n = await this.affected(r);
+    if (admin) await this.replacements.coverLeaves(r.id);
     return { message: admin ? 'سُجّل غياب المعلم' : 'أُرسل الطلب إلى الإدارة', id: r.id, affected: n };
   }
   async decideLeave(user: AuthUser, id: string, status: 'APPROVED' | 'REJECTED') {
@@ -393,6 +437,8 @@ export class PlannerService {
     await this.prisma.teacherLeave.update({ where: { id }, data: { status, decidedById: user.id } });
     await this.audit.log({ userId: user.id, action: 'TEACHER_LEAVE_DECIDED', entity: 'Teacher', entityId: l.teacherId, details: { status } });
     await this.notify.notify([l.teacher.userId], { type: 'LEAVE', title: status === 'APPROVED' ? 'اعتُمد طلب غيابك' : 'رُفض طلب غيابك', link: '/teacher/timetable' });
+    if (status === 'APPROVED') await this.replacements.coverLeaves(id);
+    else await this.replacements.withdraw(id, user.id);
     return { message: status === 'APPROVED' ? 'اعتُمد الغياب' : 'رُفض الطلب', affected: status === 'APPROVED' ? await this.affected(l) : 0 };
   }
   async removeLeave(user: AuthUser, id: string) {
@@ -400,6 +446,7 @@ export class PlannerService {
     if (!l) throw new NotFoundException('الطلب غير موجود');
     if (user.role !== 'ADMIN' && l.teacherId !== user.teacherId) throw new ForbiddenException(NO_ACCESS);
     if (user.role !== 'ADMIN' && l.status === 'APPROVED') throw new BadRequestException('اعتمدت الإدارة هذا الغياب. تواصل معها لإلغائه');
+    await this.replacements.withdraw(id, user.id);
     await this.prisma.teacherLeave.delete({ where: { id } });
     await this.audit.log({ userId: user.id, action: 'TEACHER_LEAVE_REMOVED', entity: 'Teacher', entityId: l.teacherId });
     return { message: 'حُذف الطلب' };
@@ -409,7 +456,7 @@ export class PlannerService {
   settings() {
     return scheduleSettings(this.prisma);
   }
-  async setSettings(user: AuthUser, d: { joinBefore: number; joinAfter: number; reminders: number[]; breakMinutes: number; zoomAheadHours: number; events: string[] }) {
+  async setSettings(user: AuthUser, d: { joinBefore: number; joinAfter: number; reminders: number[]; breakMinutes: number; zoomAheadHours: number; events: string[]; replacementMode?: string; replacementOrder?: string[]; mandatoryChecks?: string[]; requireSubscription?: boolean }) {
     const data = { ...d, reminders: [...d.reminders].sort((a, b) => b - a) };
     await this.prisma.scheduleSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
     await this.audit.log({ userId: user.id, action: 'SCHEDULE_SETTINGS_UPDATED', entity: 'ScheduleSettings', entityId: '1', details: data });

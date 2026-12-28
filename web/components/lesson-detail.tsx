@@ -3,14 +3,16 @@ import { tr, tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
-import { ArrowRight, CalendarClock, CheckCheck, ClipboardCheck, Pencil, RefreshCw, RotateCcw, Trash2, Video, XCircle } from 'lucide-react';
+import { ArrowRight, CalendarClock, CheckCheck, ClipboardCheck, Pencil, RefreshCw, RotateCcw, Trash2, UserX, Video, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
-import { ATTENDANCE_LABELS, DAY_NAMES, fmtDate, fmtDateTime } from '@/lib/format';
+import { ATTENDANCE_COLORS, ATTENDANCE_LABELS, DAY_NAMES, fmtDate, fmtDateTime } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { useFeedback } from './feedback';
 import { CancelLesson, dayTitle, JoinLesson, kindLabel, Lesson, lessonTitle, MoveLesson, Saved, Scope, ScopeSelect, STATE, stateLabel, time, Times, useSaveLesson } from './lessons';
+import { LessonReports } from './lesson-reports';
 import { sectionLabel } from './pickers';
+import { ReplacementHistory } from './replacements';
 import { Badge, Button, Card, Checkbox, DataState, ErrorBox, Field, Input, LinkButton, Loading, Modal, PageHeader, Select, Textarea } from './ui';
 
 interface Detail extends Lesson {
@@ -50,7 +52,12 @@ function Body({ l, reload }: { l: Detail; reload: () => void }) {
   const { me, base, can } = useSession(), parent = me.role === 'PARENT', admin = me.role === 'ADMIN';
   const [act, setAct] = useState<'move' | 'cancel' | 'edit' | null>(null);
   const { save, saving } = useSaveLesson();
-  const upcoming = ['SCHEDULED', 'CONFIRMED', 'RESCHEDULED'].includes(l.state), begun = ['IN_PROGRESS', 'ENDED', 'COMPLETED', 'NO_SHOW'].includes(l.state);
+  const fb = useFeedback();
+  const upcoming = ['SCHEDULED', 'CONFIRMED', 'RESCHEDULED', 'REPLACEMENT_PENDING', 'ZOOM_FAILED'].includes(l.state), begun = ['IN_PROGRESS', 'ENDED', 'COMPLETED', 'NO_SHOW'].includes(l.state);
+  const absence = async () => {
+    const r = await fb.confirm({ title: admin ? tx('طلب معلم بديل') : tx('لا أستطيع إعطاء الحصة'), message: admin ? tx('يُبحث عن معلم يدرّس المادة وقته خالٍ.') : tx('تُبلّغ الإدارة لتختار بديلاً. تبقى الحصة باسمك حتى يُعيّن غيرك.'), reason: { label: tx('السبب'), minLength: 3 } });
+    if (r && (await save(`/schedule/${l.id}/absence`, { reason: r.reason }))) reload();
+  };
   const facts: [string, React.ReactNode][] = [
     [tx('المادة'), l.subject],
     [tx('المعلم'), l.teacher.fullName],
@@ -71,13 +78,15 @@ function Body({ l, reload }: { l: Detail; reload: () => void }) {
       <div className="flex flex-wrap gap-2 empty:hidden">
         {l.canManage && upcoming && (
           <>
-            {l.state !== 'CONFIRMED' && <Button loading={saving} onClick={async () => { if (await save(`/schedule/${l.id}/confirm`, {})) reload(); }}><CheckCheck className="h-4 w-4" /> {tx('تأكيد الموعد')}</Button>}
+            {l.state === 'SCHEDULED' && <Button loading={saving} onClick={async () => { if (await save(`/schedule/${l.id}/confirm`, {})) reload(); }}><CheckCheck className="h-4 w-4" /> {tx('تأكيد الموعد')}</Button>}
             <Button variant="secondary" onClick={() => setAct('edit')}><Pencil className="h-4 w-4" /> {tx('تعديل')}</Button>
             <Button variant="secondary" onClick={() => setAct('move')}><CalendarClock className="h-4 w-4" /> {tx('تغيير الموعد')}</Button>
-            <Button variant="ghost" className="text-red-600" onClick={() => setAct('cancel')}><XCircle className="h-4 w-4" /> {tx('إلغاء الحصة')}</Button>
+            {l.state !== 'REPLACEMENT_PENDING' && (!admin || can('timetable.manage')) && <Button variant="secondary" onClick={absence}><UserX className="h-4 w-4" /> {admin ? tx('طلب معلم بديل') : tx('لا أستطيع إعطاء الحصة')}</Button>}
+            {can('lessons.cancel') && <Button variant="ghost" className="text-red-600" onClick={() => setAct('cancel')}><XCircle className="h-4 w-4" /> {tx('إلغاء الحصة')}</Button>}
           </>
         )}
-        {l.canManage && l.status === 'CANCELLED' && +new Date(l.startsAt) > Date.now() && <Button variant="secondary" loading={saving} onClick={async () => { if (await save(`/schedule/${l.id}/restore`, {})) reload(); }}><RotateCcw className="h-4 w-4" /> {tx('إعادة الحصة')}</Button>}
+        {admin && l.state === 'REPLACEMENT_PENDING' && can('timetable.manage') && <LinkButton variant="primary" href="/admin/timetable?view=replacements">{tx('اختيار بديل')}</LinkButton>}
+        {l.canManage && can('lessons.cancel') && l.status === 'CANCELLED' && +new Date(l.startsAt) > Date.now() && <Button variant="secondary" loading={saving} onClick={async () => { if (await save(`/schedule/${l.id}/restore`, {})) reload(); }}><RotateCcw className="h-4 w-4" /> {tx('إعادة الحصة')}</Button>}
         {!parent && begun && can('attendance.record') && <LinkButton variant={l.state === 'ENDED' ? 'primary' : 'secondary'} href={`${base}/attendance?section=${l.section.id}&period=${l.periodNo}&date=${l.date}`}><ClipboardCheck className="h-4 w-4" /> {l.state === 'COMPLETED' || l.state === 'NO_SHOW' ? tx('تعديل الحضور') : tx('تسجيل الحضور')}</LinkButton>}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -89,13 +98,15 @@ function Body({ l, reload }: { l: Detail; reload: () => void }) {
         </Card>
         {!parent && (
           <Card title={tx('الطلاب ({0})', l.students.length)} padded={false}>
-            {l.attendance && <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-600">{tx('حاضر {0} · متأخر {1} · غائب {2} · غياب مبرر {3}', l.attendance.present, l.attendance.late, l.attendance.absent, l.attendance.excused)}</p>}
+            {l.attendance && <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-600">{[['PRESENT', l.attendance.present], ['LATE', l.attendance.late], ['LEFT_EARLY', l.attendance.leftEarly], ['ABSENT', l.attendance.absent], ['EXCUSED', l.attendance.excused], ['REVIEW', l.attendance.review]].filter(([, n]) => n).map(([k, n]) => `${ATTENDANCE_LABELS[k as string]}: ${n}`).join(' · ')}</p>}
             <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
-              {l.students.map((s) => <li key={s.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm"><Link className="hover:text-brand-700 hover:underline" href={`${base}/students/${s.id}`}>{s.fullName}</Link>{s.attendance && <Badge color={s.attendance === 'PRESENT' ? 'green' : s.attendance === 'ABSENT' ? 'red' : s.attendance === 'LATE' ? 'amber' : 'blue'}>{ATTENDANCE_LABELS[s.attendance]}</Badge>}</li>)}
+              {l.students.map((s) => <li key={s.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm"><Link className="hover:text-brand-700 hover:underline" href={`${base}/students/${s.id}`}>{s.fullName}</Link>{s.attendance && <Badge color={ATTENDANCE_COLORS[s.attendance]}>{ATTENDANCE_LABELS[s.attendance]}</Badge>}</li>)}
               {!l.students.length && <li className="px-4 py-3 text-sm text-slate-600">{tx('لا يوجد طلاب في هذا المستوى')}</li>}
             </ul>
           </Card>
         )}
+        {begun && <LessonReports lessonId={l.id} parent={parent} editable={!parent && can('attendance.record') && l.status !== 'CANCELLED'} />}
+        {!parent && <ReplacementHistory lessonId={l.id} />}
         {l.canManage && l.online && <MeetingPanel l={l} admin={admin} onChange={reload} />}
       </div>
       {act === 'move' && <MoveLesson lesson={l} school={l.timezone} onClose={() => setAct(null)} onSaved={reload} />}

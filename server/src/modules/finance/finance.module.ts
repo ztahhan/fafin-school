@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Global, HttpCode, Module, Param, ParseUU
 import { ApiTags } from '@nestjs/swagger';
 import { CompensationModel, PaymentMethod } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, NotEquals, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayNotEmpty, ArrayUnique, IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, NotEquals, ValidateIf, ValidateNested } from 'class-validator';
 import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { FinanceService } from './finance.service';
@@ -25,6 +25,17 @@ class SettingsDto {
   @IsOptional() @IsInt() @Min(0) @Max(100) payAllAbsentPercent?: number;
   @IsOptional() @IsInt() @Min(0) @Max(100) payCancelledPercent?: number;
 }
+const OUTCOMES = ['CONSUME', 'REFUND'];
+/** ما تركته الإدارة فارغاً لا يُخمَّن: يظهر في قائمة القرارات */
+class CreditRulesDto {
+  @IsOptional() @IsIn(OUTCOMES) absent?: 'CONSUME' | 'REFUND';
+  @IsOptional() @IsIn(OUTCOMES) excused?: 'CONSUME' | 'REFUND';
+  @IsOptional() @IsIn(OUTCOMES) platformCancel?: 'CONSUME' | 'REFUND';
+  @IsOptional() @IsIn(OUTCOMES) familyCancelEarly?: 'CONSUME' | 'REFUND';
+  @IsOptional() @IsIn(OUTCOMES) familyCancelLate?: 'CONSUME' | 'REFUND';
+  @IsOptional() @IsInt() @Min(0) @Max(168) cancelHours?: number;
+  @IsOptional() @IsIn(['EXPIRE', 'CARRY']) unused?: 'EXPIRE' | 'CARRY';
+}
 class PlanDto {
   @Trim() @IsString() @IsNotEmpty({ message: 'اسم الباقة مطلوب' }) @MaxLength(100) name: string;
   @IsOptional() @Trim() @IsString() @MaxLength(500) description?: string;
@@ -33,6 +44,11 @@ class PlanDto {
   @IsOptional() @IsBoolean() isActive?: boolean;
   @IsOptional() @IsInt() @Min(0) sortOrder?: number;
   @IsOptional() @Trim() @Matches(/^([a-z0-9][a-z0-9._]{0,99})?$/, { message: 'معرّف منتج Google Play غير صحيح' }) playProductId?: string;
+  /** فارغ: الباقة لا تعدّ الحصص */
+  @ValidateIf((_, v) => v !== null && v !== undefined) @IsInt() @Min(1) @Max(500) lessonCredits?: number | null;
+  @IsOptional() @IsIn(['TOTAL', 'MONTH']) creditPeriod?: string;
+  @IsOptional() @IsArray() @ArrayUnique() @IsIn(['CLASS', 'GROUP', 'INDIVIDUAL'], { each: true }) creditKinds?: string[];
+  @IsOptional() @ValidateNested() @Type(() => CreditRulesDto) creditRules?: CreditRulesDto;
 }
 class PageQuery {
   @IsOptional() @IsIn(['PENDING', 'ACTIVE', 'UPCOMING', 'ENDING', 'EXPIRED', 'CANCELLED', 'OPEN', 'PAID', 'VOID', 'OVERDUE']) state?: string;
@@ -102,9 +118,9 @@ export class FinanceController {
   @Put('plans/:id') @RequirePermissions('finance.manage') editPlan(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: PlanDto) { return this.s.savePlan(u, id, d); }
   @Delete('plans/:id') @RequirePermissions('finance.manage') delPlan(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.removePlan(u, id); }
   @Get('subscriptions') @RequirePermissions('finance.view') subs(@Query() q: PageQuery) { return this.s.subscriptions(q); }
-  @Post('subscriptions') @RequirePermissions('finance.manage') sub(@CurrentUser() u: AuthUser, @Body() d: SubscribeDto) { return this.s.subscribe(u, d); }
-  @Post('subscriptions/:id/renew') @RequirePermissions('finance.manage') renew(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: RenewDto) { return this.s.renew(u, id, d); }
-  @Post('subscriptions/:id/cancel') @HttpCode(200) @RequirePermissions('finance.manage') cancel(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: ReasonDto) { return this.s.cancelSubscription(u, id, d.reason); }
+  @Post('subscriptions') @RequirePermissions('subscriptions.manage') sub(@CurrentUser() u: AuthUser, @Body() d: SubscribeDto) { return this.s.subscribe(u, d); }
+  @Post('subscriptions/:id/renew') @RequirePermissions('subscriptions.manage') renew(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: RenewDto) { return this.s.renew(u, id, d); }
+  @Post('subscriptions/:id/cancel') @HttpCode(200) @RequirePermissions('subscriptions.manage') cancel(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: ReasonDto) { return this.s.cancelSubscription(u, id, d.reason); }
   @Get('invoices') @RequirePermissions('finance.view') invoices(@Query() q: PageQuery) { return this.s.invoices(q); }
   @Post('invoices') @RequirePermissions('finance.manage') invoice(@CurrentUser() u: AuthUser, @Body() d: InvoiceDto) { return this.s.createInvoice(u, d); }
   @Get('invoices/:id') one(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.invoice(u, id); }

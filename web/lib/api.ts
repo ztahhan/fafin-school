@@ -2,10 +2,13 @@
 import { canonicalNames, localizeNames, tr, tx } from './i18n';
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string) {
     super(message);
   }
 }
+
+/** تسأل المستخدم كلمة مروره قبل عملية حساسة. تضبطها PasswordPrompt */
+export const passwordPrompt: { ask?: () => Promise<boolean> } = {};
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -39,7 +42,9 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
     if (res.status === 403 && msg.includes('تغيير كلمة المرور') && typeof window !== 'undefined') {
       window.location.href = '/change-password';
     }
-    throw new ApiError(res.status, tr(msg));
+    const code = (data as { code?: string })?.code;
+    if (code === 'PASSWORD_REQUIRED' && passwordPrompt.ask && (await passwordPrompt.ask())) return request<T>(method, path, body);
+    throw new ApiError(res.status, tr(msg), code);
   }
   return localizeNames(data as T);
 }
@@ -50,10 +55,10 @@ export const api = {
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body ?? {}),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body ?? {}),
   del: <T>(path: string) => request<T>('DELETE', path),
-  upload: <T>(file: File) => {
+  upload: <T>(file: File, path = '/files') => {
     const fd = new FormData();
     fd.append('file', file);
-    return request<T>('POST', '/files', fd);
+    return request<T>('POST', path, fd);
   },
 };
 

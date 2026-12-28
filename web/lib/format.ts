@@ -1,5 +1,14 @@
 import { clientLang, tx } from './i18n';
 export const ROLE_LABELS: Record<string, string> = { ADMIN: tx('الإدارة'), TEACHER: tx('أستاذ'), PARENT: tx('ولي أمر') };
+export const ADMIN_ROLE_LABELS: Record<string, string> = { SUPER: tx('المدير الأعلى'), ADMIN: tx('مدير'), ACADEMIC: tx('مدير أكاديمي'), FINANCIAL: tx('مدير مالي'), SUPPORT: tx('مدير الدعم'), HR: tx('مدير الموارد البشرية') };
+export const ACCOUNT_STATUS: Record<string, { label: string; color: 'green' | 'red' | 'amber' | 'gray' }> = {
+  ACTIVE: { label: tx('فعّال'), color: 'green' },
+  INVITED: { label: tx('بانتظار قبول الدعوة'), color: 'amber' },
+  SUSPENDED: { label: tx('موقوف'), color: 'red' },
+  CLOSED: { label: tx('مغلق'), color: 'gray' },
+};
+export const EMPLOYMENT_LABELS: Record<string, string> = { FULL_TIME: tx('دوام كامل'), PART_TIME: tx('دوام جزئي'), CONTRACT: tx('عقد بالحصة'), TRIAL: tx('فترة تجربة') };
+export const STAGE_LABELS: Record<string, string> = { FOUNDATION: tx('التأسيس (4–6 سنوات)'), DEVELOPMENT: tx('التطوير (7–9 سنوات)'), MASTERY: tx('الإتقان (10–12 سنة)') };
 export const GENDER_LABELS: Record<string, string> = { MALE: tx('ذكر'), FEMALE: tx('أنثى') };
 export const STUDENT_STATUS: Record<string, string> = { ACTIVE: tx('فعّال'), ARCHIVED: tx('مؤرشف'), TRANSFERRED: tx('منقول'), GRADUATED: tx('متخرج') };
 export const ASSESSMENT_TYPES: Record<string, string> = {
@@ -12,13 +21,49 @@ export const ASSESSMENT_TYPES: Record<string, string> = {
   FINAL: tx('امتحان نهائي'),
 };
 export const ASSESSMENT_STATUS: Record<string, string> = { DRAFT: tx('مسودة'), SUBMITTED: tx('بانتظار الاعتماد'), APPROVED: tx('معتمد') };
-export const ATTENDANCE_LABELS: Record<string, string> = { PRESENT: tx('حاضر'), ABSENT: tx('غائب'), LATE: tx('متأخر'), EXCUSED: tx('غياب مبرر') };
+export const ATTENDANCE_LABELS: Record<string, string> = { PRESENT: tx('حاضر'), ABSENT: tx('غائب'), LATE: tx('متأخر'), LEFT_EARLY: tx('غادر مبكراً'), EXCUSED: tx('غياب مبرر'), REVIEW: tx('يحتاج مراجعة') };
+export const ATTENDANCE_COLORS: Record<string, 'green' | 'red' | 'amber' | 'blue' | 'purple'> = { PRESENT: 'green', ABSENT: 'red', LATE: 'amber', LEFT_EARLY: 'amber', EXCUSED: 'blue', REVIEW: 'purple' };
 export const HOMEWORK_STATUS: Record<string, string> = { PENDING: tx('لم يُحدد'), SUBMITTED: tx('سلّم'), LATE: tx('سلّم متأخراً'), MISSING: tx('لم يسلّم') };
 export const NOTE_CATEGORIES: Record<string, string> = { ACADEMIC: tx('أكاديمية'), BEHAVIOR: tx('سلوكية'), POSITIVE: tx('إيجابية'), HEALTH: tx('صحية'), GENERAL: tx('عامة') };
 export const AUDIENCE_LABELS: Record<string, string> = { ALL: tx('الجميع'), TEACHERS: tx('الأساتذة'), PARENTS: tx('أولياء الأمور'), GRADE: tx('مستوى محدد'), SECTION: tx('مستوى محدد') };
 export const DAY_NAMES = [tx('الأحد'), tx('الاثنين'), tx('الثلاثاء'), tx('الأربعاء'), tx('الخميس'), tx('الجمعة'), tx('السبت')];
 
 export const AUDIT_ACTIONS: Record<string, string> = {
+  PLAY_PURCHASE: tx('شراء من Google Play'),
+  ACCOUNT_LOCKED: tx('قفل حساب بعد محاولات دخول كثيرة'),
+  ACCOUNT_UNLOCKED: tx('فتح حساب مقفل'),
+  USER_ACTIVATED: tx('تفعيل حساب'),
+  USER_SUSPENDED: tx('إيقاف حساب'),
+  USER_CLOSED: tx('إغلاق حساب'),
+  USERS_EXPORTED: tx('تصدير قائمة الحسابات'),
+  ADMIN_ROLE_CHANGED: tx('تغيير نوع حساب إداري'),
+  SUPER_ADMIN_SET_BY_OWNER: tx('تعيين المدير الأعلى من إعدادات الخادم'),
+  INVITATION_SENT: tx('إرسال دعوة'),
+  INVITATION_RESENT: tx('إعادة إرسال دعوة'),
+  INVITATION_REVOKED: tx('إلغاء دعوة'),
+  INVITATION_ACCEPTED: tx('قبول دعوة'),
+  PASSWORD_CONFIRMED: tx('تأكيد كلمة المرور لعملية حساسة'),
+  RECOVERY_EMAIL_SENT: tx('إرسال رابط استعادة'),
+  SESSION_ENDED: tx('إنهاء جلسة'),
+  GUARDIAN_LINK_CHANGED: tx('تعديل صلة ولي أمر'),
+  ACHIEVEMENTS_SUGGESTED: tx('إضافة الإنجازات المقترحة'),
+  ACHIEVEMENT_SAVED: tx('حفظ إنجاز'),
+  ACHIEVEMENT_DELETED: tx('حذف إنجاز'),
+  ACHIEVEMENT_AWARDED: tx('منح إنجاز'),
+  ACHIEVEMENT_DECIDED: tx('قرار في إنجاز مقترح'),
+  ACHIEVEMENT_REVOKED: tx('سحب إنجاز'),
+  REWARD_STAGE_SET: tx('تعيين شكل المكافآت لطالب'),
+  DESIGN_SAVED: tx('حفظ تصميم'),
+  DESIGN_STATUS: tx('تغيير حالة تصميم'),
+  DESIGN_ASSET_ADDED: tx('رفع صورة للتصاميم'),
+  CREDIT_GRANTED: tx('إضافة حصص إلى رصيد'),
+  LESSON_CREDIT_ADJUSTED: tx('تعديل رصيد حصص'),
+  CREDIT_DECIDED: tx('قرار في رصيد حصة'),
+  LESSON_REPORT_SAVED: tx('حفظ تقرير حصة'),
+  REPLACEMENT_REQUESTED: tx('طلب معلم بديل'),
+  REPLACEMENT_DISMISSED: tx('إغلاق طلب بديل'),
+  TEACHER_REPLACED: tx('تعيين معلم بديل'),
+  TEACHER_LIMITS_UPDATED: tx('تعديل حدود دوام معلم'),
   LESSON_EDITED: tx('تعديل حصة'),
   LESSON_CONFIRMED: tx('تأكيد حصة'),
   TEACHER_LEAVE_ADDED: tx('إضافة غياب معلم'),

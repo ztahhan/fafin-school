@@ -141,7 +141,8 @@ export class CommunicationService {
   // ------------------------------------------------------------- الرسائل
   /** جهات الاتصال المسموحة حسب الدور ونطاق البيانات */
   async contacts(user: AuthUser, search?: string): Promise<Contact[]> {
-    const admins = await this.prisma.user.findMany({ where: { role: 'ADMIN', isActive: true, id: { not: user.id } }, select: { id: true, fullName: true } });
+    // من لا يستعمل الرسائل من المدراء لا يظهر لأولياء الأمور والمعلمين
+    const admins = await this.prisma.user.findMany({ where: { id: { in: await this.notify.adminUserIds('messages.use'), not: user.id } }, select: { id: true, fullName: true } });
     const adminContacts: Contact[] = admins.map((a) => ({ userId: a.id, fullName: a.fullName, role: 'ADMIN', hint: 'الإدارة' }));
     let list: Contact[] = [];
     if (user.role === 'ADMIN') {
@@ -155,7 +156,7 @@ export class CommunicationService {
         userId: u.id,
         fullName: u.fullName,
         role: u.role,
-        hint: u.role === 'PARENT' ? `ولي أمر: ${u.guardian?.students.map((s) => s.student.fullName).join('، ')}` : u.role === 'TEACHER' ? 'أستاذ' : 'الإدارة',
+        hint: u.role === 'PARENT' && !user.permissions.includes('guardians.view') ? 'ولي أمر' : u.role === 'PARENT' ? `ولي أمر: ${u.guardian?.students.map((s) => s.student.fullName).join('، ')}` : u.role === 'TEACHER' ? 'أستاذ' : 'الإدارة',
       }));
       return list;
     }
@@ -163,7 +164,7 @@ export class CommunicationService {
       const year = await this.scope.currentYear();
       const sectionIds = await this.scope.teacherSectionIds(user.teacherId!, year.id);
       const rows = await this.prisma.studentGuardian.findMany({
-        where: { student: { status: 'ACTIVE', enrollments: { some: { sectionId: { in: sectionIds } } } }, guardian: { user: { isActive: true } } },
+        where: { authorized: true, student: { status: 'ACTIVE', enrollments: { some: { sectionId: { in: sectionIds } } } }, guardian: { user: { isActive: true } } },
         select: { relation: true, student: { select: { fullName: true } }, guardian: { select: { userId: true, user: { select: { fullName: true } } } } },
       });
       const map = new Map<string, Contact>();
@@ -307,7 +308,7 @@ export class CommunicationService {
     if (await this.prisma.messageReport.count({ where: { messageId, reporterId: user.id } })) throw new BadRequestException('أبلغت عن هذه الرسالة من قبل');
     const r = await this.prisma.messageReport.create({ data: { messageId, reporterId: user.id, reason, snapshot: m.body } });
     await this.audit.log({ userId: user.id, action: 'MESSAGE_REPORTED', entity: 'MessageReport', entityId: r.id });
-    await this.notify.notify(await this.notify.adminUserIds(), { type: 'REPORT', title: 'بلاغ عن رسالة', link: '/admin/moderation' });
+    await this.notify.notify(await this.notify.adminUserIds('moderation.manage'), { type: 'REPORT', title: 'بلاغ عن رسالة', link: '/admin/moderation' });
     return { message: 'وصل بلاغك إلى الإدارة' };
   }
 

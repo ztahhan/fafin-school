@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import type { NextFunction, Request, Response } from 'express';
 import { isIP } from 'node:net';
+import { trackRequest } from './core/request-context';
 
 /** يحوّل أخطاء قاعدة البيانات الشائعة إلى رسائل عربية واضحة */
 @Catch()
@@ -19,7 +20,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       let message: string | string[] = typeof body === 'string' ? body : ((body as { message?: string | string[] }).message ?? exception.message);
       if (status === 404 && message === 'Not Found') message = 'المورد المطلوب غير موجود';
       if (status === 429) message = 'محاولات كثيرة، يرجى الانتظار قليلاً';
-      return res.status(status).json({ statusCode: status, message: Array.isArray(message) ? message.join('، ') : message });
+      const code = typeof body === 'object' ? (body as { code?: string }).code : undefined;
+      return res.status(status).json({ statusCode: status, message: Array.isArray(message) ? message.join('، ') : message, ...(code ? { code } : {}) });
     }
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       const map: Record<string, [number, string]> = {
@@ -53,6 +55,7 @@ export function configureApp(app: NestExpressApplication, opts: { swagger?: bool
       next();
     });
   }
+  app.use(trackRequest);
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
   app.use(cookieParser());
   app.enableCors({ origin: (process.env.WEB_ORIGIN || 'http://localhost:3000').split(','), credentials: true });

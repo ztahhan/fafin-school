@@ -3,7 +3,7 @@ import { useT } from '@/lib/lang';
 import { tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Inbox, Loader2, Search, X } from 'lucide-react';
-import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, useEffect } from 'react';
+import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, useEffect, useRef } from 'react';
 
 export function cn(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(' ');
@@ -231,12 +231,26 @@ export function Pagination({ page, pageSize, total, onChange }: { page: number; 
   );
 }
 
+/** يمرّر شريط التبويبات أفقياً حتى يظهر التبويب المفتوح (الشاشات الضيقة) */
+export function useActiveTab<T extends HTMLElement>(active: unknown) {
+  const bar = useRef<T>(null);
+  useEffect(() => {
+    const b = bar.current, on = b?.querySelector('[data-active=true]');
+    if (!b || !on) return;
+    const x = b.getBoundingClientRect(), y = on.getBoundingClientRect();
+    if (y.left < x.left || y.right > x.right) b.scrollBy({ left: (y.left + y.right - x.left - x.right) / 2, behavior: 'instant' });
+  }, [active]);
+  return bar;
+}
+
 export function Tabs({ tabs, value, onChange }: { tabs: { value: string; label: ReactNode }[]; value: string; onChange: (v: string) => void }) {
+  const bar = useActiveTab<HTMLDivElement>(value);
   return (
-    <div className="no-print mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 [scrollbar-width:none]">
+    <div ref={bar} className="no-print mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 [scrollbar-width:none]">
       {tabs.map((t) => (
         <button
           key={t.value}
+          data-active={value === t.value}
           onClick={() => onChange(t.value)}
           className={cn('whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors', value === t.value ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-700')}
         >

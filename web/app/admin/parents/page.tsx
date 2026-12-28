@@ -2,104 +2,16 @@
 import { tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { useState } from 'react';
-import { KeyRound, Pencil, Plus, Unlink, X } from 'lucide-react';
+import { Pencil, Plus, ShieldOff, Unlink, UserCog } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { useApi, useDebounced } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { fmtDateTime, STUDENT_STATUS } from '@/lib/format';
 import { useFeedback } from '@/components/feedback';
-import { CredentialsModal } from '@/components/credentials';
+import { Guardian, GuardianForm, GuardianLink, LinkFields } from '@/components/guardian-form';
 import { StudentPicker } from '@/components/pickers';
-import { PhoneInput, PhoneText } from '@/components/phone';
-import { inputCls, Badge, Button, Card, DataState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Table, Td, Th } from '@/components/ui';
-
-interface Guardian {
-  id: string;
-  nationalId: string | null;
-  occupation: string | null;
-  address: string | null;
-  user: { id: string; username: string; fullName: string; phone: string | null; email: string | null; isActive: boolean; lastLoginAt: string | null };
-  students: { relation: string; isPrimary: boolean; student: { id: string; fullName: string; studentNumber: string; status: string } }[];
-}
-
-function GuardianForm({ initial, onClose, onSaved }: { initial?: Guardian | null; onClose: () => void; onSaved: () => void }) {
-  const fb = useFeedback();
-  const [f, setF] = useState({ fullName: initial?.user.fullName ?? '', username: '', phone: initial?.user.phone ?? '', email: initial?.user.email ?? '', nationalId: initial?.nationalId ?? '', occupation: initial?.occupation ?? '', address: initial?.address ?? '' });
-  const [children, setChildren] = useState<{ studentId: string; fullName: string; relation: string }[]>([]);
-  const [creds, setCreds] = useState<{ username: string; tempPassword?: string } | null>(null);
-  const [saving, setSaving] = useState(false);
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const save = async () => {
-    if (!f.fullName.trim()) return fb.error(new Error(tx('يرجى تعبئة الحقول الإلزامية')));
-    setSaving(true);
-    try {
-      const body: Record<string, unknown> = Object.fromEntries(Object.entries(f).filter(([, v]) => initial || v !== '').map(([k, v]) => [k, v || null]));
-      if (initial) {
-        delete body.username;
-        await api.patch(`/guardians/${initial.id}`, body);
-        fb.success(tx('تم حفظ بيانات ولي الأمر'));
-        onSaved();
-        onClose();
-      } else {
-        body.children = children.map((c) => ({ studentId: c.studentId, relation: c.relation }));
-        const r = await api.post<{ credentials: { username: string; tempPassword?: string } }>('/guardians', body);
-        fb.success(tx('تمت إضافة ولي الأمر وإنشاء حسابه'));
-        onSaved();
-        setCreds(r.credentials);
-      }
-    } catch (e) {
-      fb.error(e);
-    } finally {
-      setSaving(false);
-    }
-  };
-  if (creds) return <CredentialsModal creds={creds} onClose={onClose} />;
-  return (
-    <Modal open onClose={onClose} title={initial ? tx('تعديل ولي الأمر') : tx('إضافة ولي أمر')} size="lg" footer={<><Button onClick={save} loading={saving}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={tx('الاسم الكامل')} required>
-          <Input value={f.fullName} onChange={set('fullName')} />
-        </Field>
-        {!initial && (
-          <Field label={tx('اسم المستخدم')} hint={tx('يُولّد تلقائياً إن تُرك فارغاً')}>
-            <Input value={f.username} onChange={set('username')} dir="ltr" />
-          </Field>
-        )}
-        <Field label={tx('الهاتف')}>
-          <PhoneInput value={f.phone} onChange={(phone) => setF({ ...f, phone })} className={inputCls} />
-        </Field>
-        <Field label={tx('البريد الإلكتروني')}>
-          <Input value={f.email} onChange={set('email')} dir="ltr" />
-        </Field>
-        <Field label={tx('الرقم الوطني')}>
-          <Input value={f.nationalId} onChange={set('nationalId')} dir="ltr" />
-        </Field>
-        <Field label={tx('المهنة')}>
-          <Input value={f.occupation} onChange={set('occupation')} />
-        </Field>
-        <Field label={tx('العنوان')} className="sm:col-span-2">
-          <Input value={f.address} onChange={set('address')} />
-        </Field>
-        {!initial && (
-          <Field label={tx('الأبناء')} className="sm:col-span-2" hint={tx('يمكن ربط عدة أبناء بنفس الحساب')}>
-            <div className="space-y-2">
-              {children.map((c, i) => (
-                <div key={c.studentId} className="flex items-center gap-2">
-                  <span className="flex-1 text-sm">{c.fullName}</span>
-                  <Input className="w-32" value={c.relation} onChange={(e) => setChildren(children.map((x, j) => (j === i ? { ...x, relation: e.target.value } : x)))} />
-                  <button onClick={() => setChildren(children.filter((_, j) => j !== i))} className="text-red-500" aria-label={tx('إزالة')}>
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
-              <StudentPicker exclude={children.map((c) => c.studentId)} onPick={(s) => setChildren([...children, { studentId: s.id, fullName: s.fullName, relation: 'الأب' }])} />
-            </div>
-          </Field>
-        )}
-      </div>
-    </Modal>
-  );
-}
+import { PhoneText } from '@/components/phone';
+import { Badge, Button, Card, DataState, LinkButton, Modal, PageHeader, Pagination, SearchInput, Table, Td, Th } from '@/components/ui';
 
 export default function ParentsPage() {
   const { can } = useSession();
@@ -109,8 +21,7 @@ export default function ParentsPage() {
   const [page, setPage] = useState(1);
   const q = useApi<{ items: Guardian[]; total: number; page: number; pageSize: number }>(`/guardians${qs({ search: ds, page, pageSize: 25 })}`);
   const [form, setForm] = useState<Guardian | null | undefined>(undefined);
-  const [linkFor, setLinkFor] = useState<Guardian | null>(null);
-  const [creds, setCreds] = useState<{ username: string; tempPassword?: string } | null>(null);
+  const [linkFor, setLinkFor] = useState<{ g: Guardian; link?: GuardianLink } | null>(null);
 
   const unlink = async (g: Guardian, studentId: string, name: string) => {
     if (!(await fb.confirm({ title: tx('فك الارتباط'), message: tx('فك ارتباط {0} بحساب {1}؟', name, g.user.fullName), danger: true, confirmText: tx('فك الارتباط') }))) return;
@@ -152,7 +63,8 @@ export default function ParentsPage() {
                 {d.items.map((g) => (
                   <tr key={g.id} className="hover:bg-slate-50">
                     <Td className="font-medium">
-                      {g.user.fullName} {!g.user.isActive && <Badge color="red">{tx('موقوف')}</Badge>}
+                      {g.user.fullName} {g.user.pendingInvite ? <Badge color="amber">{tx('بانتظار قبول الدعوة')}</Badge> : !g.user.isActive && <Badge color="red">{tx('موقوف')}</Badge>}
+                      {g.country && <div className="text-xs font-normal text-slate-500">{g.country}</div>}
                     </Td>
                     <Td className="text-slate-500"><span dir="ltr">{g.user.username}</span></Td>
                     <Td><PhoneText value={g.user.phone} /></Td>
@@ -161,8 +73,10 @@ export default function ParentsPage() {
                         {g.students.map((s) => (
                           <span key={s.student.id} className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs">
                             <Link href={`/admin/students/${s.student.id}`} className="text-brand-700 hover:underline">{s.student.fullName}</Link>
-                            <span className="text-slate-400">({s.relation})</span>
+                            <span className="text-slate-500">({s.relation})</span>
+                            {!s.authorized && <Badge color="red"><ShieldOff className="me-1 h-3 w-3" />{tx('غير مخوّل')}</Badge>}
                             {s.student.status !== 'ACTIVE' && <span className="text-slate-400">· {STUDENT_STATUS[s.student.status]}</span>}
+                            {can('guardians.manage') && <button onClick={() => setLinkFor({ g, link: s })} className="text-slate-500 hover:text-brand-700" aria-label={tx('تعديل الصلة والتخويل')}><Pencil className="h-3 w-3" /></button>}
                             {can('guardians.manage') && (
                               <button onClick={() => unlink(g, s.student.id, s.student.fullName)} className="text-red-400 hover:text-red-600" aria-label={tx('فك الارتباط')}>
                                 <Unlink className="h-3 w-3" />
@@ -177,24 +91,8 @@ export default function ParentsPage() {
                       {can('guardians.manage') && (
                         <div className="flex gap-1">
                           <Button size="sm" variant="ghost" onClick={() => setForm(g)} aria-label={tx('تعديل')}><Pencil className="h-3.5 w-3.5" /></Button>
-                          <Button size="sm" variant="secondary" onClick={() => setLinkFor(g)}>{tx('ربط ابن')}</Button>
-                          {can('users.manage') && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              aria-label={tx('إعادة تعيين كلمة المرور')}
-                              onClick={async () => {
-                                if (!(await fb.confirm({ title: tx('إعادة تعيين كلمة المرور'), message: tx('إنشاء كلمة مرور مؤقتة لـ {0}؟', g.user.fullName) }))) return;
-                                try {
-                                  setCreds(await api.post(`/users/${g.user.id}/reset-password`));
-                                } catch (e) {
-                                  fb.error(e);
-                                }
-                              }}
-                            >
-                              <KeyRound className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
+                          <Button size="sm" variant="secondary" onClick={() => setLinkFor({ g })}>{tx('ربط ابن')}</Button>
+                          {can('users.view') && <LinkButton size="sm" variant="ghost" href={`/admin/users/${g.user.id}`}><UserCog className="h-3.5 w-3.5" /> {tx('الحساب')}</LinkButton>}
                         </div>
                       )}
                     </Td>
@@ -208,20 +106,19 @@ export default function ParentsPage() {
         </DataState>
       </Card>
       {form !== undefined && <GuardianForm initial={form} onClose={() => setForm(undefined)} onSaved={q.reload} />}
-      {linkFor && <LinkChild g={linkFor} onClose={() => setLinkFor(null)} onDone={q.reload} />}
-      <CredentialsModal creds={creds} onClose={() => setCreds(null)} />
+      {linkFor && <LinkChild {...linkFor} onClose={() => setLinkFor(null)} onDone={q.reload} />}
     </div>
   );
 }
 
-function LinkChild({ g, onClose, onDone }: { g: Guardian; onClose: () => void; onDone: () => void }) {
+function LinkChild({ g, link, onClose, onDone }: { g: Guardian; link?: GuardianLink; onClose: () => void; onDone: () => void }) {
   const fb = useFeedback();
-  const [student, setStudent] = useState<{ id: string; fullName: string } | null>(null);
-  const [relation, setRelation] = useState('الأب');
+  const [student, setStudent] = useState<{ id: string; fullName: string } | null>(link?.student ?? null);
+  const [v, setV] = useState({ relation: link?.relation ?? 'الأب', isPrimary: link?.isPrimary ?? false, authorized: link?.authorized ?? true, authNote: link?.authNote ?? '' });
   const save = async () => {
     try {
-      await api.post(`/guardians/${g.id}/students`, { studentId: student!.id, relation });
-      fb.success(tx('تم ربط الطالب بولي الأمر'));
+      await api.post(`/guardians/${g.id}/students`, { studentId: student!.id, ...v });
+      fb.success(link ? tx('تم الحفظ') : tx('تم ربط الطالب بولي الأمر'));
       onDone();
       onClose();
     } catch (e) {
@@ -229,13 +126,11 @@ function LinkChild({ g, onClose, onDone }: { g: Guardian; onClose: () => void; o
     }
   };
   return (
-    <Modal open onClose={onClose} title={tx('ربط ابن بحساب {0}', g.user.fullName)} footer={<><Button onClick={save} disabled={!student}>{tx('ربط')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
+    <Modal open onClose={onClose} title={link ? tx('صلة {0} بالطالب {1}', g.user.fullName, link.student.fullName) : tx('ربط ابن بحساب {0}', g.user.fullName)} footer={<><Button onClick={save} disabled={!student}>{link ? tx('حفظ') : tx('ربط')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="space-y-3">
-        <StudentPicker exclude={g.students.map((s) => s.student.id)} onPick={setStudent} />
-        {student && <p className="text-sm">{tx('الطالب:')} <b>{student.fullName}</b></p>}
-        <Field label={tx('صلة القرابة')}>
-          <Input value={relation} onChange={(e) => setRelation(e.target.value)} />
-        </Field>
+        {!link && <StudentPicker exclude={g.students.map((s) => s.student.id)} onPick={setStudent} />}
+        {student && !link && <p className="text-sm">{tx('الطالب:')} <b>{student.fullName}</b></p>}
+        <LinkFields v={v} onChange={setV} />
       </div>
     </Modal>
   );

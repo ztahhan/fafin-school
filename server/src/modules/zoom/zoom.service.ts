@@ -206,7 +206,7 @@ export class ZoomService {
     }
   }
   private async warnAdmins(n: number, reason: string) {
-    await this.notify.notify(await this.notify.adminUserIds(), { type: 'ZOOM', title: 'حصص بلا اجتماع Zoom', body: `تعذر إنشاء اجتماع لعدد من الحصص: ${n}. ${reason}`, link: '/admin/zoom' });
+    await this.notify.notify(await this.notify.adminUserIds('zoom.manage'), { type: 'ZOOM', title: 'حصص بلا اجتماع Zoom', body: `تعذر إنشاء اجتماع لعدد من الحصص: ${n}. ${reason}`, link: '/admin/zoom' });
   }
 
   /** بعد إضافة حصص: لا يرمي خطأ، فالحصة محفوظة والاجتماع يُعاد إنشاؤه تلقائياً. يعيد سبب الفشل إن وُجد */

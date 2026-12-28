@@ -4,25 +4,28 @@ import { useEffect, useMemo, useState } from 'react';
 import { CheckCheck, Save } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
-import { ATTENDANCE_LABELS, fmtDate, fmtDateTime, isoDate } from '@/lib/format';
+import { ATTENDANCE_COLORS, ATTENDANCE_LABELS, fmtDate, fmtDateTime, isoDate } from '@/lib/format';
 import { useFeedback } from './feedback';
 import { periodLabel, time } from './lessons';
 import { sectionLabel, SectionSelect } from './pickers';
-import { Badge, Button, Card, DataState, Empty, Field, Input, Select, Table, Td, Th, cn } from './ui';
+import { Badge, Button, Card, DataState, Empty, Field, Input, Pagination, Select, Table, Td, Th, cn } from './ui';
 
 interface Sheet {
   startsAt?: string | null;
   section: { id: string; name: string; gradeLevel: { name: string } };
   session: { id: string; updatedAt: string; takenBy: { fullName: string } | null } | null;
   timetableEntry: { sectionSubjectId: string; sectionSubject: { subject: { name: string } }; teacher: { user: { fullName: string } } } | null;
-  students: { id: string; fullName: string; studentNumber: string; status: string; note: string | null; recorded: boolean }[];
+  students: { id: string; fullName: string; studentNumber: string; status: string; note: string | null; recorded: boolean; corrected: number; zoomKey: string | null; joined: { firstJoinAt: string; lastLeaveAt: string | null; minutes: number | null; sessions: number } | null }[];
+  zoom: { key: string; name: string; minutes: number; sessions: number }[];
 }
 
 const STATUS_STYLE: Record<string, string> = {
   PRESENT: 'bg-emerald-700 text-white border-emerald-600',
   ABSENT: 'bg-red-600 text-white border-red-600',
   LATE: 'bg-amber-700 text-white border-amber-500',
-  EXCUSED: 'bg-sky-600 text-white border-sky-600',
+  LEFT_EARLY: 'bg-orange-700 text-white border-orange-600',
+  EXCUSED: 'bg-sky-700 text-white border-sky-600',
+  REVIEW: 'bg-violet-700 text-white border-violet-600',
 };
 
 /** ورقة الحضور: تحديد المستوى والتاريخ والحصة ثم تسجيل حالة كل طالب */
@@ -34,21 +37,29 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
   const [periodNo, setPeriodNo] = useState(String(initial?.periodNo ?? 1));
   const path = sectionId && date && periodNo ? `/attendance/sheet${qs({ sectionId, date, periodNo })}` : null;
   const q = useApi<Sheet>(path);
-  const [rows, setRows] = useState<Record<string, { status: string; note: string }>>({});
+  const [rows, setRows] = useState<Record<string, { status: string; note: string; zoomKey: string }>>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!q.data) return;
-    setRows(Object.fromEntries(q.data.students.map((s) => [s.id, { status: s.status, note: s.note ?? '' }])));
+    setRows(Object.fromEntries(q.data.students.map((s) => [s.id, { status: s.status, note: s.note ?? '', zoomKey: s.zoomKey ?? '' }])));
   }, [q.data]);
 
   const counts = useMemo(() => {
-    const c: Record<string, number> = { PRESENT: 0, ABSENT: 0, LATE: 0, EXCUSED: 0 };
+    const c: Record<string, number> = Object.fromEntries(Object.keys(ATTENDANCE_LABELS).map((k) => [k, 0]));
     Object.values(rows).forEach((r) => c[r.status]++);
     return c;
   }, [rows]);
 
   const save = async () => {
+    // تصحيح ما سُجّل من قبل يحتاج إلى سبب يبقى في السجل
+    const fixed = q.data?.students.some((s) => s.recorded && rows[s.id] && rows[s.id].status !== s.status);
+    let reason: string | undefined;
+    if (fixed) {
+      const r = await fb.confirm({ title: tx('تصحيح الحضور'), message: tx('سُجّل الحضور من قبل. اكتب سبب التصحيح، وتبقى الحالة السابقة محفوظة في السجل.'), reason: { label: tx('السبب'), minLength: 3 } });
+      if (!r) return;
+      reason = r.reason;
+    }
     setSaving(true);
     try {
       await api.put('/attendance/sheet', {
@@ -56,7 +67,8 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
         date,
         periodNo: Number(periodNo),
         sectionSubjectId: q.data?.timetableEntry?.sectionSubjectId,
-        records: Object.entries(rows).map(([studentId, r]) => ({ studentId, status: r.status, note: r.note || undefined })),
+        records: Object.entries(rows).map(([studentId, r]) => ({ studentId, status: r.status, note: r.note || undefined, zoomKey: r.zoomKey || undefined })),
+        reason,
       });
       fb.success(tx('تم حفظ الحضور والغياب وإشعار أولياء أمور الغائبين'));
       q.reload();
@@ -122,6 +134,7 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
                   </Badge>
                 ))}
               </div>
+              {d.zoom.length > 0 && <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-600">{tx('دخول Zoom دليل مساعد فقط: الأسماء كما كتبها أصحابها، والقرار لك.')}</p>}
               {d.students.length === 0 ? (
                 <Empty text={tx('لا يوجد طلاب في هذا المستوى')} />
               ) : (
@@ -131,16 +144,17 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
                       <Th className="w-10">#</Th>
                       <Th>{tx('الطالب')}</Th>
                       <Th>{tx('الحالة')}</Th>
+                      {d.zoom.length > 0 && <Th>{tx('دخوله إلى Zoom')}</Th>}
                       <Th>{tx('ملاحظة')}</Th>
                     </tr>
                   </thead>
                   <tbody>
                     {d.students.map((s, i) => {
-                      const r = rows[s.id] ?? { status: 'PRESENT', note: '' };
+                      const r = rows[s.id] ?? { status: 'PRESENT', note: '', zoomKey: '' };
                       return (
                         <tr key={s.id} className={cn(r.status === 'ABSENT' && 'bg-red-50/50')}>
                           <Td className="text-slate-400 tabular">{i + 1}</Td>
-                          <Td className="font-medium">{s.fullName}</Td>
+                          <Td className="font-medium">{s.fullName}{s.corrected > 0 && <div className="text-xs font-normal text-slate-500">{tx('صُحّح {0} مرة', s.corrected)}</div>}</Td>
                           <Td>
                             <div className="flex flex-wrap gap-1">
                               {Object.keys(ATTENDANCE_LABELS).map((st) => (
@@ -155,6 +169,11 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
                               ))}
                             </div>
                           </Td>
+                          {d.zoom.length > 0 && (
+                            <Td>
+                              <Select aria-label={tx('اسمه في Zoom')} className="!w-52" value={r.zoomKey} onChange={(e) => setRows({ ...rows, [s.id]: { ...r, zoomKey: e.target.value } })} placeholder={s.joined ? tx('مسجل: {0} دقيقة', s.joined.minutes ?? 0) : tx('لم يُربط')} options={d.zoom.map((z) => ({ value: z.key, label: tx('{0} ({1} دقيقة)', z.name, z.minutes) }))} />
+                            </Td>
+                          )}
                           <Td>
                             <Input value={r.note} onChange={(e) => setRows({ ...rows, [s.id]: { ...r, note: e.target.value } })} placeholder={tx('اختياري')} className="min-w-[140px]" />
                           </Td>
@@ -169,6 +188,35 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
         </DataState>
       )}
     </div>
+  );
+}
+
+/** كل تصحيح للحضور: من غيّره ومتى ولماذا */
+export function AttendanceChanges() {
+  const [page, setPage] = useState(1);
+  const q = useApi<{ page: number; pageSize: number; total: number; items: { id: string; from: string; to: string; reason: string | null; createdAt: string; by: string | null; date: string; subject: string | null; student: { id: string; fullName: string }; section: { name: string; gradeLevel: { name: string } } }[] }>(`/attendance/changes${qs({ page })}`);
+  return (
+    <Card padded={false} title={tx('تصحيحات الحضور')}>
+      <DataState {...q} empty={(d) => !d.items.length}>
+        {(d) => (
+          <>
+            <Table>
+              <thead><tr><Th>{tx('الطالب')}</Th><Th>{tx('الحصة')}</Th><Th>{tx('التغيير')}</Th><Th>{tx('السبب')}</Th><Th>{tx('غيّره')}</Th></tr></thead>
+              <tbody>{d.items.map((r) => (
+                <tr key={r.id}>
+                  <Td className="font-medium">{r.student.fullName}<div className="text-xs font-normal text-slate-500">{sectionLabel(r.section)}</div></Td>
+                  <Td>{r.subject ?? '—'}<div className="text-xs text-slate-500">{fmtDate(r.date)}</div></Td>
+                  <Td><Badge color={ATTENDANCE_COLORS[r.from]}>{ATTENDANCE_LABELS[r.from]}</Badge> {tx('ثم')} <Badge color={ATTENDANCE_COLORS[r.to]}>{ATTENDANCE_LABELS[r.to]}</Badge></Td>
+                  <Td className="max-w-xs whitespace-normal">{r.reason ?? '—'}</Td>
+                  <Td>{r.by ?? '—'}<div className="text-xs text-slate-500">{fmtDateTime(r.createdAt)}</div></Td>
+                </tr>
+              ))}</tbody>
+            </Table>
+            <Pagination page={d.page} pageSize={d.pageSize} total={d.total} onChange={setPage} />
+          </>
+        )}
+      </DataState>
+    </Card>
   );
 }
 

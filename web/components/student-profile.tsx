@@ -10,6 +10,8 @@ import { NotesList, ParentHomeworkList, StudentAttendance, StudentFull, StudentG
 import { TranscriptReport } from './reports';
 import { TimetableGrid, TTData } from './timetable';
 import { PhoneText } from './phone';
+import { AchievementGallery } from './rewards';
+import { StudentOverview } from './student-overview';
 import { StudentLearning } from './learning/student';
 import { StudentQuran } from './learning/quran';
 import { StudentAnalytics } from './analytics';
@@ -24,7 +26,7 @@ export function StudentProfile({ id, back }: { id: string; back: string }) {
   const [tab, setTab] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('tab')) ?? 'info');
   const tabs = [
     { value: 'info', label: tx('البيانات') },
-    ...(can('learning.view') ? [{ value: 'learning', label: tx('التعلّم') }, { value: 'quran', label: tx('القرآن') }] : []),
+    ...(can('learning.view') ? [{ value: 'overview', label: tx('ملخص التعلّم') }, { value: 'learning', label: tx('التعلّم') }, { value: 'achievements', label: tx('الإنجازات') }, { value: 'quran', label: tx('القرآن') }] : []),
     ...(can('assessments.view') ? [{ value: 'grades', label: tx('العلامات') }] : []),
     ...(can('attendance.view') ? [{ value: 'attendance', label: tx('الحضور') }] : []),
     ...(can('notes.view') ? [{ value: 'notes', label: tx('الملاحظات') }] : []),
@@ -67,6 +69,8 @@ export function StudentProfile({ id, back }: { id: string; back: string }) {
                 )}
               </div>
             )}
+            {tab === 'overview' && <StudentOverview studentId={id} />}
+            {tab === 'achievements' && <AchievementGallery studentId={id} />}
             {tab === 'learning' && <StudentLearning studentId={id} />}
             {tab === 'quran' && <StudentQuran studentId={id} />}
             {tab === 'grades' && <StudentGrades studentId={id} />}

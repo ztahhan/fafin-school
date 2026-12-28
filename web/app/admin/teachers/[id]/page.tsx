@@ -6,7 +6,7 @@ import { TeacherAssignModal, TeacherAssignments } from '@/components/teacher-ass
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
-import { fmtDate } from '@/lib/format';
+import { EMPLOYMENT_LABELS, fmtDate, STAGE_LABELS } from '@/lib/format';
 import { useFeedback } from '@/components/feedback';
 import { CredentialsModal } from '@/components/credentials';
 import { TimetableGrid, TTData } from '@/components/timetable';
@@ -14,7 +14,7 @@ import { TeacherForm, TeacherRow } from '@/components/teacher-form';
 import { TeacherSubjectsModal } from '@/components/staffing';
 import { PhoneText } from '@/components/phone';
 import { TeacherAnalytics } from '@/components/analytics';
-import { Badge, Button, Card, DataState, PageHeader, StatCard, Table, Td, Th } from '@/components/ui';
+import { Badge, Button, Card, DataState, LinkButton, PageHeader, StatCard, Table, Td, Th } from '@/components/ui';
 import { sectionLabel } from '@/components/pickers';
 
 interface TeacherFull extends TeacherRow {
@@ -22,6 +22,8 @@ interface TeacherFull extends TeacherRow {
   assignments: (TeacherRow['assignments'][number] & { sectionSubject: TeacherRow['assignments'][number]['sectionSubject'] & { section: { year: { name: string; isCurrent: boolean } } } })[];
   _count: { timetable: number; assessments: number; homework: number };
 }
+
+const Row = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="flex justify-between gap-3"><dt className="shrink-0 text-slate-500">{label}</dt><dd className="text-end">{children}</dd></div>;
 
 export default function TeacherPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -50,7 +52,8 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
                   <Button variant="secondary" onClick={() => setEditing(true)}>
                     <Pencil className="h-4 w-4" /> {tx('تعديل')}
                   </Button>
-                  {can('users.manage') && (
+                  {can('users.view') && <LinkButton href={`/admin/users/${t.user.id}`}>{tx('الحساب والدعوة')}</LinkButton>}
+                  {can('users.edit') && !t.user.pendingInvite && (
                     <Button
                       variant="secondary"
                       onClick={async () => {
@@ -97,6 +100,11 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
               <dl className="space-y-2 text-sm">
                 <div className="flex justify-between"><dt className="text-slate-500">{tx('الرقم الوظيفي')}</dt><dd>{t.employeeNumber ?? '—'}</dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">{tx('المؤهل')}</dt><dd>{t.qualification ?? '—'}</dd></div>
+                <Row label={tx('سنوات الخبرة')}>{t.experienceYears ?? '—'}</Row>
+                <Row label={tx('اللغات')}>{t.languages?.join(tx('، ')) || '—'}</Row>
+                <Row label={tx('الأعمار')}>{t.stages?.map((s) => STAGE_LABELS[s]).join(tx('، ')) || '—'}</Row>
+                <Row label={tx('نوع العمل')}>{t.employmentStatus ? EMPLOYMENT_LABELS[t.employmentStatus] : '—'}</Row>
+                <Row label={tx('مرجع اتفاق الأجر')}>{t.agreementRef ?? '—'}</Row>
                 <div className="flex justify-between"><dt className="text-slate-500">{tx('تاريخ التعيين')}</dt><dd>{fmtDate(t.hireDate)}</dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">{tx('الهاتف')}</dt><dd><PhoneText value={t.user.phone} /></dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">{tx('البريد')}</dt><dd dir="ltr">{t.user.email ?? '—'}</dd></div>

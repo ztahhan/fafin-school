@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
  * يفتح نافذة الطباعة في المتصفح وفيها «حفظ بتنسيق PDF»، فيبقى النص العربي سليماً وقابلاً للبحث.
  * كل <section> داخل children ورقة مستقلة، ولا يُطبع معها شيء من الصفحة.
  */
-export function PrintSheets({ fileName, landscape, onDone, children }: { fileName: string; landscape?: boolean; onDone: () => void; children: ReactNode }) {
+export function PrintSheets({ fileName, landscape, css, onDone, children }: { fileName: string; landscape?: boolean; css?: string; onDone: () => void; children: ReactNode }) {
   const done = useRef(onDone);
   done.current = onDone;
   useEffect(() => {
@@ -27,6 +27,7 @@ export function PrintSheets({ fileName, landscape, onDone, children }: { fileNam
   }, [fileName]);
   return createPortal(
     <div className="request-print platform">
+      {css && <style>{css}</style>}
       {landscape && <style>{'@page{size:A4 landscape;margin:0}'}</style>}
       {children}
     </div>,

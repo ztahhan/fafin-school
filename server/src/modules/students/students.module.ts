@@ -100,7 +100,7 @@ export class StudentsService {
         take,
         orderBy: { fullName: 'asc' },
         select: {
-          id: true, studentNumber: true, fullName: true, gender: true, birthDate: true, status: true, phone: true,
+          id: true, studentNumber: true, fullName: true, gender: true, birthDate: true, status: true, phone: true, createdAt: true,
           enrollments: {
             where: year ? { yearId: year.id } : {},
             select: { section: { select: { id: true, name: true, gradeLevel: { select: { name: true, number: true } } } } },
@@ -132,6 +132,8 @@ export class StudentsService {
     if (!s) throw new NotFoundException('الطالب غير موجود');
     // الأستاذ وولي الأمر لا يحتاجان الرقم الوطني
     if (user.role !== 'ADMIN') return { ...s, nationalId: undefined };
+    // مدير يعرض الطلاب ولا يديرهم (المالية والدعم): بلا هوية ولا ملاحظات صحية
+    if (!user.permissions.includes('students.manage')) return { ...s, nationalId: undefined, healthNotes: undefined };
     return s;
   }
 

@@ -67,7 +67,7 @@ export class ScopeService {
   // ------------------------------------------------------------ ولي الأمر
 
   async parentStudentIds(guardianId: string) {
-    const rows = await this.prisma.studentGuardian.findMany({ where: { guardianId }, select: { studentId: true } });
+    const rows = await this.prisma.studentGuardian.findMany({ where: { guardianId, authorized: true }, select: { studentId: true } });
     return rows.map((r) => r.studentId);
   }
 
@@ -110,7 +110,7 @@ export class ScopeService {
       include: { gradeLevel: true, year: true },
     });
     if (!section) throw new NotFoundException('المستوى غير موجود');
-    if (user.role === 'ADMIN') return section;
+    if (user.role === 'ADMIN' && ['classes.view', 'students.view', 'timetable.view'].some((p) => user.permissions.includes(p))) return section;
     if (user.role === 'TEACHER') {
       const ids = await this.teacherSectionIds(user.teacherId!);
       if (ids.includes(sectionId)) return section;
@@ -124,10 +124,10 @@ export class ScopeService {
 
   /** حصة بعينها: الإدارة، ومعلمها، وولي أمر طالب فيها. الحصة الفردية لا يراها بقية أولياء أمور المستوى */
   async assertLessonAccess(user: AuthUser, l: { id: string; teacherId: string; sectionId: string; kind: LessonKind }) {
-    if (user.role === 'ADMIN') return;
+    if (user.role === 'ADMIN' && user.permissions.includes('timetable.view')) return;
     if (user.role === 'TEACHER' && l.teacherId === user.teacherId) return;
     if (user.role === 'PARENT') {
-      const student: Prisma.StudentWhereInput = { status: 'ACTIVE', guardians: { some: { guardianId: user.guardianId! } } };
+      const student: Prisma.StudentWhereInput = { status: 'ACTIVE', guardians: { some: { guardianId: user.guardianId!, authorized: true } } };
       const n = l.kind === 'CLASS' ? await this.prisma.enrollment.count({ where: { sectionId: l.sectionId, student } }) : await this.prisma.lessonStudent.count({ where: { lessonId: l.id, student } });
       if (n) return;
     }
@@ -137,7 +137,7 @@ export class ScopeService {
   async assertStudentAccess(user: AuthUser, studentId: string) {
     const exists = await this.prisma.student.findUnique({ where: { id: studentId }, select: { id: true } });
     if (!exists) throw new NotFoundException('الطالب غير موجود');
-    if (user.role === 'ADMIN') return;
+    if (user.role === 'ADMIN' && user.permissions.includes('students.view')) return;
     const where = await this.studentScopeWhere(user);
     const ok = await this.prisma.student.count({ where: { AND: [where, { id: studentId }] } });
     if (!ok) throw new ForbiddenException(NO_ACCESS);
@@ -160,19 +160,21 @@ export class ScopeService {
   /** تسجيل صوت الطفل: ولي أمره، والإدارة، ومعلم القرآن الذي يقع الطالب في نطاقه فقط */
   async assertRecitationAccess(user: AuthUser, studentId: string) {
     await this.assertStudentAccess(user, studentId);
+    // صوت الطفل لا يسمعه مدير لا يعمل في التقييم
+    if (user.role === 'ADMIN' && !user.permissions.includes('learning.assess')) throw new ForbiddenException(NO_ACCESS);
     if (user.role === 'TEACHER' && !(user.permissions.includes('learning.assess') && (await this.isQuranTeacher(user.teacherId!)))) throw new ForbiddenException(NO_ACCESS);
   }
 
   /** شرط Prisma يقصر قائمة الطلاب على نطاق المستخدم */
   async studentScopeWhere(user: AuthUser): Promise<Prisma.StudentWhereInput> {
-    if (user.role === 'ADMIN') return {};
+    if (user.role === 'ADMIN' && user.permissions.includes('students.view')) return {};
     if (user.role === 'TEACHER') {
       const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true } });
       const sectionIds = await this.teacherSectionIds(user.teacherId!, year?.id);
       return { enrollments: { some: { sectionId: { in: sectionIds } } } };
     }
     if (user.role === 'PARENT') {
-      return { guardians: { some: { guardianId: user.guardianId! } } };
+      return { guardians: { some: { guardianId: user.guardianId!, authorized: true } } };
     }
     return { id: '__none__' };
   }

@@ -9,9 +9,10 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { homeFor, Me, Role, SessionProvider } from '@/lib/session';
-import { Loading, cn } from './ui';
+import { Loading, cn, useActiveTab } from './ui';
 import { SiteFooter } from './site-footer';
-import { ROLE_LABELS } from '@/lib/format';
+import { ADMIN_ROLE_LABELS, ROLE_LABELS } from '@/lib/format';
+import { PasswordPrompt } from './password-prompt';
 
 interface NavItem {
   href: string;
@@ -29,7 +30,7 @@ const I = (C: typeof Home) => <C className="h-[18px] w-[18px]" />;
 
 const NAV: Record<Role, NavGroup[]> = {
   ADMIN: [
-    { label: tx('الرئيسية'), icon: I(Home), items: [{ href: '/admin', label: tx('لوحة التحكم') }] },
+    { label: tx('الرئيسية'), icon: I(Home), items: [{ href: '/admin', label: tx('لوحة التحكم') }, { href: '/admin/center', label: tx('مركز التحكم'), perm: 'dashboard.view' }] },
     {
       label: tx('الطلبات'),
       icon: I(UserPlus),
@@ -82,6 +83,7 @@ const NAV: Record<Role, NavGroup[]> = {
         { href: '/admin/homework', label: tx('الواجبات'), perm: 'homework.view' },
         { href: '/admin/exams', label: tx('الاختبارات الإلكترونية'), perm: 'exams.manage' },
         { href: '/admin/certificates', label: tx('الشهادات'), perm: 'certificates.manage' },
+        { href: '/admin/rewards', label: tx('المكافآت والتصاميم'), perm: 'rewards.manage' },
       ],
     },
     {
@@ -109,7 +111,7 @@ const NAV: Record<Role, NavGroup[]> = {
       icon: I(Settings),
       items: [
         { href: '/admin/settings', label: tx('الإعدادات والسنوات'), perm: 'settings.manage' },
-        { href: '/admin/users', label: tx('المستخدمون'), perm: 'users.manage' },
+        { href: '/admin/users', label: tx('المستخدمون'), perm: 'users.view' },
         { href: '/admin/permissions', label: tx('الصلاحيات'), perm: 'permissions.manage' },
         { href: '/admin/audit', label: tx('سجل العمليات'), perm: 'audit.view' },
         { href: '/admin/zoom', label: tx('الحصص المباشرة'), perm: 'zoom.manage' },
@@ -186,6 +188,7 @@ const NAV: Record<Role, NavGroup[]> = {
         { href: '/parent/exams', label: tx('الاختبارات'), perm: 'learning.view' },
         { href: '/parent/progress', label: tx('تقرير التقدّم'), perm: 'reports.view' },
         { href: '/parent/certificates', label: tx('الشهادات'), perm: 'learning.view' },
+        { href: '/parent/achievements', label: tx('الإنجازات'), perm: 'learning.view' },
         { href: '/parent/notes', label: tx('الملاحظات'), perm: 'notes.view' },
       ],
     },
@@ -205,6 +208,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
   const router = useRouter();
   const pathname = usePathname();
   const [me, setMe] = useState<Me | null>(null);
+  const sections = useActiveTab<HTMLElement>(`${pathname}|${!!me}`);
   const [open, setOpen] = useState(false);
   const [counts, setCounts] = useState({ notifications: 0, messages: 0 });
 
@@ -329,7 +333,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
               {counts.notifications > 0 && <span className="absolute -top-0.5 -end-0.5 min-w-[18px] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-[18px] text-white">{counts.notifications}</span>}
             </Link>
             <div className="hidden text-end sm:block">
-              <div className="text-xs text-slate-400">{ROLE_LABELS[me.role]}</div>
+              <div className="text-xs text-slate-500">{me.role === 'ADMIN' && me.adminRole ? ADMIN_ROLE_LABELS[me.adminRole] : ROLE_LABELS[me.role]}</div>
               <div className="text-xs font-medium text-slate-600" dir="ltr">
                 {me.username}
               </div>
@@ -337,9 +341,9 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
           </header>
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
             {current && current.items.length > 1 && (
-              <nav aria-label={current.label} className="no-print mb-5 flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-slate-200">
+              <nav ref={sections} aria-label={current.label} className="no-print mb-5 flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-slate-200">
                 {current.items.map((i) => (
-                  <Link key={i.href} href={i.href} aria-current={isActive(i.href) ? 'page' : undefined} className={cn('whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium', isActive(i.href) ? 'border-brand-700 text-brand-800' : 'border-transparent text-slate-600 hover:text-slate-900')}>
+                  <Link key={i.href} href={i.href} data-active={isActive(i.href)} aria-current={isActive(i.href) ? 'page' : undefined} className={cn('whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium', isActive(i.href) ? 'border-brand-700 text-brand-800' : 'border-transparent text-slate-600 hover:text-slate-900')}>
                     {i.label}
                   </Link>
                 ))}
@@ -348,6 +352,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
             {children}
           </main>
           <SiteFooter />
+          <PasswordPrompt />
         </div>
       </div>
     </SessionProvider>

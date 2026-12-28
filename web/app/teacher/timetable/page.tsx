@@ -8,6 +8,7 @@ import { Leaves } from '@/components/lesson-admin';
 import { LessonCalendar, NextLesson } from '@/components/lesson-calendar';
 import { PlanLesson } from '@/components/lesson-planner';
 import { AvailabilityEditor } from '@/components/lessons';
+import { TeacherLimits } from '@/components/replacements';
 import { TimetableGrid, TTData } from '@/components/timetable';
 import { Button, Card, DataState, PageHeader, Tabs } from '@/components/ui';
 
@@ -31,7 +32,7 @@ export default function TeacherTimetablePage() {
           )}
         </DataState>
       )}
-      {tab === 'times' && <AvailabilityEditor hint={tx('حدد الأوقات التي تناسبك. نقترحها أولاً عند تغيير موعد حصة، وننبّه إن كان الموعد خارجها.')} />}
+      {tab === 'times' && <div className="space-y-4"><AvailabilityEditor hint={tx('حدد الأوقات التي تناسبك. لا تُحفظ حصة خارجها إلا بقرار من الإدارة.')} /><TeacherLimits /></div>}
     </div>
   );
 }

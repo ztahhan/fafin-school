@@ -177,19 +177,20 @@ export class ReportsService {
       const absent = c('ABSENT');
       const late = c('LATE');
       const excused = c('EXCUSED');
-      const total = present + absent + late + excused;
+      const leftEarly = c('LEFT_EARLY');
+      const total = present + absent + late + excused + leftEarly;
       return {
         studentId: e.studentId,
         fullName: e.student.fullName,
         studentNumber: e.student.studentNumber,
         section: `${groupName(e.section)}`,
-        present, absent, late, excused, total,
-        rate: total ? round(((present + late) / total) * 100, 1) : null,
+        present, absent, late, excused, leftEarly, total,
+        rate: total ? round(((present + late + leftEarly) / total) * 100, 1) : null,
       };
     });
-    const totals = rows.reduce((a, r) => ({ present: a.present + r.present, absent: a.absent + r.absent, late: a.late + r.late, excused: a.excused + r.excused }), { present: 0, absent: 0, late: 0, excused: 0 });
-    const all = totals.present + totals.absent + totals.late + totals.excused;
-    return { from, to, rows, totals: { ...totals, rate: all ? round(((totals.present + totals.late) / all) * 100, 1) : null } };
+    const totals = rows.reduce((a, r) => ({ present: a.present + r.present, absent: a.absent + r.absent, late: a.late + r.late, excused: a.excused + r.excused, leftEarly: a.leftEarly + r.leftEarly }), { present: 0, absent: 0, late: 0, excused: 0, leftEarly: 0 });
+    const all = totals.present + totals.absent + totals.late + totals.excused + totals.leftEarly;
+    return { from, to, rows, totals: { ...totals, rate: all ? round(((totals.present + totals.late + totals.leftEarly) / all) * 100, 1) : null } };
   }
 
   async attendanceExport(user: AuthUser, q: { sectionId?: string; from?: string; to?: string }, res: Response) {
@@ -202,7 +203,7 @@ export class ReportsService {
         subtitle: `من ${d.from.toISOString().slice(0, 10)} إلى ${d.to.toISOString().slice(0, 10)}`,
         columns: [
           { header: 'رقم الطالب', key: 'studentNumber', width: 12 }, { header: 'الاسم', key: 'fullName', width: 28 }, { header: 'المستوى', key: 'section', width: 20 },
-          { header: 'حضور', key: 'present', width: 9 }, { header: 'غياب', key: 'absent', width: 9 }, { header: 'تأخر', key: 'late', width: 9 }, { header: 'مبرر', key: 'excused', width: 9 }, { header: 'نسبة الحضور %', key: 'rate', width: 13 },
+          { header: 'حضور', key: 'present', width: 9 }, { header: 'غياب', key: 'absent', width: 9 }, { header: 'تأخر', key: 'late', width: 9 }, { header: 'خروج مبكر', key: 'leftEarly', width: 10 }, { header: 'مبرر', key: 'excused', width: 9 }, { header: 'نسبة الحضور %', key: 'rate', width: 13 },
         ],
         rows: d.rows,
       },

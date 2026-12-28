@@ -14,6 +14,7 @@ import { Conflicts, Leaves, LessonSettings } from '@/components/lesson-admin';
 import { LessonCalendar } from '@/components/lesson-calendar';
 import { PlanLesson } from '@/components/lesson-planner';
 import { AvailabilityEditor } from '@/components/lessons';
+import { Replacements, TeacherLimits } from '@/components/replacements';
 import { TimetableGrid, TTData, TTEntry } from '@/components/timetable';
 import { Button, Card, DataState, Field, Input, Loading, Modal, PageHeader, Select, Tabs } from '@/components/ui';
 
@@ -33,12 +34,12 @@ export default function TimetablePage() {
   );
 }
 
-const TABS = [{ value: 'lessons', label: tx('التقويم') }, { value: 'weekly', label: tx('الجدول الأسبوعي') }, { value: 'times', label: tx('أوقات المعلمين') }, { value: 'leaves', label: tx('الغياب') }, { value: 'conflicts', label: tx('التعارضات') }, { value: 'settings', label: tx('الإعدادات') }];
+const TABS = [{ value: 'lessons', label: tx('التقويم') }, { value: 'weekly', label: tx('الجدول الأسبوعي') }, { value: 'times', label: tx('أوقات المعلمين') }, { value: 'leaves', label: tx('الغياب') }, { value: 'replacements', label: tx('البدلاء') }, { value: 'conflicts', label: tx('التعارضات') }, { value: 'settings', label: tx('الإعدادات') }];
 
 function Timetable() {
   const params = useSearchParams();
   const { can } = useSession();
-  const tabs = TABS.filter((t) => can('timetable.manage') || !['conflicts', 'settings'].includes(t.value));
+  const tabs = TABS.filter((t) => can('timetable.manage') || !['conflicts', 'settings', 'replacements'].includes(t.value));
   const asked = params.get('view');
   const [view, setView] = useState(tabs.find((t) => t.value === asked)?.value ?? (params.get('section') || params.get('teacher') ? 'weekly' : 'lessons'));
   const [plan, setPlan] = useState(false);
@@ -50,6 +51,7 @@ function Timetable() {
       {view === 'weekly' && <Weekly />}
       {view === 'times' && <TeacherTimes />}
       {view === 'leaves' && <Leaves />}
+      {view === 'replacements' && <Replacements />}
       {view === 'conflicts' && <Conflicts />}
       {view === 'settings' && <LessonSettings />}
     </div>
@@ -61,6 +63,7 @@ function TeacherTimes() {
   return (
     <div className="space-y-4">
       <Select className="w-60" aria-label={tx('المعلم')} value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder={tx('اختر المعلم')} options={useTeacherOptions()} />
+      {teacherId && <TeacherLimits key={`l${teacherId}`} teacherId={teacherId} />}
       {teacherId && <AvailabilityEditor key={teacherId} filter={{ teacherId }} hint={tx('الأوقات التي تناسب هذا المعلم. يمكنه تعديلها من حسابه.')} />}
     </div>
   );

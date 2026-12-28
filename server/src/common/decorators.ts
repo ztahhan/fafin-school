@@ -7,6 +7,7 @@ export const IS_PUBLIC = 'isPublic';
 export const PERMS_KEY = 'requiredPermissions';
 export const ROLES_KEY = 'requiredRoles';
 export const ALLOW_PENDING_PASSWORD = 'allowPendingPassword';
+export const RECENT_PASSWORD = 'recentPassword';
 
 /** مسار عام لا يتطلب تسجيل دخول */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
@@ -19,6 +20,9 @@ export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
 
 /** يسمح بالوصول حتى لو كان على المستخدم تغيير كلمة المرور */
 export const AllowPendingPassword = () => SetMetadata(ALLOW_PENDING_PASSWORD, true);
+
+/** عملية حساسة: تتطلب كلمة مرور أُكدت خلال آخر عشر دقائق */
+export const RecentPassword = () => SetMetadata(RECENT_PASSWORD, true);
 
 export const CurrentUser = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): AuthUser => ctx.switchToHttp().getRequest().user,

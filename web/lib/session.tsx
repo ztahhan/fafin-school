@@ -7,6 +7,7 @@ export interface Me {
   username: string;
   fullName: string;
   role: Role;
+  adminRole?: string | null;
   teacherId?: string;
   guardianId?: string;
   mustChangePassword: boolean;

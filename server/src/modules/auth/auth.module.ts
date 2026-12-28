@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpException, Injectable, Module, Post, Req, Res, UnauthorizedException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpException, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Post, Req, Res, UnauthorizedException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { isDemo } from '../../core/demo';
 import { ApiTags } from '@nestjs/swagger';
 import { JwtService } from '@nestjs/jwt';
@@ -10,7 +10,9 @@ import type { Request, Response } from 'express';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
 import { PUBLISHED_PASSWORDS } from '../../core/published-passwords';
-import { AUTH_COOKIE } from '../../core/auth.guard';
+import { AUTH_COOKIE, JwtPayload } from '../../core/auth.guard';
+import { FAILURE_WINDOW, loginAttempts, MAX_FAILURES } from '../../core/login-attempts';
+import { NotifyService } from '../../core/notify.service';
 import { AllowPendingPassword, CurrentUser, Public } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { PERMISSIONS } from '../../common/permissions';
@@ -18,6 +20,11 @@ import { PERMISSIONS } from '../../common/permissions';
 class LoginDto {
   @IsString() @IsNotEmpty({ message: 'اسم المستخدم مطلوب' }) @MaxLength(100)
   username: string;
+  @IsString() @IsNotEmpty({ message: 'كلمة المرور مطلوبة' }) @MaxLength(200)
+  password: string;
+}
+
+class ConfirmPasswordDto {
   @IsString() @IsNotEmpty({ message: 'كلمة المرور مطلوبة' }) @MaxLength(200)
   password: string;
 }
@@ -36,17 +43,16 @@ export function validatePasswordStrength(pw: string) {
   if (PUBLISHED_PASSWORDS.includes(pw)) throw new BadRequestException('كلمة المرور هذه معروفة للعامة. اختر كلمة أخرى');
 }
 
-/** حد المحاولات الفاشلة على اسم المستخدم الواحد مهما تعددت عناوين المهاجم (حد العنوان الواحد في Throttle) */
-const MAX_FAILURES = 20;
-const FAILURE_WINDOW = 15 * 60_000;
+/** بعد تأكيد كلمة المرور تُسمح العمليات الحساسة هذه المدة */
+const RECENT = 10 * 60_000;
 /** بصمة لا تطابق أي كلمة مرور: يُقارن بها حين لا يوجد الحساب، فلا يكشف زمن الرد أسماء المستخدمين */
 const NO_USER_HASH = bcrypt.hashSync(randomBytes(32).toString('base64url'), 10);
 
 @Injectable()
 export class AuthService {
-  constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService) {}
+  constructor(private prisma: PrismaService, private jwt: JwtService, private audit: AuditService, private notify: NotifyService) {}
 
-  private failures = new Map<string, { count: number; until: number }>();
+  private failures = loginAttempts;
 
   /** يتحقق من الاسم وكلمة المرور، ويسجل كل محاولة فاشلة */
   private async verify(dto: LoginDto, ip?: string, client?: string) {
@@ -58,23 +64,56 @@ export class AuthService {
 
     const user = await this.prisma.user.findUnique({ where: { username } });
     const ok = await bcrypt.compare(dto.password, user?.passwordHash ?? NO_USER_HASH);
+    // القفل محفوظ في القاعدة، فلا يزول بإعادة تشغيل الخادم. الرد نفسه لمن لا حساب له
+    if (user?.lockedUntil && user.lockedUntil > new Date()) throw new HttpException('محاولات كثيرة، يرجى الانتظار قليلاً', 429);
     if (!user || !ok) {
       if (this.failures.size > 5000) for (const [k, v] of this.failures) if (v.until <= now) this.failures.delete(k);
       const cur = this.failures.get(username);
       this.failures.set(username, { count: (cur?.count ?? 0) + 1, until: cur?.until ?? now + FAILURE_WINDOW });
       await this.audit.log({ userId: user?.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username, ...(client ? { client } : {}) }, ip });
+      if (user && (cur?.count ?? 0) + 1 >= MAX_FAILURES) {
+        await this.prisma.user.update({ where: { id: user.id }, data: { lockedUntil: new Date(now + FAILURE_WINDOW) } });
+        await this.audit.log({ userId: user.id, action: 'ACCOUNT_LOCKED', entity: 'User', entityId: user.id, ip });
+        await this.notify.notify([user.id], { type: 'SECURITY', title: 'محاولات دخول كثيرة إلى حسابك', body: 'أُوقف الدخول مؤقتاً. إن لم تكن أنت، فغيّر كلمة مرورك وراجع جلساتك', link: '/account' });
+      }
       throw new UnauthorizedException('اسم المستخدم أو كلمة المرور غير صحيحة');
     }
     this.failures.delete(username);
     return user;
   }
 
-  async login(dto: LoginDto, ip?: string) {
+  /** جلسة جديدة ورمزها. الدخول الآن تأكيد حديث لكلمة المرور */
+  private async open(user: { id: string; tokenVersion: number }, client: string, from: From, expiresIn?: `${number}d`) {
+    const s = await this.prisma.userSession.create({ data: { userId: user.id, client, ip: from.ip, userAgent: from.agent?.slice(0, 200), elevatedUntil: new Date(Date.now() + RECENT) } });
+    return this.jwt.signAsync({ sub: user.id, ver: user.tokenVersion, sid: s.id }, expiresIn ? { expiresIn } : {});
+  }
+
+  /** تأكيد كلمة المرور قبل عملية حساسة. الرمز القديم بلا جلسة يُستبدل بجلسة */
+  async confirmPassword(user: AuthUser, password: string, from: From) {
+    const u = await this.verify({ username: user.username, password }, from.ip);
+    await this.audit.log({ userId: user.id, action: 'PASSWORD_CONFIRMED', entity: 'User', entityId: user.id, ip: from.ip });
+    if (!user.sessionId) return this.open(u, 'web', from);
+    await this.prisma.userSession.update({ where: { id: user.sessionId }, data: { elevatedUntil: new Date(Date.now() + RECENT) } });
+    return null;
+  }
+
+  sessions(user: AuthUser) {
+    return this.prisma.userSession.findMany({ where: { userId: user.id, revokedAt: null, lastSeenAt: { gt: new Date(Date.now() - 31 * 86_400_000) } }, orderBy: { lastSeenAt: 'desc' }, take: 30, select: { id: true, client: true, userAgent: true, createdAt: true, lastSeenAt: true } });
+  }
+  async endSession(user: AuthUser, id: string) {
+    const r = await this.prisma.userSession.updateMany({ where: { id, userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (!r.count) throw new NotFoundException('الجلسة غير موجودة');
+    await this.audit.log({ userId: user.id, action: 'SESSION_ENDED', entity: 'User', entityId: user.id });
+    return { message: 'أُنهيت الجلسة' };
+  }
+
+  async login(dto: LoginDto, from: From) {
+    const ip = from.ip;
     const user = await this.verify(dto, ip);
     if (!user.isActive) throw new UnauthorizedException('هذا الحساب موقوف. يرجى مراجعة الإدارة');
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     await this.audit.log({ userId: user.id, action: 'LOGIN', entity: 'User', entityId: user.id, ip });
-    const token = await this.jwt.signAsync({ sub: user.id, ver: user.tokenVersion });
+    const token = await this.open(user, 'web', from);
     return { token, user: { id: user.id, fullName: user.fullName, role: user.role, mustChangePassword: user.mustChangePassword } };
   }
 
@@ -83,27 +122,28 @@ export class AuthService {
    * (MOBILE_TOKEN_TTL، افتراضياً 30 يوماً) كي تعمل الإشعارات في الخلفية. يبقى الإبطال ممكناً
    * عبر tokenVersion (تغيير كلمة المرور أو "إنهاء الجلسات" من الإدارة).
    */
-  mobileLogin(dto: LoginDto, ip?: string) {
-    return this.roleMobileLogin(dto, 'PARENT', 'هذا التطبيق مخصص لأولياء الأمور فقط. يرجى استخدام منصة الويب لحسابات الإدارة والأساتذة', ip);
+  mobileLogin(dto: LoginDto, from: From) {
+    return this.roleMobileLogin(dto, 'PARENT', 'هذا التطبيق مخصص لأولياء الأمور فقط. يرجى استخدام منصة الويب لحسابات الإدارة والأساتذة', from);
   }
 
   /** دخول تطبيق المعلمين (Android): حسابات المعلمين فقط، بنفس قواعد الرمز أعلاه */
-  teacherMobileLogin(dto: LoginDto, ip?: string) {
-    return this.roleMobileLogin(dto, 'TEACHER', 'هذا التطبيق مخصص للمعلمين فقط. يستخدم أولياء الأمور تطبيقهم الخاص، وتستخدم الإدارة منصة الويب', ip);
+  teacherMobileLogin(dto: LoginDto, from: From) {
+    return this.roleMobileLogin(dto, 'TEACHER', 'هذا التطبيق مخصص للمعلمين فقط. يستخدم أولياء الأمور تطبيقهم الخاص، وتستخدم الإدارة منصة الويب', from);
   }
 
   /** التطبيق الموحد القادم: الأدوار الثلاثة، ويختار التطبيق واجهته من role */
-  appLogin(dto: LoginDto, ip?: string) {
-    return this.roleMobileLogin(dto, null, '', ip);
+  appLogin(dto: LoginDto, from: From) {
+    return this.roleMobileLogin(dto, null, '', from);
   }
 
   /** رمز جديد بمدة كاملة قبل انتهاء القديم، ما دام الحساب فعالاً ولم تُنه جلساته */
   async refresh(user: AuthUser) {
     const u = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
-    return { accessToken: await this.jwt.signAsync({ sub: u.id, ver: u.tokenVersion }, { expiresIn: (process.env.MOBILE_TOKEN_TTL || '30d') as `${number}d` }) };
+    return { accessToken: await this.jwt.signAsync({ sub: u.id, ver: u.tokenVersion, sid: user.sessionId }, { expiresIn: (process.env.MOBILE_TOKEN_TTL || '30d') as `${number}d` }) };
   }
 
-  private async roleMobileLogin(dto: LoginDto, role: 'PARENT' | 'TEACHER' | null, denied: string, ip?: string) {
+  private async roleMobileLogin(dto: LoginDto, role: 'PARENT' | 'TEACHER' | null, denied: string, from: From) {
+    const ip = from.ip;
     const client = role === 'PARENT' ? 'mobile' : role ? 'mobile-teacher' : 'app';
     const user = await this.verify(dto, ip, client);
     if (role && user.role !== role) {
@@ -114,7 +154,7 @@ export class AuthService {
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     await this.audit.log({ userId: user.id, action: 'LOGIN', entity: 'User', entityId: user.id, details: { client }, ip });
     const expiresIn = (process.env.MOBILE_TOKEN_TTL || '30d') as `${number}d`;
-    const token = await this.jwt.signAsync({ sub: user.id, ver: user.tokenVersion }, { expiresIn });
+    const token = await this.open(user, client, from, expiresIn);
     return { accessToken: token, user: { id: user.id, fullName: user.fullName, role: user.role, mustChangePassword: user.mustChangePassword } };
   }
 
@@ -132,10 +172,15 @@ export class AuthService {
         tokenVersion: { increment: 1 }, // إنهاء الجلسات الأخرى
       },
     });
+    await this.prisma.userSession.updateMany({ where: { userId: user.id, revokedAt: null, id: { not: user.sessionId ?? '' } }, data: { revokedAt: new Date() } });
     await this.audit.log({ userId: user.id, action: 'PASSWORD_CHANGED', entity: 'User', entityId: user.id });
-    return this.jwt.signAsync({ sub: updated.id, ver: updated.tokenVersion });
+    return this.jwt.signAsync({ sub: updated.id, ver: updated.tokenVersion, sid: user.sessionId });
   }
 }
+
+/** من أين جاء الطلب، لقائمة الجلسات */
+interface From { ip?: string; agent?: string }
+const from = (req: Request): From => ({ ip: req.ip, agent: req.header('user-agent') });
 
 function setCookie(res: Response, token: string) {
   res.cookie(AUTH_COOKIE, token, {
@@ -150,14 +195,14 @@ function setCookie(res: Response, token: string) {
 @ApiTags('المصادقة')
 @Controller('auth')
 export class AuthController {
-  constructor(private auth: AuthService, private prisma: PrismaService) {}
+  constructor(private auth: AuthService, private prisma: PrismaService, private jwt: JwtService) {}
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('login')
   @HttpCode(200)
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const result = await this.auth.login(dto, req.ip);
+    const result = await this.auth.login(dto, from(req));
     setCookie(res, result.token);
     // يُعاد الرمز أيضاً لاستخدامه في Swagger أو تطبيقات أخرى عبر ترويسة Authorization
     return { accessToken: result.token, user: result.user };
@@ -169,7 +214,7 @@ export class AuthController {
   @Post('mobile-login')
   @HttpCode(200)
   mobileLogin(@Body() dto: LoginDto, @Req() req: Request) {
-    return this.auth.mobileLogin(dto, req.ip);
+    return this.auth.mobileLogin(dto, from(req));
   }
 
   /** تطبيق المعلمين: يُرفض الإداريون وأولياء الأمور من الخادم، ولا يضع ملف تعريف ارتباط */
@@ -178,7 +223,7 @@ export class AuthController {
   @Post('teacher-mobile-login')
   @HttpCode(200)
   teacherMobileLogin(@Body() dto: LoginDto, @Req() req: Request) {
-    return this.auth.teacherMobileLogin(dto, req.ip);
+    return this.auth.teacherMobileLogin(dto, from(req));
   }
 
   @Public()
@@ -186,7 +231,7 @@ export class AuthController {
   @Post('app-login')
   @HttpCode(200)
   appLogin(@Body() dto: LoginDto, @Req() req: Request) {
-    return this.auth.appLogin(dto, req.ip);
+    return this.auth.appLogin(dto, from(req));
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -199,9 +244,30 @@ export class AuthController {
   @Public()
   @Post('logout')
   @HttpCode(200)
-  logout(@Res({ passthrough: true }) res: Response) {
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     res.clearCookie(AUTH_COOKIE, { path: '/' });
+    // إنهاء الجلسة في الخادم أيضاً: نسخة مسروقة من الرمز لا تعمل بعد الخروج
+    const token = req.header('authorization')?.replace(/^Bearer /, '') || (req.cookies as Record<string, string> | undefined)?.[AUTH_COOKIE];
+    const sid = token ? (await this.jwt.verifyAsync<JwtPayload>(token).catch(() => null))?.sid : undefined;
+    if (sid) await this.prisma.userSession.updateMany({ where: { id: sid, revokedAt: null }, data: { revokedAt: new Date() } });
     return { message: 'تم تسجيل الخروج' };
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('confirm-password')
+  @HttpCode(200)
+  async confirmPassword(@CurrentUser() user: AuthUser, @Body() dto: ConfirmPasswordDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const token = await this.auth.confirmPassword(user, dto.password, from(req));
+    if (token) setCookie(res, token);
+    return { message: 'تم التأكيد' };
+  }
+  @Get('sessions')
+  async sessions(@CurrentUser() user: AuthUser) {
+    return (await this.auth.sessions(user)).map((s) => ({ ...s, current: s.id === user.sessionId }));
+  }
+  @Delete('sessions/:id')
+  endSession(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.auth.endSession(user, id);
   }
 
   @AllowPendingPassword()
@@ -211,7 +277,7 @@ export class AuthController {
     let children: { id: string; fullName: string }[] = [];
     if (user.role === 'PARENT') {
       const rows = await this.prisma.studentGuardian.findMany({
-        where: { guardianId: user.guardianId, student: { status: { not: 'ARCHIVED' } } },
+        where: { guardianId: user.guardianId, authorized: true, student: { status: { not: 'ARCHIVED' } } },
         include: { student: { select: { id: true, fullName: true } } },
       });
       children = rows.map((r) => r.student);

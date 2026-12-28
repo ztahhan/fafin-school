@@ -5,15 +5,18 @@ import { Role } from '@prisma/client';
 import type { Request } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
 import { PermissionsService } from './permissions.service';
-import { ALLOW_PENDING_PASSWORD, IS_PUBLIC, PERMS_KEY, ROLES_KEY } from '../common/decorators';
-import type { AuthUser } from '../common/auth-user';
+import { ALLOW_PENDING_PASSWORD, IS_PUBLIC, PERMS_KEY, RECENT_PASSWORD, ROLES_KEY } from '../common/decorators';
+import { assertRecentPassword, type AuthUser } from '../common/auth-user';
 
 export const AUTH_COOKIE = 'fafin_token';
 
 export interface JwtPayload {
   sub: string;
   ver: number;
+  /** الجلسة. تغيب في الرموز الأقدم */
+  sid?: string;
 }
+const SEEN_EVERY = 5 * 60_000;
 
 /**
  * الحارس العام: يتحقق من رمز JWT (من ملف تعريف الارتباط httpOnly أو ترويسة Authorization)،
@@ -46,21 +49,27 @@ export class AuthGuard implements CanActivate {
 
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      include: { teacher: true, guardian: true, permissionOverrides: true },
+      include: { teacher: true, guardian: true, permissionOverrides: true, sessions: { where: { id: payload.sid ?? '' } } },
     });
-    if (!user || !user.isActive || user.tokenVersion !== payload.ver) {
+    const session = user?.sessions[0];
+    if (!user || !user.isActive || user.tokenVersion !== payload.ver || (payload.sid && (!session || session.revokedAt))) {
       throw new UnauthorizedException('انتهت الجلسة، يرجى تسجيل الدخول مجدداً');
     }
+
+    if (session && Date.now() - +session.lastSeenAt > SEEN_EVERY) await this.prisma.userSession.updateMany({ where: { id: session.id }, data: { lastSeenAt: new Date() } });
 
     const authUser: AuthUser = {
       id: user.id,
       username: user.username,
       fullName: user.fullName,
       role: user.role,
+      adminRole: user.role === 'ADMIN' ? (user.adminRole ?? 'ADMIN') : undefined,
+      sessionId: session?.id,
+      recentPassword: !!session?.elevatedUntil && session.elevatedUntil > new Date(),
       teacherId: user.teacher?.id,
       guardianId: user.guardian?.id,
       mustChangePassword: user.mustChangePassword,
-      permissions: await this.perms.effective(user.role, user.permissionOverrides),
+      permissions: await this.perms.effective(user),
     };
     req.user = authUser;
 
@@ -79,6 +88,8 @@ export class AuthGuard implements CanActivate {
       const missing = required.filter((p) => !authUser.permissions.includes(p));
       if (missing.length) throw new ForbiddenException('ليس لديك صلاحية لتنفيذ هذه العملية');
     }
+    // بعد فحص الصلاحية: من لا يملكها لا يُسأل عن كلمة مروره
+    if (this.reflector.getAllAndOverride<boolean>(RECENT_PASSWORD, targets)) assertRecentPassword(authUser);
     return true;
   }
 

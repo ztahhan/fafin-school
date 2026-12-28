@@ -109,7 +109,7 @@ export class FilesService {
   async assertAccess(user: AuthUser, id: string) {
     const a = await this.prisma.attachment.findUnique({
       where: { id },
-      include: { homework: true, message: { include: { conversation: { include: { participants: true } } } }, lesson: true, recitation: true, quranAudio: true },
+      include: { homework: true, message: { include: { conversation: { include: { participants: true } } } }, lesson: true, recitation: true, quranAudio: true, designAsset: true },
     });
     if (!a) throw new NotFoundException('الملف غير موجود');
     // تسجيل الطفل خاص: يُتحقق منه قبل أي قاعدة أخرى، حتى لو كان المستخدم من رفعه
@@ -117,7 +117,15 @@ export class FilesService {
       await this.scope.assertRecitationAccess(user, a.recitation.studentId);
       return a;
     }
-    if (a.uploadedById === user.id || user.role === 'ADMIN') return a;
+    if (a.uploadedById === user.id ) return a;
+    // المدير يفتح ما تسمح به صلاحياته. رسائل الناس لمن يراجع البلاغات فقط
+    if (user.role === 'ADMIN') {
+      const need = a.message ? 'moderation.manage' : a.homework ? 'homework.view' : a.lesson || a.quranAudio ? 'learning.view' : null;
+      if (!need || user.permissions.includes(need) || a.message?.conversation.participants.some((p) => p.userId === user.id)) return a;
+      throw new ForbiddenException(NO_ACCESS);
+    }
+    // رسوم الشهادات والأوسمة بلا بيانات شخصية
+    if (a.designAsset) return a;
     if (a.homework) {
       await this.scope.assertSectionSubjectAccess(user, a.homework.sectionSubjectId, 'read');
       return a;
@@ -131,7 +139,7 @@ export class FilesService {
 
   /** صورة السؤال تظهر لولي الأمر داخل اختبار بدأه طفله فقط */
   private async canSeeQuestionImage(user: AuthUser, imageId: string) {
-    if (user.role === 'PARENT') return !!(await this.prisma.examAttempt.count({ where: { student: { guardians: { some: { guardianId: user.guardianId } } }, exam: { questions: { some: { imageId } } } } }));
+    if (user.role === 'PARENT') return !!(await this.prisma.examAttempt.count({ where: { student: { guardians: { some: { guardianId: user.guardianId, authorized: true } } }, exam: { questions: { some: { imageId } } } } }));
     const q = await this.prisma.bankQuestion.findUnique({ where: { imageId } });
     return !!q && user.role === 'TEACHER' && this.scope.teachesSubject(user.teacherId!, q.subjectId);
   }

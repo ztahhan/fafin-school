@@ -8,14 +8,14 @@ import { useApi } from '@/lib/hooks';
 import { useFeedback } from './feedback';
 import { Button, Card, cn, DataState, Field, Input, Modal, Select, Textarea } from './ui';
 
-export type LessonState = 'SCHEDULED' | 'CONFIRMED' | 'RESCHEDULED' | 'IN_PROGRESS' | 'ENDED' | 'COMPLETED' | 'NO_SHOW' | 'CANCELLED';
+export type LessonState = 'SCHEDULED' | 'CONFIRMED' | 'RESCHEDULED' | 'REPLACEMENT_PENDING' | 'ZOOM_FAILED' | 'IN_PROGRESS' | 'ENDED' | 'COMPLETED' | 'NO_SHOW' | 'CANCELLED';
 export type Scope = 'ONE' | 'FOLLOWING' | 'ALL';
 export interface Lesson {
   id: string; date: string; periodNo: number; startsAt: string; endsAt: string; room: string | null; status: 'SCHEDULED' | 'CANCELLED'; reason: string | null;
   movedFrom: { date: string; periodNo: number } | null; extra: boolean; subject: string;
   section: { id: string; name: string; gradeLevel: { name: string } }; teacher: { id: string; fullName: string }; canManage: boolean; live: boolean;
   title: string | null; kind: 'CLASS' | 'GROUP' | 'INDIVIDUAL'; online: boolean; state: LessonState; stage: string; durationMinutes: number; seriesId: string | null; previousStartsAt: string | null;
-  freeTime: boolean; students: { id: string; fullName: string }[]; attendance: { present: number; late: number; absent: number; excused: number } | null; childAttendance: string | null;
+  freeTime: boolean; students: { id: string; fullName: string }[]; attendance: { present: number; late: number; absent: number; excused: number; leftEarly: number; review: number } | null; childAttendance: string | null;
   zoom: 'OFF' | 'PENDING' | 'ERROR' | 'CREATED' | 'STARTED' | 'ENDED'; zoomError: string | null; joinOpensAt: string; joinClosesAt: string;
 }
 export interface Week { timezone: string; until: string; periods: { number: number; startTime: string; endTime: string }[]; items: Lesson[] }
@@ -36,6 +36,8 @@ export const STATE: Record<LessonState, { label: string; color: 'brand' | 'green
   SCHEDULED: { label: tx('مجدولة'), color: 'brand', box: 'border-brand-600 bg-brand-50 text-brand-900' },
   CONFIRMED: { label: tx('مؤكدة'), color: 'green', box: 'border-emerald-600 bg-emerald-50 text-emerald-900' },
   RESCHEDULED: { label: tx('تغيّر موعدها'), color: 'amber', box: 'border-amber-500 bg-amber-50 text-amber-900' },
+  REPLACEMENT_PENDING: { label: tx('تحتاج إلى معلم بديل'), color: 'amber', box: 'border-orange-600 bg-orange-50 text-orange-900' },
+  ZOOM_FAILED: { label: tx('تعذر إنشاء اجتماع Zoom'), color: 'red', box: 'border-rose-600 bg-rose-50 text-rose-900' },
   IN_PROGRESS: { label: tx('جارية الآن'), color: 'purple', box: 'border-violet-600 bg-violet-100 text-violet-900' },
   ENDED: { label: tx('بانتظار تسجيل الحضور'), color: 'gray', box: 'border-slate-400 bg-slate-100 text-slate-800' },
   COMPLETED: { label: tx('تمت'), color: 'blue', box: 'border-sky-600 bg-sky-50 text-sky-900' },
@@ -80,6 +82,11 @@ export function JoinLesson({ l, hint }: { l: Lesson; hint?: boolean }) {
         <Modal open size="sm" onClose={() => setReady(null)} title={tx('الحصة جاهزة')}>
           {/* رابط يضغطه المستخدم بنفسه: المتصفحات تمنع النوافذ التي تُفتح بعد انتظار */}
           <a href={ready.url} target="_blank" rel="noopener noreferrer" onClick={() => setReady(null)} className="flex items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white hover:bg-brand-800"><Video className="h-5 w-5" /> {tx('فتح Zoom')}</a>
+          <ol className="mt-4 list-inside list-decimal space-y-1.5 text-sm text-slate-700">
+            <li>{tx('اضغط «فتح Zoom»، ثم اسمح بفتح التطبيق إن سألك الجهاز.')}</li>
+            <li>{tx('لا تطبيق لديك؟ اختر في صفحة Zoom الدخول من المتصفح: «Join from your browser».')}</li>
+            <li>{tx('اكتب اسم الطالب ليعرفه المعلم، وانتظر أن يُدخلك.')}</li>
+          </ol>
           {ready.password && <p className="mt-3 text-sm text-slate-600">{tx('إن طُلبت كلمة مرور فهي: {0}', ready.password)}</p>}
         </Modal>
       )}
@@ -211,14 +218,15 @@ export function MoveLesson({ lesson, school, onClose, onSaved }: { lesson: Lesso
 
 export function CancelLesson({ lesson, onClose, onSaved }: { lesson: Lesson; onClose: () => void; onSaved: () => void }) {
   const [reason, setReason] = useState('');
-  const [scope, setScope] = useState<Scope>('ONE');
+  const [scope, setScope] = useState<Scope>('ONE'), [by, setBy] = useState('PLATFORM');
   const { save, saving } = useSaveLesson();
-  const submit = async () => { if (await save(`/schedule/${lesson.id}/cancel`, { reason, scope })) { onSaved(); onClose(); } };
+  const submit = async () => { if (await save(`/schedule/${lesson.id}/cancel`, { reason, scope, requestedBy: by })) { onSaved(); onClose(); } };
   return (
     <Modal open onClose={onClose} title={tx('إلغاء حصة {0}', lessonTitle(lesson))} footer={<><Button variant="danger" loading={saving} disabled={reason.trim().length < 3} onClick={submit}>{tx('إلغاء الحصة وإشعار الأهل')}</Button><Button variant="secondary" onClick={onClose}>{tx('إغلاق')}</Button></>}>
       <div className="space-y-3">
         <p className="text-sm text-slate-600">{lesson.seriesId || lesson.freeTime ? `${dayTitle(new Date(lesson.startsAt))}، ${time(lesson.startsAt)}` : tx('{0}، {1}. تُلغى هذه الحصة وحدها، ويبقى الجدول الأسبوعي كما هو.', dayTitle(new Date(lesson.startsAt)), time(lesson.startsAt))}</p>
         <ScopeSelect lesson={lesson} value={scope} onChange={setScope} />
+        <Field label={tx('من طلب الإلغاء؟')} hint={tx('يحدد أثر الإلغاء في رصيد الحصص حسب قواعد الباقة')}><Select value={by} onChange={(e) => setBy(e.target.value)} options={[{ value: 'PLATFORM', label: tx('المنصة أو المعلم') }, { value: 'FAMILY', label: tx('الأهل') }]} /></Field>
         <Field label={tx('السبب')} required hint={tx('يظهر للأهل')}><Textarea rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
       </div>
     </Modal>

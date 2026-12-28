@@ -5,6 +5,7 @@ import { Copy } from 'lucide-react';
 import { fmtDate } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { fmtMoney } from '@/lib/money';
+import { StudentCredits } from '@/components/credits';
 import { useFeedback } from '@/components/feedback';
 import { Invoice, InvoiceModal, InvoiceState, Money, Subscription, SubState } from '@/components/finance';
 import { Badge, Button, Card, DataState, Empty, Input, PageHeader } from '@/components/ui';
@@ -38,6 +39,7 @@ export default function BillingPage() {
                   </ul>
                 ) : <Empty text={tx('لا اشتراكات بعد')} />}
               </Card>
+              {[...new Map(d.subscriptions.map((s) => [s.student.id, s.student])).values()].map((s) => <StudentCredits key={s.id} studentId={s.id} name={s.fullName} />)}
               <Card title={tx('الفواتير')} padded={false}>
                 {d.invoices.length ? (
                   <ul className="divide-y divide-slate-100">

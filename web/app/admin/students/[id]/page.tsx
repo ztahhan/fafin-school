@@ -11,9 +11,12 @@ import { NotesList, StudentAttendance, StudentFull, StudentGrades, StudentInfo }
 import { StudentForm } from '@/components/student-form';
 import { TranscriptReport } from '@/components/reports';
 import { PhoneText } from '@/components/phone';
+import { AchievementGallery } from '@/components/rewards';
+import { StudentOverview } from '@/components/student-overview';
 import { StudentLearning } from '@/components/learning/student';
 import { StudentQuran } from '@/components/learning/quran';
 import { StudentAnalytics } from '@/components/analytics';
+import { StudentCredits } from '@/components/credits';
 import { StudentBilling } from '@/components/finance';
 import { StudentCertificates } from '@/components/certificate';
 import { Badge, Button, Card, DataState, Field, Input, Modal, PageHeader, SearchInput, Select, Tabs, Textarea } from '@/components/ui';
@@ -85,7 +88,7 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
             onChange={setTab}
             tabs={[
               { value: 'info', label: tx('البيانات') },
-              ...(can('learning.view') ? [{ value: 'learning', label: tx('التعلّم') }, { value: 'quran', label: tx('القرآن') }] : []),
+              ...(can('learning.view') ? [{ value: 'overview', label: tx('ملخص التعلّم') }, { value: 'learning', label: tx('التعلّم') }, { value: 'achievements', label: tx('الإنجازات') }, { value: 'quran', label: tx('القرآن') }] : []),
               { value: 'grades', label: tx('العلامات') },
               { value: 'attendance', label: tx('الحضور') },
               { value: 'notes', label: tx('الملاحظات') },
@@ -127,6 +130,8 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
               )}
             </>
           )}
+          {tab === 'overview' && <StudentOverview studentId={id} />}
+          {tab === 'achievements' && <AchievementGallery studentId={id} />}
           {tab === 'learning' && <StudentLearning studentId={id} />}
           {tab === 'quran' && <StudentQuran studentId={id} />}
           {tab === 'grades' && <StudentGrades studentId={id} />}
@@ -134,7 +139,7 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
           {tab === 'notes' && <NotesList query={qs({ studentId: id })} canAdd studentId={id} />}
           {tab === 'progress' && <StudentAnalytics id={id} />}
           {tab === 'certificates' && <StudentCertificates studentId={id} />}
-          {tab === 'billing' && <StudentBilling studentId={id} />}
+          {tab === 'billing' && <div className="space-y-4"><StudentCredits studentId={id} /><StudentBilling studentId={id} /></div>}
           {tab === 'transcript' && <TranscriptReport studentId={id} />}
 
           {modal === 'edit' && <StudentForm initial={s} onClose={() => setModal('')} onSaved={() => q.reload()} />}

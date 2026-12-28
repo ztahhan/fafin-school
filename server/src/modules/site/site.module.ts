@@ -161,7 +161,7 @@ export class SiteService {
     if (data.gradeLevelId && !(await this.prisma.gradeLevel.count({ where: { id: data.gradeLevelId } }))) throw new NotFoundException('المستوى المختار غير موجود');
     if (data.programId && !(await this.prisma.program.count({ where: { id: data.programId, isPublished: true, isNews: false } }))) throw new NotFoundException('الدورة المختارة لم تعد متاحة');
     const r = await this.prisma.inquiry.create({ data });
-    await this.notify.notify(await this.notify.adminUserIds(), {
+    await this.notify.notify(await this.notify.adminUserIds('students.manage'), {
       type: 'INQUIRY',
       title: 'طلب تسجيل جديد من الموقع',
       body: `${data.studentName} — ولي الأمر: ${data.guardianName}`,
@@ -210,7 +210,7 @@ export class SiteService {
     });
     if (same) return done;
     const r = await this.prisma.teacherApplication.create({ data });
-    await this.notify.notify(await this.notify.adminUserIds(), { type: 'APPLICATION', title: 'طلب انضمام معلم من الموقع', body: `${data.fullName} — ${data.specialty}`, link: '/admin/applications' });
+    await this.notify.notify(await this.notify.adminUserIds('teachers.manage'), { type: 'APPLICATION', title: 'طلب انضمام معلم من الموقع', body: `${data.fullName} — ${data.specialty}`, link: '/admin/applications' });
     void this.receipt('application', r, info('application', r)).catch(() => undefined);
     return done;
   }

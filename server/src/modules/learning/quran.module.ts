@@ -426,7 +426,7 @@ export class QuranService {
     await this.audit.log({ userId: u.id, action: 'RECITATION_SUBMIT', entity: 'Student', entityId: studentId, details: { surah: r.surah.name } });
     const teachers = await this.quranTeacherUserIds(studentId);
     // إن لم يُعيَّن معلم قرآن للمستوى بعد تصل التلاوة إلى الإدارة
-    await this.notify.notify(teachers.length ? teachers : await this.notify.adminUserIds(), { type: 'QURAN', title: 'تلاوة جديدة بانتظار التقييم', body: `${r.student.fullName} · ${r.surah.name}`, link: teachers.length ? '/teacher/quran' : '/admin/quran' });
+    await this.notify.notify(teachers.length ? teachers : await this.notify.adminUserIds('learning.assess'), { type: 'QURAN', title: 'تلاوة جديدة بانتظار التقييم', body: `${r.student.fullName} · ${r.surah.name}`, link: teachers.length ? '/teacher/quran' : '/admin/quran' });
     return this.recitationView(r);
   }
 

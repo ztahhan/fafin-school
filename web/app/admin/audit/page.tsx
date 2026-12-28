@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { qs } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { AUDIT_ACTIONS, fmtDateTime, ROLE_LABELS } from '@/lib/format';
+import { Changes } from '@/components/audit-changes';
 import { Badge, Card, DataState, Field, Input, Modal, PageHeader, Pagination, Select, Table, Td, Th } from '@/components/ui';
 
 interface Log {
@@ -13,11 +14,14 @@ interface Log {
   entityId: string | null;
   details: unknown;
   ip: string | null;
+  before: unknown;
+  after: unknown;
+  requestId: string | null;
   createdAt: string;
   user: { fullName: string; role: string; username: string } | null;
 }
 
-const ENTITIES = ['User', 'Student', 'Teacher', 'Guardian', 'Section', 'Subject', 'Assessment', 'Homework', 'AttendanceSession', 'StudentNote', 'Announcement', 'TimetableEntry', 'TeachingAssignment', 'AcademicYear', 'Term', 'Role', 'SchoolSettings'];
+const ENTITIES = ['User', 'Student', 'Teacher', 'Guardian', 'Section', 'Subject', 'Assessment', 'Homework', 'AttendanceSession', 'StudentNote', 'Announcement', 'TimetableEntry', 'TeachingAssignment', 'AcademicYear', 'Term', 'Role', 'SchoolSettings', 'ScheduledLesson', 'Achievement', 'Certificate', 'LessonBucket'];
 
 const reasonOf = (l: Log) => (l.details && typeof l.details === 'object' && 'reason' in l.details ? String((l.details as { reason: unknown }).reason) : null);
 
@@ -82,7 +86,7 @@ export default function AuditPage() {
                       <Td className="text-xs text-slate-500">{l.entity}</Td>
                       <Td className="max-w-xs truncate text-xs">{reasonOf(l) ?? '—'}</Td>
                       <Td>
-                        {l.details != null && (
+                        {(l.details != null || l.before != null || l.after != null) && (
                           <button className="text-xs font-medium text-brand-700 hover:underline" onClick={() => setDetail(l)}>
                             {tx('التفاصيل')}
                           </button>
@@ -103,7 +107,9 @@ export default function AuditPage() {
             <div>{tx('المستخدم: {0} · {1}', detail.user?.fullName ?? tx('النظام'), fmtDateTime(detail.createdAt))} {detail.ip && <span dir="ltr">· {detail.ip}</span>}</div>
             {reasonOf(detail) && <div className="rounded bg-amber-50 p-2">{tx('السبب: {0}', reasonOf(detail))}</div>}
             <div className="text-xs text-slate-500" dir="ltr">{detail.entity} {detail.entityId}</div>
-            <pre className="max-h-[50vh] overflow-auto rounded-lg bg-slate-900 p-3 text-xs text-slate-100" dir="ltr">{JSON.stringify(detail.details, null, 2)}</pre>
+            <Changes before={detail.before} after={detail.after} />
+            {detail.requestId && <div className="text-xs text-slate-500">{tx('رقم الطلب:')} <bdi dir="ltr">{detail.requestId}</bdi></div>}
+            {detail.details != null && <pre className="max-h-[50vh] overflow-auto rounded-lg bg-slate-900 p-3 text-xs text-slate-100" dir="ltr">{JSON.stringify(detail.details, null, 2)}</pre>}
           </div>
         </Modal>
       )}

@@ -1,13 +1,13 @@
 /**
  * تهيئة قاعدة بيانات الاختبارات الآلية قبل كل ملف اختبار:
- * تفريغ جميع الجداول ثم إعادة البيانات الأساسية. ترفض العمل على أي قاعدة غير fafin_test.
+ * تفريغ جميع الجداول ثم إعادة البيانات الأساسية. ترفض العمل على أي قاعدة غير fafin_test ونسخها المتوازية (fafin_test_w1).
  */
 import { execSync } from 'node:child_process';
 import { PrismaClient } from '@prisma/client';
 
 export async function resetDb() {
   const url = process.env.DATABASE_URL ?? '';
-  if (!/\/fafin_test(\?|$)/.test(url)) {
+  if (!/\/fafin_test(_w\d)?(\?|$)/.test(url)) {
     throw new Error('الاختبارات تعمل فقط على قاعدة fafin_test. شغّلها عبر: npm run test:e2e');
   }
   const prisma = new PrismaClient();

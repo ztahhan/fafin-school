@@ -37,7 +37,7 @@ export function LessonCalendar({ filter, actions }: Props) {
   const [day, setDay] = useState(last?.day ?? isoDate());
   useEffect(() => { last = { view, day }; }, [view, day]);
   const [text, setText] = useState('');
-  const [f, setF] = useState({ state: '', sectionId: '', teacherId: '', guardianId: '', subjectId: '', stage: '' });
+  const [f, setF] = useState({ state: '', sectionId: '', teacherId: '', guardianId: '', subjectId: '', stage: '', kind: '' });
   const [student, setStudent] = useState<{ id: string; fullName: string } | null>(null);
   const [open, setOpen] = useState(false);
   const [from, count] = range(view, day), q = useDebounced(text.trim());
@@ -64,11 +64,12 @@ export function LessonCalendar({ filter, actions }: Props) {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <SearchInput className="w-full sm:w-64" value={text} onChange={setText} placeholder={parent ? tx('ابحث باسم المادة أو المعلم…') : tx('ابحث باسم المادة أو الطالب أو المعلم…')} />
         <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}><Filter className="h-4 w-4" /> {tx('تصفية')}{active > 0 && <Badge color="brand">{active}</Badge>}</Button>
-        {active > 0 && <Button variant="ghost" size="sm" onClick={() => { setF({ state: '', sectionId: '', teacherId: '', guardianId: '', subjectId: '', stage: '' }); setStudent(null); }}>{tx('مسح التصفية')}</Button>}
+        {active > 0 && <Button variant="ghost" size="sm" onClick={() => { setF({ state: '', sectionId: '', teacherId: '', guardianId: '', subjectId: '', stage: '', kind: '' }); setStudent(null); }}>{tx('مسح التصفية')}</Button>}
       </div>
       {open && (
         <div className="mb-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Select aria-label={tx('الحالة')} value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} placeholder={tx('كل الحالات')} options={Object.entries(STATE).map(([value, s]) => ({ value, label: s.label }))} />
+          <Select aria-label={tx('الحالة')} value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} placeholder={tx('كل الحالات')} options={Object.entries(STATE).filter(([value]) => !parent || !STAFF_STATES.includes(value)).map(([value, s]) => ({ value, label: s.label }))} />
+          <Select aria-label={tx('نوع الحصة')} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} placeholder={tx('كل أنواع الحصص')} options={[{ value: 'CLASS', label: tx('المستوى كله') }, { value: 'GROUP', label: tx('مجموعة مختارة') }, { value: 'INDIVIDUAL', label: tx('فردية') }]} />
           {!parent && <SectionFilters f={f} set={(p) => setF({ ...f, ...p })} admin={admin} />}
           {admin && <AdminFilters f={f} set={(p) => setF({ ...f, ...p })} />}
           {!parent && (student ? <button type="button" onClick={() => setStudent(null)} className="rounded-lg border border-brand-600 bg-brand-50 px-3 py-2 text-start text-sm">{tx('الطالب: {0}', student.fullName)} ✕</button> : <StudentPicker onPick={setStudent} />)}
@@ -86,7 +87,7 @@ export function LessonCalendar({ filter, actions }: Props) {
                   {view === 'week' && <div className="lg:hidden"><Agenda {...props} tz={d.timezone} until={d.until} /></div>}
                 </>
               )}
-              <Legend />
+              <Legend parent={parent} />
             </div>
           );
         }}
@@ -121,8 +122,10 @@ function AdminFilters({ f, set }: { f: FilterState; set: (p: Partial<FilterState
   );
 }
 
-function Legend() {
-  return <div className="no-print mt-4 flex flex-wrap gap-2" aria-label={tx('ألوان الحالات')}>{(Object.keys(STATE) as LessonState[]).map((s) => <span key={s} className={cn('rounded border-s-4 px-2 py-0.5 text-xs', STATE[s].box)}>{STATE[s].label}</span>)}</div>;
+/** حالات تعني الموظفين وحدهم، ولا يرسلها الخادم إلى ولي الأمر */
+const STAFF_STATES = ['REPLACEMENT_PENDING', 'ZOOM_FAILED'];
+function Legend({ parent }: { parent: boolean }) {
+  return <div className="no-print mt-4 flex flex-wrap gap-2" aria-label={tx('ألوان الحالات')}>{(Object.keys(STATE) as LessonState[]).filter((s) => !parent || !STAFF_STATES.includes(s)).map((s) => <span key={s} className={cn('rounded border-s-4 px-2 py-0.5 text-xs', STATE[s].box)}>{STATE[s].label}</span>)}</div>;
 }
 
 interface ViewProps { items: Lesson[]; days: string[]; base: string; parent: boolean; onDay: (d: string) => void }

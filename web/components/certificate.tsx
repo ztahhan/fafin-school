@@ -1,13 +1,15 @@
 'use client';
 import { useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
+import { CertData, CertificateView, defaultCertificate } from './certificate-design';
+import { Stage } from './reward-art';
 import { clientLang, tx } from '@/lib/i18n';
 import { fmtDate } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { PrintSheets } from './print';
 import { Badge, Button, Card, DataState } from './ui';
 
-export interface Certificate { id: string; serial: string; studentId: string; studentName: string; title: string; body: string; course: string; layout: string; signatory: string | null; signatoryTitle: string | null; issuedOn: string; status: 'ISSUED' | 'REVOKED'; revokedAt: string | null; revokeReason: string | null }
+export interface Certificate extends CertData { id: string; studentId: string; layout: string; replacesId?: string | null; replaceKind?: string | null; status: 'ISSUED' | 'REVOKED'; revokedAt: string | null; revokeReason: string | null }
 const longDate = (v: string) => new Date(v).toLocaleDateString(clientLang() === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /** رمز QR يُرسم مساراً واحداً، فيبقى حاداً في الطباعة */
@@ -48,9 +50,17 @@ export function CertificateSheet({ c }: { c: Certificate }) {
     </section>
   );
 }
-export const PrintCertificates = ({ list, onDone }: { list: Certificate[]; onDone: () => void }) => (
-  <PrintSheets landscape fileName={list.length === 1 ? list[0].serial : 'harf-certificates'} onDone={onDone}>{list.map((c) => <CertificateSheet key={c.id} c={c} />)}</PrintSheets>
-);
+/** شهادة صدرت بتصميم الاستوديو تُطبع بمقاس تصميمها، وما قبله يبقى على شكله الأول */
+const designed = (c: Certificate) => (c.extra || c.design ? (c.design ?? defaultCertificate((c.stage ?? 'DEVELOPMENT') as Stage, c.extra?.language)) : null);
+export function PrintCertificates({ list, onDone }: { list: Certificate[]; onDone: () => void }) {
+  const [rows] = useState(() => list.map((c) => ({ c, d: designed(c) })));
+  const css = rows.map(({ d }, i) => `@page cert${i}{size:${d ? `${d.page.w}mm ${d.page.h}mm` : 'A4 landscape'};margin:0}`).join('');
+  return (
+    <PrintSheets css={css} fileName={list.length === 1 ? list[0].serial : 'harf-certificates'} onDone={onDone}>
+      {rows.map(({ c, d }, i) => <div key={c.id} style={{ page: `cert${i}`, breakAfter: i < rows.length - 1 ? 'page' : 'auto' }}>{d ? <section style={{ width: `${d.page.w}mm`, height: `${d.page.h - 0.5}mm`, overflow: 'hidden' }}><CertificateView c={c} design={d} /></section> : <CertificateSheet c={c} />}</div>)}
+    </PrintSheets>
+  );
+}
 
 export function StudentCertificates({ studentId }: { studentId: string }) {
   const q = useApi<Certificate[]>(`/certificates?studentId=${studentId}`);

@@ -150,11 +150,13 @@ describe('Dated lessons (e2e)', () => {
     await p1.put(`/api/schedule/availability?studentId=${f.s3.id}`, { timezone: 'Asia/Damascus', slots: [] }).expect(403);
     await t1.put('/api/schedule/availability', { timezone: 'Asia/Damascus', slots: [{ day: 0, startTime: '08:00', endTime: '10:00' }, { day: 0, startTime: '09:00', endTime: '11:00' }] }).expect(400);
     const l = (await week(t1)).find((x) => x.date === tue)!;
-    const ask = await t1.post(`/api/schedule/${l.id}/move`, { date: mon, periodNo: 5 }).expect(200);
+    // وقت خارج ما أعلنه المعلم أو الأسرة: لا يتجاوزه المعلم وحده
+    await t1.post(`/api/schedule/${l.id}/move`, { date: mon, periodNo: 5, confirm: true }).expect(400);
+    const ask = await admin.post(`/api/schedule/${l.id}/move`, { date: mon, periodNo: 5 }).expect(200);
     expect(ask.body).toMatchObject({ needsConfirm: true });
     expect(ask.body.warnings).toHaveLength(2);
     expect((await week(t1)).find((x) => x.id === l.id)!.date).toBe(tue);
-    await t1.post(`/api/schedule/${l.id}/move`, { date: mon, periodNo: 5, confirm: true }).expect(200);
+    await admin.post(`/api/schedule/${l.id}/move`, { date: mon, periodNo: 5, confirm: true }).expect(200);
     const o = (await t1.get(`/api/schedule/${l.id}/options`).expect(200)).body as { teacherOk: boolean }[];
     expect(o[0].teacherOk).toBe(true);
     expect((await admin.get(`/api/schedule/availability?teacherId=${f.teacher1.id}`).expect(200)).body).toHaveLength(1);

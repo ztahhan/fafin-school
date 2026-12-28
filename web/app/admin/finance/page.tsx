@@ -8,25 +8,26 @@ import { useApi, useDebounced } from '@/lib/hooks';
 import { fmtMoney, fromMinor, toMinor } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { BarList, downloadCsv, TimeChart } from '@/components/charts';
+import { CreditRules, CreditsAdmin, PlanCreditFields, PlanCredits } from '@/components/credits';
 import { useFeedback } from '@/components/feedback';
 import { FinanceSettings, GuardianPicker, Invoice, InvoiceModal, InvoiceState, Money, MoneyInput, Subscription, SubState } from '@/components/finance';
 import { StudentPicker } from '@/components/pickers';
 import { Badge, Button, Card, Checkbox, DataState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, StatCard, Table, Tabs, Td, Textarea, Th } from '@/components/ui';
 
-interface Plan { id: string; name: string; description: string | null; priceMinor: number; months: number; isActive: boolean; playProductId: string | null; _count: { subscriptions: number } }
+interface Plan { id: string; name: string; description: string | null; priceMinor: number; months: number; isActive: boolean; playProductId: string | null; lessonCredits: number | null; creditPeriod: string; creditKinds: string[]; creditRules: CreditRules | null; _count: { subscriptions: number } }
 type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
 
 export default function FinancePage() {
   const manage = useSession().can('finance.manage');
-  const [tab, setTab] = useState('report');
+  const [tab, setTab] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('tab')) ?? 'report');
   const s = useApi<FinanceSettings>('/finance/settings');
   const currency = s.data?.currency ?? '';
   return (
     <div>
       <PageHeader title={tx('المالية والاشتراكات')} />
-      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'report', label: tx('الملخص') }, { value: 'subs', label: tx('الاشتراكات') }, { value: 'invoices', label: tx('الفواتير') }, { value: 'plans', label: tx('الباقات') }, ...(manage ? [{ value: 'settings', label: tx('إعدادات المالية') }] : [])]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'report', label: tx('الملخص') }, { value: 'subs', label: tx('الاشتراكات') }, { value: 'invoices', label: tx('الفواتير') }, { value: 'plans', label: tx('الباقات') }, { value: 'credits', label: tx('رصيد الحصص') }, ...(manage ? [{ value: 'settings', label: tx('إعدادات المالية') }] : [])]} />
       <DataState {...s}>
-        {(d) => tab === 'report' ? <Report /> : tab === 'subs' ? <Subs manage={manage} currency={currency} /> : tab === 'invoices' ? <Invoices manage={manage} currency={currency} /> : tab === 'plans' ? <Plans manage={manage} currency={currency} /> : <Settings d={d} onSaved={s.setData} />}
+        {(d) => tab === 'report' ? <Report /> : tab === 'subs' ? <Subs manage={manage} currency={currency} /> : tab === 'invoices' ? <Invoices manage={manage} currency={currency} /> : tab === 'credits' ? <CreditsAdmin /> : tab === 'plans' ? <Plans manage={manage} currency={currency} /> : <Settings d={d} onSaved={s.setData} />}
       </DataState>
     </div>
   );
@@ -212,7 +213,8 @@ function NewInvoice({ currency, onClose, onSaved }: { currency: string; onClose:
 function Plans({ manage, currency }: { manage: boolean; currency: string }) {
   const fb = useFeedback();
   const q = useApi<Plan[]>('/finance/plans');
-  const [edit, setEdit] = useState<Plan | 'new' | null>(null);
+  const [edit, setEdit] = useState<Plan | 'new' | null>(null), credits = useSession().can('subscriptions.manage');
+  const grant = async (p: Plan) => { if (!(await fb.confirm({ title: tx('منح الرصيد للمشتركين'), message: tx('يُضاف رصيد «{0}» إلى الاشتراكات الفعّالة التي بدأت قبل عدّ الحصص. من لديه رصيد لا يُضاف له ثانية.', p.name) }))) return; try { fb.success((await api.post<{ message: string }>(`/credits/plans/${p.id}/grant`)).message); } catch (e) { fb.error(e); } };
   const del = async (p: Plan) => { if (!(await fb.confirm({ title: tx('حذف الباقة'), message: tx('حذف «{0}»؟', p.name), danger: true }))) return; try { await api.del(`/finance/plans/${p.id}`); q.reload(); } catch (e) { fb.error(e); } };
   return (
     <Card padded={false} title={tx('الباقات والأسعار')} actions={manage && <Button size="sm" onClick={() => setEdit('new')}><Plus className="h-4 w-4" /> {tx('باقة جديدة')}</Button>}>
@@ -220,7 +222,7 @@ function Plans({ manage, currency }: { manage: boolean; currency: string }) {
         {(d) => (
           <Table>
             <thead><tr><Th>{tx('الباقة')}</Th><Th>{tx('السعر')}</Th><Th>{tx('المدة')}</Th><Th>{tx('الاشتراكات')}</Th><Th>{tx('الحالة')}</Th><Th /></tr></thead>
-            <tbody>{d.map((p) => <tr key={p.id}><Td><b className="font-medium">{p.name}</b>{p.description && <div className="max-w-md whitespace-normal text-xs text-slate-500">{p.description}</div>}</Td><Td><Money v={p.priceMinor} c={currency} /></Td><Td>{tx('{0} شهر', p.months)}</Td><Td>{p._count.subscriptions}</Td><Td><Badge color={p.isActive ? 'green' : 'gray'}>{p.isActive ? tx('متاحة') : tx('متوقفة')}</Badge></Td><Td>{manage && <div className="flex gap-1"><Button size="sm" variant="ghost" aria-label={tx('تعديل')} onClick={() => setEdit(p)}><Pencil className="h-4 w-4" /></Button>{!p._count.subscriptions && <Button size="sm" variant="ghost" className="text-red-600" aria-label={tx('حذف')} onClick={() => del(p)}><Trash2 className="h-4 w-4" /></Button>}</div>}</Td></tr>)}</tbody>
+            <tbody>{d.map((p) => <tr key={p.id}><Td><b className="font-medium">{p.name}</b>{p.description && <div className="max-w-md whitespace-normal text-xs text-slate-500">{p.description}</div>}</Td><Td><Money v={p.priceMinor} c={currency} /></Td><Td>{tx('{0} شهر', p.months)}{p.lessonCredits && <div className="text-xs text-slate-500">{p.creditPeriod === 'MONTH' ? tx('{0} حصة كل شهر', p.lessonCredits) : tx('{0} حصة', p.lessonCredits)}</div>}</Td><Td>{p._count.subscriptions}</Td><Td><Badge color={p.isActive ? 'green' : 'gray'}>{p.isActive ? tx('متاحة') : tx('متوقفة')}</Badge></Td><Td>{manage && <div className="flex gap-1">{p.lessonCredits && p._count.subscriptions > 0 && credits && <Button size="sm" variant="secondary" onClick={() => grant(p)}>{tx('منح الرصيد للمشتركين')}</Button>}<Button size="sm" variant="ghost" aria-label={tx('تعديل')} onClick={() => setEdit(p)}><Pencil className="h-4 w-4" /></Button>{!p._count.subscriptions && <Button size="sm" variant="ghost" className="text-red-600" aria-label={tx('حذف')} onClick={() => del(p)}><Trash2 className="h-4 w-4" /></Button>}</div>}</Td></tr>)}</tbody>
           </Table>
         )}
       </DataState>
@@ -231,15 +233,16 @@ function Plans({ manage, currency }: { manage: boolean; currency: string }) {
 function PlanForm({ p, currency, onClose, onSaved }: { p: Plan | null; currency: string; onClose: () => void; onSaved: () => void }) {
   const fb = useFeedback();
   const [f, setF] = useState({ name: p?.name ?? '', description: p?.description ?? '', price: p ? fromMinor(p.priceMinor) : '', months: String(p?.months ?? 1), isActive: p?.isActive ?? true, playProductId: p?.playProductId ?? '' });
+  const [cr, setCr] = useState<PlanCredits>({ lessonCredits: p?.lessonCredits ?? null, creditPeriod: p?.creditPeriod ?? 'TOTAL', creditKinds: p?.creditKinds ?? ['INDIVIDUAL', 'GROUP'], creditRules: p?.creditRules ?? null });
   const [saving, setSaving] = useState(false);
   const save = async () => {
     const priceMinor = toMinor(f.price);
     if (!f.name.trim() || priceMinor === null) return fb.error(new Error(tx('اكتب اسم الباقة وسعرها')));
     setSaving(true);
-    try { const body = { name: f.name, description: f.description, priceMinor, months: Number(f.months), isActive: f.isActive, playProductId: f.playProductId.trim() }; await (p ? api.put(`/finance/plans/${p.id}`, body) : api.post('/finance/plans', body)); fb.success(tx('تم الحفظ')); onSaved(); } catch (e) { fb.error(e); } finally { setSaving(false); }
+    try { const body = { name: f.name, description: f.description, priceMinor, months: Number(f.months), isActive: f.isActive, playProductId: f.playProductId.trim(), ...cr, creditRules: cr.creditRules ?? undefined }; await (p ? api.put(`/finance/plans/${p.id}`, body) : api.post('/finance/plans', body)); fb.success(tx('تم الحفظ')); onSaved(); } catch (e) { fb.error(e); } finally { setSaving(false); }
   };
   return (
-    <Modal open onClose={onClose} title={p ? tx('تعديل الباقة') : tx('باقة جديدة')} footer={<><Button loading={saving} onClick={save}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
+    <Modal open size="lg" onClose={onClose} title={p ? tx('تعديل الباقة') : tx('باقة جديدة')} footer={<><Button loading={saving} onClick={save}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="space-y-4">
         <Field label={tx('الاسم')} required><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <div className="grid grid-cols-2 gap-3">
@@ -247,6 +250,7 @@ function PlanForm({ p, currency, onClose, onSaved }: { p: Plan | null; currency:
           <Field label={tx('المدة بالأشهر')} required><Input type="number" min={1} max={36} value={f.months} onChange={(e) => setF({ ...f, months: e.target.value })} /></Field>
         </div>
         <Field label={tx('الوصف')}><Textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
+        <PlanCreditFields v={cr} onChange={setCr} />
         <Field label={tx('رمز المنتج في Google Play')} hint={tx('يُترك فارغاً ما لم تُفعّل الشراء داخل التطبيق')}><Input dir="ltr" maxLength={100} value={f.playProductId} onChange={(e) => setF({ ...f, playProductId: e.target.value })} /></Field>
         <Checkbox label={tx('متاحة للاشتراك')} checked={f.isActive} onChange={(isActive) => setF({ ...f, isActive })} />
       </div>

@@ -10,6 +10,7 @@ import { useSession } from '@/lib/session';
 import { useFeedback } from './feedback';
 import { dayTitle, Lesson, lessonTitle, Saved, time } from './lessons';
 import { sectionLabel } from './pickers';
+import { Order } from './replacements';
 import { useTeacherOptions } from './section-form';
 import { Badge, Button, Card, Checkbox, DataState, Empty, Field, Input, Modal, Select } from './ui';
 
@@ -99,11 +100,12 @@ export function Conflicts() {
   );
 }
 
-interface Settings { joinBefore: number; joinAfter: number; reminders: number[]; breakMinutes: number; zoomAheadHours: number; events: string[] }
+interface Settings { joinBefore: number; joinAfter: number; reminders: number[]; breakMinutes: number; zoomAheadHours: number; events: string[]; replacementMode: string; replacementOrder: string[]; mandatoryChecks: string[]; requireSubscription: boolean }
 const EVENTS: Record<string, string> = {
   CREATED: tx('حصة جديدة'), CONFIRMED: tx('تأكيد الموعد'), MOVED: tx('تغيير الموعد'), CANCELLED: tx('إلغاء الحصة'), TEACHER: tx('تغيير المعلم'),
   ZOOM_READY: tx('إنشاء اجتماع Zoom'), ZOOM_CHANGED: tx('تغيّر رابط Zoom'), COMPLETED: tx('انتهاء الحصة وتسجيل حضورها'),
 };
+const CHECKS: Record<string, string> = { TEACHER_TIME: tx('الموعد ضمن أوقات المعلم'), STUDENT_TIME: tx('الموعد ضمن أوقات الطالب'), BREAK: tx('راحة المعلم بين الحصص'), LOAD: tx('حد ساعات المعلم'), ZOOM: tx('حساب Zoom خالٍ في الموعد'), CREDIT: tx('رصيد حصص يكفي') };
 const REMINDERS = [2880, 1440, 180, 60, 30, 15, 5];
 const before = (m: number) => (m % 1440 === 0 ? tx('قبل {0} ساعة', m / 60) : m % 60 === 0 && m > 60 ? tx('قبل {0} ساعات', m / 60) : m === 60 ? tx('قبل ساعة') : tx('قبل {0} دقيقة', m));
 
@@ -132,6 +134,18 @@ function SettingsForm({ d, reload }: { d: Settings; reload: () => void }) {
       </Card>
       <Card title={tx('تذكير قبل الحصة')}><div className="flex flex-wrap gap-x-6 gap-y-3">{[...new Set([...REMINDERS, ...d.reminders])].sort((a, b) => b - a).map((m) => <Checkbox key={m} label={before(m)} checked={f.reminders.includes(m)} onChange={(on) => setF({ ...f, reminders: flip(f.reminders, m, on) })} />)}</div></Card>
       <Card title={tx('إشعارات الحصص')}><p className="mb-3 text-sm text-slate-600">{tx('تصل إلى المعلم وولي الأمر داخل المنصة، وعلى الهاتف والبريد حيث فُعّلا.')}</p><div className="grid gap-3 sm:grid-cols-2">{Object.entries(EVENTS).map(([k, label]) => <Checkbox key={k} label={label} checked={f.events.includes(k)} onChange={(on) => setF({ ...f, events: flip(f.events, k, on) })} />)}</div></Card>
+      <Card title={tx('فحوص الموعد')}>
+        <p className="mb-3 text-sm text-slate-600">{tx('المختار يمنع المعلم من حفظ الموعد. أما الإدارة فيصلها تنبيه وتستطيع المتابعة بعد التأكيد. التعارض مع حصة أخرى ممنوع دائماً.')}</p>
+        <div className="grid gap-3 sm:grid-cols-2">{Object.entries(CHECKS).map(([k, label]) => <Checkbox key={k} label={label} checked={f.mandatoryChecks.includes(k)} onChange={(on) => setF({ ...f, mandatoryChecks: flip(f.mandatoryChecks, k, on) })} />)}</div>
+        <div className="mt-4 border-t border-slate-100 pt-4"><Checkbox label={tx('يُشترط للطالب اشتراك فعّال قبل جدولة حصة له')} checked={f.requireSubscription} onChange={(requireSubscription) => setF({ ...f, requireSubscription })} /></div>
+      </Card>
+      <Card title={tx('غياب المعلم والبديل')}>
+        <div className="space-y-4">
+          <Field label={tx('عند غياب معلم')}><Select value={f.replacementMode} onChange={(e) => setF({ ...f, replacementMode: e.target.value })} options={[{ value: 'PROPOSE', label: tx('يقترح النظام بديلاً وتختار الإدارة') }, { value: 'AUTO', label: tx('يعيّن النظام الأنسب تلقائياً') }, { value: 'OFF', label: tx('لا يبحث النظام عن بديل') }]} /></Field>
+          {f.replacementMode === 'AUTO' && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{tx('بهذا الخيار تفوّض النظام بالتعيين. لا يعيّن إلا من يدرّس المادة ووقته خالٍ، ويُبلّغك بكل تعيين. وإن لم يجد أحداً رفع الأمر إليك.')}</p>}
+          <div><div className="mb-1 text-sm font-medium text-slate-700">{tx('أولوية الاختيار')}</div><Order value={f.replacementOrder} onChange={(replacementOrder) => setF({ ...f, replacementOrder })} /></div>
+        </div>
+      </Card>
       <Button loading={saving} onClick={save}>{tx('حفظ الإعدادات')}</Button>
     </div>
   );

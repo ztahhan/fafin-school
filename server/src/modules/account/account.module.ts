@@ -19,7 +19,7 @@ const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.t
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
 const siteUrl = () => process.env.PUBLIC_URL || 'https://harfp.online';
 /** الأنواع التي يستطيع المستخدم إيقافها */
-export const MUTABLE_TYPES = ['LESSON', 'REMINDER', 'MESSAGE', 'ANNOUNCEMENT', 'ATTENDANCE', 'GRADES', 'HOMEWORK', 'NOTE', 'LEARNING', 'EXAM', 'CERTIFICATE', 'BILLING', 'MARKETING'];
+export const MUTABLE_TYPES = ['LESSON', 'REMINDER', 'MESSAGE', 'ANNOUNCEMENT', 'ATTENDANCE', 'GRADES', 'HOMEWORK', 'NOTE', 'LEARNING', 'EXAM', 'REPORT', 'ACHIEVEMENT', 'CERTIFICATE', 'BILLING', 'MARKETING'];
 
 class ForgotDto {
   @Trim() @IsString() @MaxLength(150) login: string;
@@ -87,6 +87,15 @@ export class AccountService {
     }
   }
 
+  /** رابط استعادة يطلبه مدير لصاحب الحساب. لا يرى المدير الرابط ولا كلمة المرور */
+  async recover(actor: AuthUser, u: { id: string; fullName: string; email: string | null; language: string | null }) {
+    if ((await this.prisma.passwordReset.count({ where: { userId: u.id, purpose: 'RESET', createdAt: { gt: new Date(Date.now() - 3600_000) } } })) >= 3) throw new BadRequestException('طلبات كثيرة. حاول بعد ساعة');
+    const error = await this.link(u, u.email!, 'RESET', u.language === 'en' ? 'en' : 'ar');
+    await this.audit.log({ userId: actor.id, action: 'RECOVERY_EMAIL_SENT', entity: 'User', entityId: u.id, details: { delivered: !error } });
+    if (error) throw new BadRequestException(`لم تُرسل الرسالة: ${error}`);
+    return { message: 'أُرسل رابط تعيين كلمة المرور إلى بريد صاحب الحساب' };
+  }
+
   private async use(token: string, purpose: string) {
     const r = await this.prisma.passwordReset.findUnique({ where: { tokenHash: hash(token) }, include: { user: true } });
     const bad = new BadRequestException('الرابط غير صالح أو انتهت مدته. اطلب رابطاً جديداً');
@@ -100,8 +109,9 @@ export class AccountService {
     const passwordHash = await bcrypt.hash(d.password, 10);
     await claim();
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: r.userId }, data: { passwordHash, mustChangePassword: false, tokenVersion: { increment: 1 }, emailVerifiedAt: new Date() } }),
+      this.prisma.user.update({ where: { id: r.userId }, data: { passwordHash, mustChangePassword: false, lockedUntil: null, tokenVersion: { increment: 1 }, emailVerifiedAt: new Date() } }),
       this.prisma.passwordReset.updateMany({ where: { userId: r.userId, usedAt: null }, data: { usedAt: new Date() } }),
+      this.prisma.userSession.updateMany({ where: { userId: r.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
     ]);
     await this.audit.log({ userId: r.userId, action: 'PASSWORD_RESET', entity: 'User', entityId: r.userId, ip });
     return { message: 'تم تعيين كلمة المرور. سجّل الدخول بها' };
@@ -186,7 +196,7 @@ export class AccountService {
     if (await this.prisma.deletionRequest.count({ where: { userId: user.id, status: 'PENDING' } })) throw new ConflictException('طلبك السابق قيد المراجعة');
     const r = await this.prisma.deletionRequest.create({ data: { userId: user.id, reason: d.reason || null } });
     await this.audit.log({ userId: user.id, action: 'DELETION_REQUESTED', entity: 'User', entityId: user.id });
-    await this.notify.notify(await this.notify.adminUserIds(), { type: 'PRIVACY', title: 'طلب حذف حساب', body: user.fullName, link: '/admin/privacy' });
+    await this.notify.notify(await this.notify.adminUserIds('privacy.manage'), { type: 'PRIVACY', title: 'طلب حذف حساب', body: user.fullName, link: '/admin/privacy' });
     return r;
   }
   async withdraw(user: AuthUser) {
@@ -223,10 +233,13 @@ export class AccountService {
     const kids = (r.user.guardian?.students ?? []).filter((s) => s.student._count.guardians === 1).map((s) => s.student);
     const gone = `deleted-${r.userId.slice(0, 8)}`, passwordHash = await bcrypt.hash(randomBytes(32).toString('base64url'), 10);
     await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: r.userId }, data: { username: gone, fullName: 'حساب محذوف', phone: null, email: null, emailVerifiedAt: null, marketingConsentAt: null, isActive: false, passwordHash, tokenVersion: { increment: 1 } } });
+      await tx.user.update({ where: { id: r.userId }, data: { username: gone, fullName: 'حساب محذوف', phone: null, email: null, emailVerifiedAt: null, marketingConsentAt: null, isActive: false, pendingInvite: false, closedAt: new Date(), passwordHash, tokenVersion: { increment: 1 } } });
       await tx.notification.deleteMany({ where: { userId: r.userId } });
       await tx.pushDevice.deleteMany({ where: { userId: r.userId } });
       await tx.passwordReset.deleteMany({ where: { userId: r.userId } });
+      // بريد وعناوين أجهزة: بيانات شخصية لا سجل
+      await tx.invitation.deleteMany({ where: { userId: r.userId } });
+      await tx.userSession.deleteMany({ where: { userId: r.userId } });
       if (r.user.teacher) {
         await tx.teacher.update({ where: { id: r.user.teacher.id }, data: { archivedAt: r.user.teacher.archivedAt ?? new Date(), qualification: null, employeeNumber: null } });
         await tx.availabilitySlot.deleteMany({ where: { teacherId: r.user.teacher.id } });

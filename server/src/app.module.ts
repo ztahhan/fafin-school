@@ -17,6 +17,9 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { ZoomModule } from './modules/zoom/zoom.module';
 import { FinanceModule } from './modules/finance/finance.module';
+import { CenterModule } from './modules/center/center.module';
+import { RewardsModule } from './modules/rewards/rewards.module';
+import { CreditsModule } from './modules/credits/credits.module';
 import { ScheduleModule } from './modules/schedule/schedule.module';
 import { TimetableModule } from './modules/timetable/timetable.module';
 import { AssessmentsModule } from './modules/assessments/assessments.module';
@@ -51,6 +54,9 @@ import { HealthController } from './health.controller';
     StudentsModule,
     PeopleModule,
     TimetableModule,
+    CreditsModule,
+    RewardsModule,
+    CenterModule,
     ScheduleModule,
     FinanceModule,
     ExamsModule,

@@ -7,7 +7,7 @@ import { ScopeService } from '../../core/scope.service';
 import { groupName } from '../../core/levels';
 import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
-import { toDateOnly, today } from '../../common/utils';
+import { attended, toDateOnly, today } from '../../common/utils';
 
 class RangeQuery {
   @IsOptional() @IsDateString() from?: string;
@@ -43,7 +43,7 @@ export class AnalyticsService {
   private attendanceMonths(months: string[], rows: { status: string; session: { date: Date } }[]) {
     return months.map((month) => {
       const m = rows.filter((r) => iso(r.session.date).startsWith(month));
-      return { month, value: pct(m.filter((r) => r.status === 'PRESENT' || r.status === 'LATE').length, m.length) };
+      return { month, value: pct(m.filter((r) => attended(r.status)).length, m.filter((r) => r.status !== 'REVIEW').length) };
     });
   }
 
@@ -80,7 +80,7 @@ export class AnalyticsService {
     const count = (s: string) => attendance.filter((a) => a.status === s).length;
     return {
       student: st, from: iso(from), to: iso(to),
-      attendance: { rate: pct(count('PRESENT') + count('LATE'), attendance.length), total: attendance.length, absent: count('ABSENT'), excused: count('EXCUSED'), late: count('LATE'), months: this.attendanceMonths(months, attendance) },
+      attendance: { rate: pct(attendance.filter((r) => attended(r.status)).length, attendance.length - count('REVIEW')), total: attendance.length, absent: count('ABSENT'), excused: count('EXCUSED'), late: count('LATE'), months: this.attendanceMonths(months, attendance) },
       average: avg(scores.map((s) => (s.value! / s.assessment.maxScore) * 100)), subjects, needsWork: subjects.filter((s) => s.count >= ENOUGH && s.average! < 60).map((s) => s.name),
       scoreMonths: this.byMonth(months, scores.map((s) => ({ month: iso(s.assessment.date).slice(0, 7), value: (s.value! / s.assessment.maxScore) * 100 }))),
       learning: { started: progress.length, mastered: progress.filter((p) => p.masteredAt).length, objectives: progress.filter((p) => p.masteredAt).reduce((a, p) => a + p.lesson.objectives.length, 0), review: progress.filter((p) => !p.masteredAt).slice(0, 5).map((p) => p.lesson.title) },
@@ -122,7 +122,7 @@ export class AnalyticsService {
       this.prisma.section.findMany({ where: { yearId: year.id, id: q.sectionId }, include: { gradeLevel: true, _count: { select: { enrollments: true } } } }),
       // التجميع داخل القاعدة: سجلات سنة كاملة قد تبلغ مئات الآلاف
       this.prisma.$queryRaw<{ month: string; sectionId: string; here: number; n: number }[]>`
-        SELECT to_char(s."date", 'YYYY-MM') AS month, s."sectionId", count(*) FILTER (WHERE r."status" IN ('PRESENT', 'LATE'))::int AS here, count(*)::int AS n
+        SELECT to_char(s."date", 'YYYY-MM') AS month, s."sectionId", count(*) FILTER (WHERE r."status" IN ('PRESENT', 'LATE', 'LEFT_EARLY'))::int AS here, count(*) FILTER (WHERE r."status" <> 'REVIEW')::int AS n
         FROM "AttendanceRecord" r JOIN "AttendanceSession" s ON s."id" = r."sessionId"
         WHERE s."date" BETWEEN ${from}::date AND ${to}::date ${q.sectionId ? Prisma.sql`AND s."sectionId" = ${q.sectionId}` : Prisma.empty}
         GROUP BY 1, 2`,

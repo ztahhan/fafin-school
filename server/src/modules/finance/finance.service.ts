@@ -51,8 +51,9 @@ export class FinanceService {
   plans() {
     return this.prisma.plan.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], include: { _count: { select: { subscriptions: true } } } });
   }
-  async savePlan(user: AuthUser, id: string | null, dto: { name: string; description?: string; priceMinor: number; months: number; isActive?: boolean; sortOrder?: number; playProductId?: string }) {
-    const data = { ...dto, playProductId: dto.playProductId === undefined ? undefined : dto.playProductId || null };
+  async savePlan(user: AuthUser, id: string | null, dto: { name: string; description?: string; priceMinor: number; months: number; isActive?: boolean; sortOrder?: number; playProductId?: string; lessonCredits?: number | null; creditPeriod?: string; creditKinds?: string[]; creditRules?: object }) {
+    const had = id ? (await this.prisma.plan.findUnique({ where: { id }, select: { creditsSince: true } }))?.creditsSince : null;
+    const data = { ...dto, creditRules: dto.creditRules && { ...dto.creditRules }, creditsSince: dto.lessonCredits ? (had ?? new Date()) : undefined, playProductId: dto.playProductId === undefined ? undefined : dto.playProductId || null };
     // السعر محفوظ داخل كل اشتراك وفاتورة، فتغييره هنا يخص الاشتراكات القادمة فقط
     const p = id ? await this.prisma.plan.update({ where: { id }, data }) : await this.prisma.plan.create({ data });
     await this.audit.log({ userId: user.id, action: 'PLAN_SAVED', entity: 'Plan', entityId: p.id, details: { ...dto } });

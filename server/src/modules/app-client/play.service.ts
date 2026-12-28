@@ -45,7 +45,7 @@ export class PlayService {
     if (user.role !== 'PARENT' || !this.enabled) return { enabled: false, plans: [], children: [] };
     const [plans, kids] = await Promise.all([
       this.prisma.plan.findMany({ where: { isActive: true, playProductId: { not: null } }, orderBy: { sortOrder: 'asc' }, select: { id: true, name: true, description: true, months: true, playProductId: true } }),
-      this.prisma.studentGuardian.findMany({ where: { guardianId: user.guardianId }, include: { student: { select: { fullName: true, status: true } } } }),
+      this.prisma.studentGuardian.findMany({ where: { guardianId: user.guardianId, authorized: true }, include: { student: { select: { fullName: true, status: true } } } }),
     ]);
     return { enabled: plans.length > 0, plans, children: kids.filter((k) => k.student.status === 'ACTIVE').map((k) => ({ id: k.studentId, fullName: k.student.fullName, accountId: this.accountId(user.guardianId!, k.studentId) })) };
   }
@@ -55,7 +55,7 @@ export class PlayService {
     if (!this.enabled) throw new ServiceUnavailableException('الشراء داخل التطبيق غير متاح حالياً');
     const g = (await (await this.google(`subscriptionsv2/tokens/${encodeURIComponent(token)}`)).json()) as GoogleSub;
     const id = g.externalAccountIdentifiers?.obfuscatedExternalAccountId;
-    const link = (await this.prisma.studentGuardian.findMany({ where: { guardianId: user.guardianId } })).find((k) => this.accountId(k.guardianId, k.studentId) === id);
+    const link = (await this.prisma.studentGuardian.findMany({ where: { guardianId: user.guardianId, authorized: true } })).find((k) => this.accountId(k.guardianId, k.studentId) === id);
     if (!link) throw new ForbiddenException('هذا الشراء مسجل لحساب آخر');
     const productId = g.lineItems?.[0]?.productId ?? '';
     const plan = await this.prisma.plan.findUnique({ where: { playProductId: productId } });

@@ -11,7 +11,8 @@ import { NO_ACCESS, ScopeService } from '../../core/scope.service';
 import { CurrentUser, RequirePermissions, Roles } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { localTime, schoolTz } from '../../common/timezone';
-import { toDateOnly, today } from '../../common/utils';
+import { attended, toDateOnly, today } from '../../common/utils';
+import { CreditsService } from '../credits/credits.service';
 
 class SheetQuery {
   @IsUUID() sectionId: string;
@@ -23,6 +24,8 @@ class RecordItem {
   @IsUUID() studentId: string;
   @IsEnum(AttendanceStatus) status: AttendanceStatus;
   @IsOptional() @IsString() @MaxLength(300) note?: string;
+  /** الداخل إلى زوم الذي ربطه المعلم بهذا الطالب. فارغ: لا أحد */
+  @IsOptional() @IsString() @MaxLength(200) zoomKey?: string;
 }
 class SheetDto {
   @IsUUID() sectionId: string;
@@ -30,6 +33,11 @@ class SheetDto {
   @IsInt() @Min(1) @Max(9999) periodNo: number;
   @IsOptional() @IsUUID() sectionSubjectId?: string;
   @IsArray() @ValidateNested({ each: true }) @Type(() => RecordItem) records: RecordItem[];
+  /** سبب تصحيح حضور محفوظ */
+  @IsOptional() @IsString() @MaxLength(300) reason?: string;
+}
+class ChangesQuery {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
 }
 class RangeQuery {
   @IsOptional() @IsDateString() from?: string;
@@ -37,15 +45,32 @@ class RangeQuery {
   @IsOptional() @IsUUID() sectionId?: string;
 }
 
-export const ATTENDANCE_LABELS: Record<AttendanceStatus, string> = { PRESENT: 'حاضر', ABSENT: 'غائب', LATE: 'متأخر', EXCUSED: 'غياب مبرر' };
+export const ATTENDANCE_LABELS: Record<AttendanceStatus, string> = { PRESENT: 'حاضر', ABSENT: 'غائب', LATE: 'متأخر', EXCUSED: 'غياب مبرر', LEFT_EARLY: 'خرج مبكراً', REVIEW: 'يحتاج إلى مراجعة' };
+const NOTICES: Partial<Record<AttendanceStatus, string>> = { ABSENT: 'تسجيل غياب', LATE: 'تسجيل تأخر', LEFT_EARLY: 'خروج مبكر من الحصة' };
+const plain = (s: string) => s.normalize('NFKD').replace(/[\u064B-\u065F\u0670]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase();
 
 @Injectable()
 export class AttendanceService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService, private notify: NotifyService, private schedule: ScheduleService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService, private notify: NotifyService, private schedule: ScheduleService, private credits: CreditsService) {}
 
-  private async assertCanRecord(user: AuthUser, sectionId: string) {
+  /** معلم المستوى، أو معلم هذه الحصة بعينها (البديل) */
+  private async assertCanRecord(user: AuthUser, sectionId: string, date: Date, periodNo: number) {
     if (user.role === 'PARENT') throw new ForbiddenException(NO_ACCESS);
+    if (user.role === 'TEACHER' && (await this.prisma.scheduledLesson.count({ where: { sectionId, date, periodNo, status: 'SCHEDULED', teacherId: user.teacherId! } }))) return this.prisma.section.findUniqueOrThrow({ where: { id: sectionId }, include: { gradeLevel: true } });
     return this.scope.assertSectionAccess(user, sectionId);
+  }
+
+  /** من دخل اجتماع الحصة ومتى. دليل مساعد: لا يغيّر حالة أحد وحده */
+  private async zoomActivity(at: { sectionId: string; date: Date; periodNo: number }) {
+    const rows = await this.prisma.zoomParticipant.findMany({ where: { meeting: { lesson: { ...at, status: 'SCHEDULED' } } }, orderBy: { joinedAt: 'asc' } });
+    const map = new Map<string, { key: string; name: string; firstJoinAt: Date; lastLeaveAt: Date | null; minutes: number; sessions: number }>();
+    for (const r of rows) {
+      const x = map.get(r.key) ?? { key: r.key, name: r.name, firstJoinAt: r.joinedAt, lastLeaveAt: null, minutes: 0, sessions: 0 };
+      x.sessions++;
+      if (r.leftAt) { x.minutes += (+r.leftAt - +r.joinedAt) / 60_000; if (!x.lastLeaveAt || r.leftAt > x.lastLeaveAt) x.lastLeaveAt = r.leftAt; }
+      map.set(r.key, x);
+    }
+    return [...map.values()].map((x) => ({ ...x, minutes: Math.round(x.minutes) }));
   }
 
   /** حصة بوقت حر: حضورها لمعلمها والإدارة، ولطلابها وحدهم */
@@ -65,13 +90,14 @@ export class AttendanceService {
   }
 
   async sheet(user: AuthUser, q: SheetQuery) {
-    const section = await this.assertCanRecord(user, q.sectionId);
     const date = toDateOnly(q.date);
+    const section = await this.assertCanRecord(user, q.sectionId, date, q.periodNo);
     const free = await this.freeLesson(user, q.sectionId, date, q.periodNo), only = free && free.kind !== 'CLASS' ? free.students.map((x) => x.studentId) : undefined;
-    const [session, enrollments, entry] = await Promise.all([
+    const [zoom, session, enrollments, entry] = await Promise.all([
+      this.zoomActivity({ sectionId: q.sectionId, date, periodNo: q.periodNo }),
       this.prisma.attendanceSession.findUnique({
         where: { sectionId_date_periodNo: { sectionId: q.sectionId, date, periodNo: q.periodNo } },
-        include: { records: true, takenBy: { select: { fullName: true } }, sectionSubject: { include: { subject: true } } },
+        include: { records: { include: { changes: { orderBy: { createdAt: 'desc' } } } }, takenBy: { select: { fullName: true } }, sectionSubject: { include: { subject: true } } },
       }),
       this.prisma.enrollment.findMany({
         where: { sectionId: q.sectionId, studentId: only && { in: only }, student: { status: 'ACTIVE' } },
@@ -80,23 +106,26 @@ export class AttendanceService {
       }),
       this.schedule.lessonAt(q.sectionId, date, q.periodNo),
     ]);
+    // الاسم المطابق تماماً يُقترح، وما سواه يختاره المعلم
+    const match = (name: string) => { const same = zoom.filter((z) => plain(z.name) === plain(name)); return same.length === 1 ? same[0].key : null; };
     return {
       section,
-      session,
+      session: session && { ...session, records: undefined },
       timetableEntry: entry,
       startsAt: free?.startsAt ?? null,
+      zoom,
       students: enrollments.map((e) => {
         const r = session?.records.find((x) => x.studentId === e.studentId);
-        return { ...e.student, status: r?.status ?? 'PRESENT', note: r?.note ?? null, recorded: !!r };
+        return { ...e.student, status: r?.status ?? 'PRESENT', note: r?.note ?? null, recorded: !!r, corrected: r?.changes.length ?? 0, joined: r?.firstJoinAt ? { firstJoinAt: r.firstJoinAt, lastLeaveAt: r.lastLeaveAt, minutes: r.connectedMinutes, sessions: r.joinCount } : null, zoomKey: match(e.student.fullName) };
       }),
     };
   }
 
   /** حفظ الحضور: جلسة واحدة لكل مستوى/تاريخ/حصة، وسجل واحد لكل طالب في الجلسة (لا تكرار) */
   async save(user: AuthUser, dto: SheetDto) {
-    const section = await this.assertCanRecord(user, dto.sectionId);
-    await this.scope.assertYearWritable(section.yearId);
     const date = toDateOnly(dto.date);
+    const section = await this.assertCanRecord(user, dto.sectionId, date, dto.periodNo);
+    await this.scope.assertYearWritable(section.yearId);
     // يوم سماح لمن يسجل من بلد يسبق توقيت المدرسة
     if (dto.date.slice(0, 10) > new Date(Date.now() + 14 * 3600_000).toISOString().slice(0, 10)) throw new BadRequestException('لا يمكن تسجيل الحضور لتاريخ مستقبلي');
     const ids = dto.records.map((r) => r.studentId);
@@ -115,7 +144,8 @@ export class AttendanceService {
       if (!ss || ss.sectionId !== dto.sectionId) throw new BadRequestException('المادة لا تتبع هذا المستوى');
     }
 
-    const newlyAbsent: { studentId: string; status: AttendanceStatus }[] = [];
+    const zoom = await this.zoomActivity({ sectionId: dto.sectionId, date, periodNo: dto.periodNo });
+    const news: { studentId: string; title: string }[] = [];
     let first = false;
     const session = await this.prisma.$transaction(async (tx) => {
       const s = await tx.attendanceSession.upsert({
@@ -127,33 +157,37 @@ export class AttendanceService {
       first = !prev.length;
       for (const r of dto.records) {
         const old = prev.find((p) => p.studentId === r.studentId);
-        if ((r.status === 'ABSENT' || r.status === 'LATE') && old?.status !== r.status) newlyAbsent.push(r);
+        const title = old?.status === r.status ? undefined : (NOTICES[r.status] ?? (old && r.status !== 'REVIEW' && NOTICES[old.status] ? 'تعديل حالة الحضور' : undefined));
+        if (title) news.push({ studentId: r.studentId, title });
+        const z = r.zoomKey ? zoom.find((x) => x.key === r.zoomKey) : undefined, evidence = z ? { firstJoinAt: z.firstJoinAt, lastLeaveAt: z.lastLeaveAt, connectedMinutes: z.minutes, joinCount: z.sessions } : {};
+        if (old && old.status !== r.status) await tx.attendanceChange.create({ data: { recordId: old.id, fromStatus: old.status, toStatus: r.status, reason: dto.reason?.trim() || null, changedById: user.id } });
         await tx.attendanceRecord.upsert({
           where: { sessionId_studentId: { sessionId: s.id, studentId: r.studentId } },
-          update: { status: r.status, note: r.note ?? null },
-          create: { sessionId: s.id, studentId: r.studentId, status: r.status, note: r.note ?? null },
+          update: { status: r.status, note: r.note ?? null, ...evidence },
+          create: { sessionId: s.id, studentId: r.studentId, status: r.status, note: r.note ?? null, ...evidence },
         });
       }
+      await this.credits.settle(tx, { sectionId: dto.sectionId, date, periodNo: dto.periodNo }, user.id);
       await this.audit.log({
         userId: user.id,
         action: prev.length ? 'ATTENDANCE_UPDATED' : 'ATTENDANCE_RECORDED',
         entity: 'AttendanceSession',
         entityId: s.id,
-        details: { date: dto.date, periodNo: dto.periodNo, absent: dto.records.filter((r) => r.status !== 'PRESENT').length },
+        details: { date: dto.date, periodNo: dto.periodNo, absent: dto.records.filter((r) => r.status !== 'PRESENT').length, reason: dto.reason },
       }, tx);
       return s;
-    });
+    }, { timeout: 30_000 });
 
-    for (const r of newlyAbsent) {
+    for (const r of news) {
       const st = await this.prisma.student.findUnique({ where: { id: r.studentId }, select: { fullName: true } });
       await this.notify.notify(await this.notify.guardianUserIds([r.studentId]), {
         type: 'ATTENDANCE',
-        title: r.status === 'ABSENT' ? 'تسجيل غياب' : 'تسجيل تأخر',
+        title: r.title,
         body: free ? `${st?.fullName} — ${localTime(free.startsAt, schoolTz()).text}` : `${st?.fullName} — ${dto.date} الحصة ${dto.periodNo}`,
         link: '/parent/attendance',
       });
     }
-    if (first && dto.records.some((r) => r.status === 'PRESENT' || r.status === 'LATE')) await this.schedule.completed(user, { sectionId: dto.sectionId, date, periodNo: dto.periodNo });
+    if (first && dto.records.some((r) => attended(r.status))) await this.schedule.completed(user, { sectionId: dto.sectionId, date, periodNo: dto.periodNo });
     return { message: 'تم حفظ الحضور والغياب', sessionId: session.id };
   }
 
@@ -169,13 +203,13 @@ export class AttendanceService {
       include: { session: { include: { sectionSubject: { include: { subject: true } } } } },
       orderBy: [{ session: { date: 'desc' } }, { session: { periodNo: 'asc' } }],
     });
-    const summary = { PRESENT: 0, ABSENT: 0, LATE: 0, EXCUSED: 0 } as Record<AttendanceStatus, number>;
+    const summary = { PRESENT: 0, ABSENT: 0, LATE: 0, EXCUSED: 0, LEFT_EARLY: 0, REVIEW: 0 } as Record<AttendanceStatus, number>;
     records.forEach((r) => summary[r.status]++);
-    const total = records.length, startOf = await this.starts(records.map((r) => r.session));
+    const total = records.length - summary.REVIEW, startOf = await this.starts(records.map((r) => r.session));
     return {
       summary,
       total,
-      attendanceRate: total ? Math.round(((summary.PRESENT + summary.LATE) / total) * 1000) / 10 : null,
+      attendanceRate: total ? Math.round(((summary.PRESENT + summary.LATE + summary.LEFT_EARLY) / total) * 1000) / 10 : null,
       records: records.filter((r) => r.status !== 'PRESENT').map((r) => ({
         id: r.id,
         status: r.status,
@@ -220,6 +254,14 @@ export class AttendanceService {
     }));
   }
 
+  /** كل تصحيح لحضور محفوظ، للإدارة */
+  async changes(page = 1) {
+    const take = 50;
+    const [rows, total] = await Promise.all([this.prisma.attendanceChange.findMany({ orderBy: { createdAt: 'desc' }, skip: (page - 1) * take, take, include: { record: { include: { student: { select: { id: true, fullName: true } }, session: { include: { section: { include: { gradeLevel: true } }, sectionSubject: { include: { subject: true } } } } } } } }), this.prisma.attendanceChange.count()]);
+    const users = await this.prisma.user.findMany({ where: { id: { in: rows.flatMap((r) => r.changedById ?? []) } }, select: { id: true, fullName: true } });
+    return { page, pageSize: take, total, items: rows.map((r) => ({ id: r.id, from: r.fromStatus, to: r.toStatus, reason: r.reason, createdAt: r.createdAt, by: users.find((u) => u.id === r.changedById)?.fullName ?? null, student: r.record.student, date: r.record.session.date, subject: r.record.session.sectionSubject?.subject.name ?? null, section: { name: r.record.session.section.name, gradeLevel: { name: r.record.session.section.gradeLevel.name } } })) };
+  }
+
   /** حصص الأستاذ اليوم وحالة تسجيل الحضور لكل منها */
   async myToday(user: AuthUser, dateStr?: string) {
     const date = dateStr ? toDateOnly(dateStr) : today();
@@ -247,6 +289,8 @@ export class AttendanceController {
   student(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Query() q: RangeQuery) { return this.s.student(u, id, q); }
   @Get('sessions') @RequirePermissions('attendance.view')
   sessions(@CurrentUser() u: AuthUser, @Query() q: RangeQuery) { return this.s.sessions(u, q); }
+  @Get('changes') @Roles('ADMIN') @RequirePermissions('attendance.view')
+  changes(@Query() q: ChangesQuery) { return this.s.changes(q.page); }
   @Get('my-today') @Roles('TEACHER')
   myToday(@CurrentUser() u: AuthUser, @Query('date') date?: string) { return this.s.myToday(u, date); }
 }
