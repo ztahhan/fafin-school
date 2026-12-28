@@ -7,11 +7,13 @@ import { useApi } from '@/lib/hooks';
 import { isoDate } from '@/lib/format';
 import { AttendancePage } from '@/components/attendance-page';
 import { Loading, cn } from '@/components/ui';
+import { time } from '@/components/lessons';
 import { sectionLabel } from '@/components/pickers';
 
 interface TodayEntry {
   id: string;
   periodNo: number;
+  startsAt?: string | null;
   sectionId: string;
   recorded: boolean;
   section: { name: string; gradeLevel: { name: string } };
@@ -51,7 +53,7 @@ function Inner() {
                 className={cn('rounded-lg border px-3 py-2 text-start text-sm transition', active ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:border-brand-300')}
               >
                 <div className="font-semibold">
-                  {tx('الحصة {0}: {1}', e.periodNo, e.sectionSubject.subject.name)} {e.recorded && <CheckCircle2 className="inline h-4 w-4 text-emerald-600" />}
+                  {e.startsAt ? `${time(e.startsAt)} · ${e.sectionSubject.subject.name}` : tx('الحصة {0}: {1}', e.periodNo, e.sectionSubject.subject.name)} {e.recorded && <CheckCircle2 className="inline h-4 w-4 text-emerald-600" />}
                 </div>
                 <div className="text-xs text-slate-500">{sectionLabel(e.section)}</div>
               </button>

@@ -1,21 +1,23 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, Module, Param, ParseUUIDPipe, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AttendanceStatus, Prisma } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { IsArray, IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
-import { ScheduleService } from '../schedule/schedule.service';
+import { FREE_PERIOD, ScheduleService } from '../schedule/schedule.service';
 import { NotifyService } from '../../core/notify.service';
 import { NO_ACCESS, ScopeService } from '../../core/scope.service';
 import { CurrentUser, RequirePermissions, Roles } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
+import { localTime, schoolTz } from '../../common/timezone';
 import { toDateOnly, today } from '../../common/utils';
 
 class SheetQuery {
   @IsUUID() sectionId: string;
   @IsDateString() date: string;
-  @Type(() => Number) @IsInt() @Min(1) @Max(12) periodNo: number;
+  /** 1–12 للحصص الأسبوعية، ومن 101 للحصص بوقت حر */
+  @Type(() => Number) @IsInt() @Min(1) @Max(9999) periodNo: number;
 }
 class RecordItem {
   @IsUUID() studentId: string;
@@ -25,7 +27,7 @@ class RecordItem {
 class SheetDto {
   @IsUUID() sectionId: string;
   @IsDateString() date: string;
-  @IsInt() @Min(1) @Max(12) periodNo: number;
+  @IsInt() @Min(1) @Max(9999) periodNo: number;
   @IsOptional() @IsUUID() sectionSubjectId?: string;
   @IsArray() @ValidateNested({ each: true }) @Type(() => RecordItem) records: RecordItem[];
 }
@@ -46,16 +48,33 @@ export class AttendanceService {
     return this.scope.assertSectionAccess(user, sectionId);
   }
 
+  /** حصة بوقت حر: حضورها لمعلمها والإدارة، ولطلابها وحدهم */
+  private async freeLesson(user: AuthUser, sectionId: string, date: Date, periodNo: number) {
+    if (periodNo < FREE_PERIOD) return null;
+    const l = await this.prisma.scheduledLesson.findFirst({ where: { sectionId, date, periodNo }, include: { students: true } });
+    if (!l) throw new NotFoundException('الحصة غير موجودة');
+    await this.scope.assertLessonAccess(user, l);
+    return l;
+  }
+  /** وقت بداية الحصص بوقت حر، فلا يظهر رقمها الداخلي للمستخدم */
+  private async starts(rows: { sectionId: string; date: Date; periodNo: number }[]) {
+    const free = rows.filter((r) => r.periodNo >= FREE_PERIOD);
+    const lessons = free.length ? await this.prisma.scheduledLesson.findMany({ where: { OR: free.map(({ sectionId, date, periodNo }) => ({ sectionId, date, periodNo })) }, select: { sectionId: true, date: true, periodNo: true, startsAt: true } }) : [];
+    const map = new Map(lessons.map((l) => [`${l.sectionId}|${+l.date}|${l.periodNo}`, l.startsAt]));
+    return (r: { sectionId: string; date: Date; periodNo: number }) => map.get(`${r.sectionId}|${+r.date}|${r.periodNo}`) ?? null;
+  }
+
   async sheet(user: AuthUser, q: SheetQuery) {
     const section = await this.assertCanRecord(user, q.sectionId);
     const date = toDateOnly(q.date);
+    const free = await this.freeLesson(user, q.sectionId, date, q.periodNo), only = free && free.kind !== 'CLASS' ? free.students.map((x) => x.studentId) : undefined;
     const [session, enrollments, entry] = await Promise.all([
       this.prisma.attendanceSession.findUnique({
         where: { sectionId_date_periodNo: { sectionId: q.sectionId, date, periodNo: q.periodNo } },
         include: { records: true, takenBy: { select: { fullName: true } }, sectionSubject: { include: { subject: true } } },
       }),
       this.prisma.enrollment.findMany({
-        where: { sectionId: q.sectionId, student: { status: 'ACTIVE' } },
+        where: { sectionId: q.sectionId, studentId: only && { in: only }, student: { status: 'ACTIVE' } },
         include: { student: { select: { id: true, fullName: true, studentNumber: true } } },
         orderBy: { student: { fullName: 'asc' } },
       }),
@@ -65,6 +84,7 @@ export class AttendanceService {
       section,
       session,
       timetableEntry: entry,
+      startsAt: free?.startsAt ?? null,
       students: enrollments.map((e) => {
         const r = session?.records.find((x) => x.studentId === e.studentId);
         return { ...e.student, status: r?.status ?? 'PRESENT', note: r?.note ?? null, recorded: !!r };
@@ -83,12 +103,20 @@ export class AttendanceService {
     if (new Set(ids).size !== ids.length) throw new BadRequestException('يوجد طالب مكرر في القائمة');
     const enrolled = new Set((await this.prisma.enrollment.findMany({ where: { sectionId: dto.sectionId } })).map((e) => e.studentId));
     if (ids.some((id) => !enrolled.has(id))) throw new BadRequestException('أحد الطلاب غير مسجل في هذا المستوى');
+    const free = await this.freeLesson(user, dto.sectionId, date, dto.periodNo);
+    if (free) {
+      if (free.status === 'CANCELLED') throw new BadRequestException('أُلغيت هذه الحصة');
+      if (+free.startsAt > Date.now() + 15 * 60_000) throw new BadRequestException('لم تبدأ هذه الحصة بعد');
+      if (free.kind !== 'CLASS' && ids.some((id) => !free.students.some((x) => x.studentId === id))) throw new BadRequestException('أحد الطلاب ليس من طلاب هذه الحصة');
+      dto.sectionSubjectId = free.sectionSubjectId;
+    }
     if (dto.sectionSubjectId) {
       const ss = await this.prisma.sectionSubject.findUnique({ where: { id: dto.sectionSubjectId } });
       if (!ss || ss.sectionId !== dto.sectionId) throw new BadRequestException('المادة لا تتبع هذا المستوى');
     }
 
     const newlyAbsent: { studentId: string; status: AttendanceStatus }[] = [];
+    let first = false;
     const session = await this.prisma.$transaction(async (tx) => {
       const s = await tx.attendanceSession.upsert({
         where: { sectionId_date_periodNo: { sectionId: dto.sectionId, date, periodNo: dto.periodNo } },
@@ -96,6 +124,7 @@ export class AttendanceService {
         create: { sectionId: dto.sectionId, date, periodNo: dto.periodNo, takenById: user.id, sectionSubjectId: dto.sectionSubjectId },
       });
       const prev = await tx.attendanceRecord.findMany({ where: { sessionId: s.id } });
+      first = !prev.length;
       for (const r of dto.records) {
         const old = prev.find((p) => p.studentId === r.studentId);
         if ((r.status === 'ABSENT' || r.status === 'LATE') && old?.status !== r.status) newlyAbsent.push(r);
@@ -120,10 +149,11 @@ export class AttendanceService {
       await this.notify.notify(await this.notify.guardianUserIds([r.studentId]), {
         type: 'ATTENDANCE',
         title: r.status === 'ABSENT' ? 'تسجيل غياب' : 'تسجيل تأخر',
-        body: `${st?.fullName} — ${dto.date} الحصة ${dto.periodNo}`,
+        body: free ? `${st?.fullName} — ${localTime(free.startsAt, schoolTz()).text}` : `${st?.fullName} — ${dto.date} الحصة ${dto.periodNo}`,
         link: '/parent/attendance',
       });
     }
+    if (first && dto.records.some((r) => r.status === 'PRESENT' || r.status === 'LATE')) await this.schedule.completed(user, { sectionId: dto.sectionId, date, periodNo: dto.periodNo });
     return { message: 'تم حفظ الحضور والغياب', sessionId: session.id };
   }
 
@@ -141,7 +171,7 @@ export class AttendanceService {
     });
     const summary = { PRESENT: 0, ABSENT: 0, LATE: 0, EXCUSED: 0 } as Record<AttendanceStatus, number>;
     records.forEach((r) => summary[r.status]++);
-    const total = records.length;
+    const total = records.length, startOf = await this.starts(records.map((r) => r.session));
     return {
       summary,
       total,
@@ -153,6 +183,7 @@ export class AttendanceService {
         note: r.note,
         date: r.session.date,
         periodNo: r.session.periodNo,
+        startsAt: startOf(r.session),
         subject: r.session.sectionSubject?.subject.name ?? null,
       })),
     };
@@ -181,8 +212,10 @@ export class AttendanceService {
       orderBy: [{ date: 'desc' }, { periodNo: 'asc' }],
       take: 500,
     });
+    const startOf = await this.starts(sessions);
     return sessions.map(({ records, ...s }) => ({
       ...s,
+      startsAt: startOf(s),
       counts: { total: records.length, absent: records.filter((r) => r.status === 'ABSENT').length, late: records.filter((r) => r.status === 'LATE').length, excused: records.filter((r) => r.status === 'EXCUSED').length },
     }));
   }
@@ -196,7 +229,8 @@ export class AttendanceService {
       where: { date, OR: entries.map((e) => ({ sectionId: e.sectionId, periodNo: e.periodNo })) },
       include: { _count: { select: { records: true } } },
     });
-    return entries.map((e) => ({ ...e, recorded: sessions.some((s) => s.sectionId === e.sectionId && s.periodNo === e.periodNo) }));
+    const startOf = await this.starts(entries.map((e) => ({ sectionId: e.sectionId, date, periodNo: e.periodNo })));
+    return entries.map((e) => ({ ...e, startsAt: startOf({ sectionId: e.sectionId, date, periodNo: e.periodNo }), recorded: sessions.some((s) => s.sectionId === e.sectionId && s.periodNo === e.periodNo) }));
   }
 }
 

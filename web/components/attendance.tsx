@@ -6,10 +6,12 @@ import { api, qs } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { ATTENDANCE_LABELS, fmtDate, fmtDateTime, isoDate } from '@/lib/format';
 import { useFeedback } from './feedback';
+import { periodLabel, time } from './lessons';
 import { sectionLabel, SectionSelect } from './pickers';
 import { Badge, Button, Card, DataState, Empty, Field, Input, Select, Table, Td, Th, cn } from './ui';
 
 interface Sheet {
+  startsAt?: string | null;
   section: { id: string; name: string; gradeLevel: { name: string } };
   session: { id: string; updatedAt: string; takenBy: { fullName: string } | null } | null;
   timetableEntry: { sectionSubjectId: string; sectionSubject: { subject: { name: string } }; teacher: { user: { fullName: string } } } | null;
@@ -76,7 +78,7 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
             <Input type="date" value={date} max={isoDate()} onChange={(e) => setDate(e.target.value)} />
           </Field>
           <Field label={tx('الحصة')}>
-            <Select value={periodNo} onChange={(e) => setPeriodNo(e.target.value)} options={(periods.data ?? []).map((p) => ({ value: String(p.number), label: tx('الحصة {0} ({1} - {2})', p.number, p.startTime, p.endTime) }))} />
+            <Select value={periodNo} onChange={(e) => setPeriodNo(e.target.value)} options={[...(periods.data ?? []).map((p) => ({ value: String(p.number), label: tx('الحصة {0} ({1} - {2})', p.number, p.startTime, p.endTime) })), ...(Number(periodNo) > 100 ? [{ value: periodNo, label: q.data?.startsAt ? tx('حصة الساعة {0}', time(q.data.startsAt)) : tx('حصة بوقت محدد') }] : [])]} />
           </Field>
         </div>
       </Card>
@@ -91,7 +93,7 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
               padded={false}
               title={
                 <span>
-                  {tx('{0} — {1} — الحصة {2}', sectionLabel(d.section), fmtDate(date), periodNo)}
+                  {d.startsAt ? `${sectionLabel(d.section)} — ${fmtDate(date)} — ${time(d.startsAt)}` : tx('{0} — {1} — الحصة {2}', sectionLabel(d.section), fmtDate(date), periodNo)}
                   {d.timetableEntry && <span className="ms-2 text-sm font-normal text-slate-500">({d.timetableEntry.sectionSubject.subject.name} · {d.timetableEntry.teacher.user.fullName})</span>}
                 </span>
               }
@@ -171,6 +173,7 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
 }
 
 interface SessionRow {
+  startsAt?: string | null;
   id: string;
   date: string;
   periodNo: number;
@@ -204,7 +207,7 @@ export function AttendanceSessions({ onOpen }: { onOpen: (s: SessionRow) => void
               {rows.map((s) => (
                 <tr key={s.id} className="hover:bg-slate-50">
                   <Td>{fmtDate(s.date)}</Td>
-                  <Td className="tabular">{s.periodNo}</Td>
+                  <Td className="tabular">{periodLabel(s.periodNo, s.startsAt)}</Td>
                   <Td>{sectionLabel(s.section)}</Td>
                   <Td>{s.sectionSubject?.subject.name ?? '—'}</Td>
                   <Td className="text-slate-500">{s.takenBy?.fullName ?? '—'}</Td>

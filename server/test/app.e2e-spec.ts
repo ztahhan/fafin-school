@@ -2,6 +2,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaClient } from '@prisma/client';
 import { generateKeyPairSync } from 'node:crypto';
 import { NotifyService } from '../src/core/notify.service';
+import { today } from '../src/common/utils';
 import { PlayService } from '../src/modules/app-client/play.service';
 import { client, createApp, createFixtures, Fixtures, login, PASSWORD } from './helpers';
 import { resetDb } from './reset-db';
@@ -108,7 +109,8 @@ describe('Android app endpoints (e2e)', () => {
     subs['tok-1'] = g('EXPIRED', new Date(Date.now() - 86400_000));
     await play.sync(later);
     expect(await prisma.playPurchase.findUnique({ where: { token: 'tok-1' } })).toMatchObject({ state: 'EXPIRED' });
-    expect(new Date((await mine())[0].endsOn) <= new Date()).toBe(true);
+    // بتاريخ المنصة لا بتاريخ UTC: بينهما ساعات يختلف فيها اليوم
+    expect(new Date((await mine())[0].endsOn) <= today()).toBe(true);
   });
 
   it('serves the same routes under /api/v1 with a bearer token for every role', async () => {

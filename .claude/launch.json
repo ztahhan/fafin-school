@@ -55,6 +55,17 @@
         "start"
       ],
       "port": 3000
+    },
+    {
+      "name": "harf-api-zoom-sandbox",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "server",
+        "run",
+        "start:zoom-sandbox"
+      ],
+      "port": 4000
     }
   ]
 }

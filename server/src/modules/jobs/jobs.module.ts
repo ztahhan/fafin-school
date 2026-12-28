@@ -8,10 +8,12 @@ import { FinanceService } from '../finance/finance.service';
 import { ScheduleService } from '../schedule/schedule.service';
 import { AppClientModule } from '../app-client/app-client.module';
 import { PlayService } from '../app-client/play.service';
+import { scheduleSettings } from '../schedule/settings';
+import { ZoomService } from '../zoom/zoom.module';
 
 const EVERY = 5 * 60_000, HOUR = 3600_000;
-/** تذكير الحصة قبلها بساعة على الأكثر */
-const LEAD = HOUR;
+const MIN = 60_000;
+const leadText = (m: number) => (m % 1440 === 0 ? (m === 1440 ? 'حصة خلال يوم' : `حصة خلال ${m / 1440} أيام`) : m === 60 ? 'حصة خلال ساعة' : m % 60 === 0 ? `حصة خلال ${m / 60} ساعات` : `حصة خلال ${m} دقيقة`);
 
 /**
  * مهام دورية داخل الخادم نفسه. كلها تُعاد بلا ضرر، فتوقف الخادم المجاني أو تشغيل نسختين لا يكرر إشعاراً.
@@ -22,7 +24,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   private logger = new Logger('Jobs');
   private timer?: NodeJS.Timeout;
   private hourly = 0;
-  constructor(private prisma: PrismaService, private notify: NotifyService, private finance: FinanceService, private certificates: CertificatesService, private schedule: ScheduleService, private play: PlayService) {}
+  constructor(private prisma: PrismaService, private notify: NotifyService, private finance: FinanceService, private certificates: CertificatesService, private schedule: ScheduleService, private play: PlayService, private zoom: ZoomService) {}
 
   onModuleInit() {
     if (process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID) return;
@@ -36,6 +38,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
 
   async tick() {
     await this.safe('reminders', () => this.lessonReminders());
+    await this.safe('zoom', () => this.zoom.maintain());
     if (Date.now() - this.hourly < HOUR) return;
     this.hourly = Date.now();
     await this.safe('play', () => this.play.sync());
@@ -53,13 +56,18 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
 
   async lessonReminders(now = new Date()) {
     await this.schedule.sync();
-    const lessons = await this.prisma.scheduledLesson.findMany({ where: { status: 'SCHEDULED', remindedAt: null, startsAt: { gt: now, lte: new Date(+now + LEAD) } }, include: { section: { include: { gradeLevel: true } }, sectionSubject: { include: { subject: true } }, teacher: true } });
+    const leads = [...(await scheduleSettings(this.prisma)).reminders].sort((a, b) => a - b);
+    if (!leads.length) return 0;
+    const near = await this.prisma.scheduledLesson.findMany({ where: { status: 'SCHEDULED', startsAt: { gt: now, lte: new Date(+now + leads[leads.length - 1] * MIN) } }, include: { section: { include: { gradeLevel: true } }, sectionSubject: { include: { subject: true } }, teacher: true } });
+    // أقرب موعد تذكير حلّ وقته، إن لم يُرسل تذكير بعده. توقف الخادم لا يجمع التذكيرات الفائتة: يُرسل أقربها فقط
+    const due = (l: { startsAt: Date }) => { const lead = leads.find((m) => +l.startsAt - m * MIN <= +now)!; return { lead, at: new Date(+l.startsAt - lead * MIN) }; };
+    const lessons = near.filter((l) => !l.remindedAt || l.remindedAt < due(l).at);
     for (const l of lessons) {
       // الحجز قبل الإرسال: نسختان من الخادم لا ترسلان التذكير مرتين
-      if (!(await this.prisma.scheduledLesson.updateMany({ where: { id: l.id, remindedAt: null }, data: { remindedAt: now } })).count) continue;
-      const parents = await this.notify.sectionGuardianUserIds(l.sectionId);
+      if (!(await this.prisma.scheduledLesson.updateMany({ where: { id: l.id, status: 'SCHEDULED', OR: [{ remindedAt: null }, { remindedAt: { lt: due(l).at } }] }, data: { remindedAt: now } })).count) continue;
+      const parents = await this.notify.lessonGuardianUserIds(l);
       const users = await this.prisma.user.findMany({ where: { id: { in: [...parents, l.teacher.userId] }, isActive: true, OR: [{ notifyPrefs: null }, { notifyPrefs: { reminders: true } }] }, select: { id: true, timezone: true } });
-      for (const u of users) await this.notify.notify([u.id], { type: 'REMINDER', title: 'حصة خلال ساعة', body: `${l.sectionSubject.subject.name} (${groupName(l.section)}) — ${localTime(l.startsAt, u.timezone ?? schoolTz()).text}`, link: u.id === l.teacher.userId ? '/teacher/timetable' : '/parent/timetable' });
+      for (const u of users) await this.notify.notify([u.id], { type: 'REMINDER', title: leadText(due(l).lead), body: `${l.sectionSubject.subject.name} (${groupName(l.section)}) — ${localTime(l.startsAt, u.timezone ?? schoolTz()).text}`, link: u.id === l.teacher.userId ? '/teacher/timetable' : '/parent/timetable' });
     }
     return lessons.length;
   }
@@ -70,6 +78,9 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     await this.prisma.passwordReset.deleteMany({ where: { createdAt: { lt: ago(30) } } });
     // جهاز لم يفتح التطبيق منذ ثلاثة أشهر
     await this.prisma.pushDevice.deleteMany({ where: { seenAt: { lt: ago(90) } } });
+    // أسماء الداخلين إلى زوم تساعد في تسجيل الحضور فقط
+    await this.prisma.zoomParticipant.deleteMany({ where: { joinedAt: { lt: ago(30) } } });
+    await this.prisma.zoomEvent.deleteMany({ where: { createdAt: { lt: ago(30) } } });
     const n = Number(process.env.NOTIFICATION_RETENTION_DAYS), m = Number(process.env.MESSAGE_RETENTION_DAYS);
     if (n >= 30) await this.prisma.notification.deleteMany({ where: { readAt: { not: null }, createdAt: { lt: ago(n) } } });
     // محادثة فيها بلاغ مفتوح لا تُحذف قبل البت فيه

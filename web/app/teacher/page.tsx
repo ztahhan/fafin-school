@@ -1,7 +1,7 @@
 'use client';
 import { tx } from '@/lib/i18n';
 import Link from 'next/link';
-import { BookOpen, CalendarDays, CheckCircle2, ClipboardList, GraduationCap, Layers, NotebookPen } from 'lucide-react';
+import { BookOpen, CalendarDays, CheckCircle2, ClipboardList, Clock, GraduationCap, Layers, NotebookPen } from 'lucide-react';
 import { useApi } from '@/lib/hooks';
 import { fmtDateTime, isoDate } from '@/lib/format';
 import { Badge, Card, DataState, Empty, LinkButton, PageHeader, StatCard } from '@/components/ui';
@@ -38,7 +38,7 @@ export default function TeacherDashboard() {
                 <ul className="divide-y divide-slate-100">
                   {d.today.map((e) => (
                     <li key={e.id} className="flex items-center gap-3 px-4 py-3">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 font-bold text-brand-700">{e.periodNo}</span>
+                      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 font-bold text-brand-700">{e.periodNo > 100 ? <Clock className="h-4 w-4" /> : e.periodNo}</span>
                       <div className="flex-1">
                         <div className="font-medium">{e.sectionSubject.subject.name}</div>
                         <div className="text-xs text-slate-500">{sectionLabel(e.section)}</div>

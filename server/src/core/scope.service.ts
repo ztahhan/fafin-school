@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { LessonKind, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthUser } from '../common/auth-user';
 
@@ -118,6 +118,18 @@ export class ScopeService {
     if (user.role === 'PARENT') {
       const ids = await this.parentSectionIds(user.guardianId!);
       if (ids.includes(sectionId)) return section;
+    }
+    throw new ForbiddenException(NO_ACCESS);
+  }
+
+  /** حصة بعينها: الإدارة، ومعلمها، وولي أمر طالب فيها. الحصة الفردية لا يراها بقية أولياء أمور المستوى */
+  async assertLessonAccess(user: AuthUser, l: { id: string; teacherId: string; sectionId: string; kind: LessonKind }) {
+    if (user.role === 'ADMIN') return;
+    if (user.role === 'TEACHER' && l.teacherId === user.teacherId) return;
+    if (user.role === 'PARENT') {
+      const student: Prisma.StudentWhereInput = { status: 'ACTIVE', guardians: { some: { guardianId: user.guardianId! } } };
+      const n = l.kind === 'CLASS' ? await this.prisma.enrollment.count({ where: { sectionId: l.sectionId, student } }) : await this.prisma.lessonStudent.count({ where: { lessonId: l.id, student } });
+      if (n) return;
     }
     throw new ForbiddenException(NO_ACCESS);
   }

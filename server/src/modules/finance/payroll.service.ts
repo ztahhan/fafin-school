@@ -72,7 +72,7 @@ export class PayrollService {
     const [s, agreements, lessons, sessions, payments] = await Promise.all([
       this.settings(),
       this.prisma.compensationAgreement.findMany({ where: { effectiveFrom: { lte: to }, OR: [{ endsOn: null }, { endsOn: { gte: from } }] }, orderBy: { effectiveFrom: 'asc' } }),
-      this.prisma.scheduledLesson.findMany({ where: { date: { gte: from, lte: to }, startsAt: { lte: new Date() } }, include: { section: { include: { gradeLevel: true, enrollments: { select: { studentId: true } } } }, sectionSubject: { include: { subject: true } } }, orderBy: { startsAt: 'asc' } }),
+      this.prisma.scheduledLesson.findMany({ where: { date: { gte: from, lte: to }, startsAt: { lte: new Date() } }, include: { students: { select: { studentId: true } }, section: { include: { gradeLevel: true, enrollments: { select: { studentId: true } } } }, sectionSubject: { include: { subject: true } } }, orderBy: { startsAt: 'asc' } }),
       this.prisma.attendanceSession.findMany({ where: { date: { gte: from, lte: to } }, select: { sectionId: true, date: true, periodNo: true, records: { select: { status: true } } } }),
       this.prisma.payment.findMany({ where: { receivedOn: { gte: from, lte: to }, kind: { not: 'FAILED' }, method: { not: 'CREDIT' }, invoice: { subscriptionId: { not: null } } }, select: { kind: true, amountMinor: true, invoice: { select: { subscription: { select: { studentId: true } } } } } }),
     ]);
@@ -87,8 +87,10 @@ export class PayrollService {
     const cash = new Map<string, number>();
     for (const p of payments) { const id = p.invoice.subscription!.studentId; cash.set(id, (cash.get(id) ?? 0) + (p.kind === 'REFUND' ? -p.amountMinor : p.amountMinor)); }
     const lessonsOf = new Map<string, number>();
-    for (const x of lines) if (x.line.percent > 0) for (const e of x.l.section.enrollments) lessonsOf.set(e.studentId, (lessonsOf.get(e.studentId) ?? 0) + x.line.percent);
-    const revenue = (x: (typeof lines)[number]) => x.l.section.enrollments.reduce((a, e) => a + (Math.max(0, cash.get(e.studentId) ?? 0) * x.line.percent) / (lessonsOf.get(e.studentId) || 1), 0);
+    // الحصة الفردية تُحسب من اشتراك طلابها وحدهم
+    const studentsIn = (l: (typeof lessons)[number]) => (l.kind === 'CLASS' ? l.section.enrollments : l.students);
+    for (const x of lines) if (x.line.percent > 0) for (const e of studentsIn(x.l)) lessonsOf.set(e.studentId, (lessonsOf.get(e.studentId) ?? 0) + x.line.percent);
+    const revenue = (x: (typeof lines)[number]) => studentsIn(x.l).reduce((a, e) => a + (Math.max(0, cash.get(e.studentId) ?? 0) * x.line.percent) / (lessonsOf.get(e.studentId) || 1), 0);
 
     const byTeacher = new Map<string, typeof agreements>();
     for (const a of agreements) byTeacher.set(a.teacherId, [...(byTeacher.get(a.teacherId) ?? []), a]);

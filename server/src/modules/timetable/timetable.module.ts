@@ -98,10 +98,12 @@ export class TimetableService {
     if (teacherClash) {
       throw new ConflictException(`تعارض: الأستاذ لديه حصة في ${groupName(teacherClash.section)} في الوقت نفسه`);
     }
-    await this.schedule.assertWeeklySlotFree({ teacherId: dto.teacherId, sectionId: ss.sectionId, day: dto.day, periodNo: dto.periodNo });
-    const e = await this.prisma.timetableEntry.create({
-      data: { yearId: ss.section.yearId, sectionId: ss.sectionId, sectionSubjectId: ss.id, teacherId: dto.teacherId, day: dto.day, periodNo: dto.periodNo, room: dto.room ?? ss.section.room },
-      include: entryInclude,
+    const e = await this.schedule.locked(async (tx) => {
+      await this.schedule.assertWeeklySlotFree({ teacherId: dto.teacherId, sectionId: ss.sectionId, day: dto.day, periodNo: dto.periodNo }, tx);
+      return tx.timetableEntry.create({
+        data: { yearId: ss.section.yearId, sectionId: ss.sectionId, sectionSubjectId: ss.id, teacherId: dto.teacherId, day: dto.day, periodNo: dto.periodNo, room: dto.room ?? ss.section.room },
+        include: entryInclude,
+      });
     });
     this.schedule.touch();
     await this.audit.log({ userId: actor.id, action: 'TIMETABLE_ENTRY_CREATED', entity: 'TimetableEntry', entityId: e.id, details: { ...dto } });

@@ -9,6 +9,7 @@ import { ASSESSMENT_STATUS, ATTENDANCE_LABELS, fmtDate, fmtDateTime, fmtNum, GEN
 import { useFeedback } from './feedback';
 import { PhoneText } from './phone';
 import { Badge, Button, Card, Checkbox, DataState, Empty, Field, Modal, Select, StatCard, Table, Td, Textarea, Th } from './ui';
+import { periodLabel } from './lessons';
 import { sectionLabel } from './pickers';
 
 // ===================================================================== العلامات
@@ -147,7 +148,7 @@ interface AttendanceData {
   summary: Record<string, number>;
   total: number;
   attendanceRate: number | null;
-  records: { id: string; status: string; label: string; note: string | null; date: string; periodNo: number; subject: string | null }[];
+  records: { id: string; status: string; label: string; note: string | null; date: string; periodNo: number; startsAt?: string | null; subject: string | null }[];
 }
 export function StudentAttendance({ studentId }: { studentId: string }) {
   const q = useApi<AttendanceData>(`/attendance/student/${studentId}`);
@@ -180,7 +181,7 @@ export function StudentAttendance({ studentId }: { studentId: string }) {
                   {d.records.map((r) => (
                     <tr key={r.id}>
                       <Td>{fmtDate(r.date)}</Td>
-                      <Td className="tabular">{r.periodNo}</Td>
+                      <Td className="tabular">{periodLabel(r.periodNo, r.startsAt)}</Td>
                       <Td>{r.subject ?? '—'}</Td>
                       <Td>
                         <Badge color={r.status === 'ABSENT' ? 'red' : r.status === 'LATE' ? 'amber' : 'blue'}>{ATTENDANCE_LABELS[r.status]}</Badge>

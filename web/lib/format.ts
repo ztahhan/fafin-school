@@ -19,6 +19,15 @@ export const AUDIENCE_LABELS: Record<string, string> = { ALL: tx('الجميع')
 export const DAY_NAMES = [tx('الأحد'), tx('الاثنين'), tx('الثلاثاء'), tx('الأربعاء'), tx('الخميس'), tx('الجمعة'), tx('السبت')];
 
 export const AUDIT_ACTIONS: Record<string, string> = {
+  LESSON_EDITED: tx('تعديل حصة'),
+  LESSON_CONFIRMED: tx('تأكيد حصة'),
+  TEACHER_LEAVE_ADDED: tx('إضافة غياب معلم'),
+  TEACHER_LEAVE_DECIDED: tx('قرار في غياب معلم'),
+  TEACHER_LEAVE_REMOVED: tx('حذف غياب معلم'),
+  SCHEDULE_SETTINGS_UPDATED: tx('تعديل إعدادات الحصص'),
+  ZOOM_MEETING_CREATED: tx('إنشاء اجتماع Zoom'),
+  ZOOM_MEETING_REPLACED: tx('استبدال اجتماع Zoom'),
+  ZOOM_MEETING_REMOVED: tx('حذف اجتماع Zoom'),
   LOGIN: tx('تسجيل دخول'),
   LOGIN_FAILED: tx('محاولة دخول فاشلة'),
   PASSWORD_CHANGED: tx('تغيير كلمة المرور'),

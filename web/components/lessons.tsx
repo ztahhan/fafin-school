@@ -1,33 +1,56 @@
 'use client';
 import { clientLang, tr, tx } from '@/lib/i18n';
-import { useEffect, useState } from 'react';
-import { Ban, CalendarClock, ChevronLeft, ChevronRight, Plus, Video, RotateCcw, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Plus, Trash2, Video } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { DAY_NAMES, isoDate } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useFeedback } from './feedback';
-import { sectionLabel } from './pickers';
-import { Badge, Button, Card, cn, DataState, Empty, Field, Input, Modal, Select, Textarea } from './ui';
+import { Button, Card, cn, DataState, Field, Input, Modal, Select, Textarea } from './ui';
 
+export type LessonState = 'SCHEDULED' | 'CONFIRMED' | 'RESCHEDULED' | 'IN_PROGRESS' | 'ENDED' | 'COMPLETED' | 'NO_SHOW' | 'CANCELLED';
+export type Scope = 'ONE' | 'FOLLOWING' | 'ALL';
 export interface Lesson {
   id: string; date: string; periodNo: number; startsAt: string; endsAt: string; room: string | null; status: 'SCHEDULED' | 'CANCELLED'; reason: string | null;
   movedFrom: { date: string; periodNo: number } | null; extra: boolean; subject: string;
   section: { id: string; name: string; gradeLevel: { name: string } }; teacher: { id: string; fullName: string }; canManage: boolean; live: boolean;
+  title: string | null; kind: 'CLASS' | 'GROUP' | 'INDIVIDUAL'; online: boolean; state: LessonState; stage: string; durationMinutes: number; seriesId: string | null; previousStartsAt: string | null;
+  freeTime: boolean; students: { id: string; fullName: string }[]; attendance: { present: number; late: number; absent: number; excused: number } | null; childAttendance: string | null;
+  zoom: 'OFF' | 'PENDING' | 'ERROR' | 'CREATED' | 'STARTED' | 'ENDED'; zoomError: string | null; joinOpensAt: string; joinClosesAt: string;
 }
-interface Week { timezone: string; until: string; periods: { number: number; startTime: string; endTime: string }[]; items: Lesson[] }
+export interface Week { timezone: string; until: string; periods: { number: number; startTime: string; endTime: string }[]; items: Lesson[] }
 interface Option { date: string; periodNo: number; startsAt: string; endsAt: string; teacherOk: boolean; busyStudents: number }
-type Saved = { message?: string; needsConfirm?: boolean; warnings?: string[] };
+export interface Occurrence { date: string; startTime: string; startsAt: string; endsAt: string; issues: string[]; warnings: string[] }
+export interface Saved { message?: string; needsConfirm?: boolean; warnings?: string[]; needsResolution?: boolean; occurrences?: Occurrence[]; lesson?: Lesson; zoomWarning?: string | null; affected?: number }
 
 const locale = clientLang() === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn';
 export const myTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-const time = (v: string, timeZone?: string) => new Date(v).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone });
-const dayTitle = (d: Date) => d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
-const shift = (iso: string, days: number) => { const [y, m, d] = iso.split('-').map(Number); return isoDate(new Date(y, m - 1, d + days)); };
-/** أول الأسبوع الأحد، بتوقيت الجهاز */
-const weekStart = () => { const t = isoDate(); return shift(t, -new Date().getDay()); };
+export const time = (v: string | Date, timeZone?: string) => new Date(v).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone });
+export const dayTitle = (d: Date, o: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' }) => d.toLocaleDateString(locale, o);
+export const shift = (iso: string, days: number) => { const [y, m, d] = iso.split('-').map(Number); return isoDate(new Date(y, m - 1, d + days)); };
+/** تاريخ بلا وقت إلى منتصف ليله على جهاز المستخدم */
+export const parseDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+
+/** لون واحد لكل حالة في التقويم والقوائم وصفحة الحصة. edge و fill لمربعات التقويم */
+export const STATE: Record<LessonState, { label: string; color: 'brand' | 'green' | 'amber' | 'purple' | 'gray' | 'blue' | 'red'; box: string }> = {
+  SCHEDULED: { label: tx('مجدولة'), color: 'brand', box: 'border-brand-600 bg-brand-50 text-brand-900' },
+  CONFIRMED: { label: tx('مؤكدة'), color: 'green', box: 'border-emerald-600 bg-emerald-50 text-emerald-900' },
+  RESCHEDULED: { label: tx('تغيّر موعدها'), color: 'amber', box: 'border-amber-500 bg-amber-50 text-amber-900' },
+  IN_PROGRESS: { label: tx('جارية الآن'), color: 'purple', box: 'border-violet-600 bg-violet-100 text-violet-900' },
+  ENDED: { label: tx('بانتظار تسجيل الحضور'), color: 'gray', box: 'border-slate-400 bg-slate-100 text-slate-800' },
+  COMPLETED: { label: tx('تمت'), color: 'blue', box: 'border-sky-600 bg-sky-50 text-sky-900' },
+  NO_SHOW: { label: tx('لم يحضر أحد'), color: 'red', box: 'border-red-600 bg-red-50 text-red-900' },
+  CANCELLED: { label: tx('ملغاة'), color: 'red', box: 'border-red-300 bg-white text-slate-600 line-through' },
+};
+/** ما يراه ولي الأمر بعد الحصة: لا يعنيه أن الحضور لم يُسجل بعد */
+export const stateLabel = (l: Lesson, parent: boolean) => (parent && l.state === 'ENDED' ? tx('انتهت') : STATE[l.state].label);
+export const lessonTitle = (l: Lesson) => l.title || l.subject;
+export const kindLabel = (l: Lesson) => (l.kind === 'CLASS' ? null : l.kind === 'INDIVIDUAL' ? tx('فردية') : tx('مجموعة مختارة'));
+/** رقم حصة الجدول، أو ساعة البداية لحصة بوقت حر */
+export const periodLabel = (periodNo: number, startsAt?: string | null) => (startsAt ? time(startsAt) : String(periodNo));
 
 /** مواعيد متساوية الفرق بين المنطقتين تُعرض مرة واحدة، وإلا يظهر معها توقيت المنصة */
-function Times({ l, tz }: { l: { startsAt: string; endsAt: string }; tz: string }) {
+export function Times({ l, tz }: { l: { startsAt: string; endsAt: string }; tz: string }) {
   const mine = `${time(l.startsAt)} – ${time(l.endsAt)}`, school = `${time(l.startsAt, tz)} – ${time(l.endsAt, tz)}`;
   return (
     <div className="tabular text-sm font-semibold text-slate-800">
@@ -37,94 +60,15 @@ function Times({ l, tz }: { l: { startsAt: string; endsAt: string }; tz: string 
   );
 }
 
-/** حصص أسبوع بتواريخها. show: ما يظهر تحت اسم المادة. filter: مستوى أو معلم (للإدارة) أو ابن (لولي الأمر) */
-export function LessonsView({ filter, show, actions }: { filter?: { sectionId?: string; teacherId?: string; studentId?: string }; show: 'section' | 'teacher' | 'both'; actions?: (reload: () => void, week: Week) => React.ReactNode }) {
-  const fb = useFeedback();
-  const [from, setFrom] = useState(weekStart);
-  // يوم زائد من كل طرف: تاريخ الحصة بتوقيت المنصة قد يقع في يوم مجاور على جهاز المستخدم
-  const q = useApi<Week>(`/schedule${qs({ from: shift(from, -1), to: shift(from, 7), ...filter })}`);
-  const [moving, setMoving] = useState<Lesson | null>(null);
-  const [cancelling, setCancelling] = useState<Lesson | null>(null);
-  const days = Array.from({ length: 7 }, (_, i) => shift(from, i));
-  const restore = async (l: Lesson) => {
-    if (!(await fb.confirm({ title: tx('إعادة الحصة'), message: tx('إعادة حصة {0} إلى موعدها وإشعار أولياء الأمور؟', l.subject), confirmText: tx('إعادة الحصة') }))) return;
-    try {
-      const r = await api.post<Saved>(`/schedule/${l.id}/restore`);
-      fb.success(tr(r.message!));
-      q.reload();
-    } catch (e) {
-      fb.error(e);
-    }
-  };
-  const label = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
-  return (
-    <div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Button variant="secondary" size="sm" onClick={() => setFrom(shift(from, -7))}><ChevronRight className="h-4 w-4 ltr:rotate-180" /> {tx('السابق')}</Button>
-        <Button variant="secondary" size="sm" disabled={from === weekStart()} onClick={() => setFrom(weekStart())}>{tx('هذا الأسبوع')}</Button>
-        <Button variant="secondary" size="sm" onClick={() => setFrom(shift(from, 7))}>{tx('التالي')} <ChevronLeft className="h-4 w-4 ltr:rotate-180" /></Button>
-        <span className="text-sm font-medium text-slate-600">{label(from).toLocaleDateString(locale, { day: 'numeric', month: 'long' })} – {label(shift(from, 6)).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-        <div className="ms-auto">{q.data && actions?.(q.reload, q.data)}</div>
-      </div>
-      <DataState {...q}>
-        {(d) => {
-          const groups = days.map((iso) => ({ iso, items: d.items.filter((l) => isoDate(new Date(l.startsAt)) === iso) })).filter((g) => g.items.length);
-          if (!groups.length) return <Card><Empty text={from > d.until ? tx('تظهر الحصص حتى 60 يوماً قادمة') : tx('لا حصص في هذا الأسبوع')} /></Card>;
-          return (
-            <div className="space-y-4">
-              {groups.map((g) => (
-                <Card key={g.iso} padded={false} title={<>{dayTitle(label(g.iso))}{g.iso === isoDate() && <span className="ms-2 align-middle"><Badge color="green">{tx('اليوم')}</Badge></span>}</>}>
-                  <ul className="divide-y divide-slate-100">
-                    {g.items.map((l) => (
-                      <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-                        <div className={cn('w-52', l.status === 'CANCELLED' && 'line-through opacity-60')}><Times l={l} tz={d.timezone} /></div>
-                        <div className="min-w-40 flex-1">
-                          <div className="flex flex-wrap items-center gap-2 font-medium text-slate-800">
-                            {l.subject}
-                            {l.status === 'CANCELLED' ? <Badge color="red">{tx('ملغاة')}</Badge> : l.movedFrom ? <Badge color="amber">{tx('تغيّر موعدها')}</Badge> : l.extra && <Badge color="blue">{tx('إضافية')}</Badge>}
-                          </div>
-                          <div className="text-xs text-slate-500">
-                            {[show !== 'teacher' && sectionLabel(l.section), show !== 'section' && l.teacher.fullName, l.room && tx('قاعة {0}', l.room)].filter(Boolean).join(' · ')}
-                          </div>
-                          {l.reason && <div className="mt-0.5 text-xs text-slate-600">{tx('السبب: {0}', l.reason)}</div>}
-                        </div>
-                        {l.live && l.status !== 'CANCELLED' && <JoinLesson l={l} />}
-                        {l.canManage && (
-                          <div className="flex gap-1">
-                            {l.status === 'CANCELLED' ? (
-                              <Button size="sm" variant="secondary" onClick={() => restore(l)}><RotateCcw className="h-3.5 w-3.5" /> {tx('إعادة الحصة')}</Button>
-                            ) : (
-                              <>
-                                <Button size="sm" variant="secondary" onClick={() => setMoving(l)}><CalendarClock className="h-3.5 w-3.5" /> {tx('تغيير الموعد')}</Button>
-                                <Button size="sm" variant="ghost" className="text-red-600" onClick={() => setCancelling(l)}><Ban className="h-3.5 w-3.5" /> {tx('إلغاء الحصة')}</Button>
-                              </>
-                            )}
-                          </div>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
-              ))}
-            </div>
-          );
-        }}
-      </DataState>
-      {moving && q.data && <MoveLesson lesson={moving} week={q.data} onClose={() => setMoving(null)} onSaved={q.reload} />}
-      {cancelling && <CancelLesson lesson={cancelling} onClose={() => setCancelling(null)} onSaved={q.reload} />}
-    </div>
-  );
-}
-
-/** يظهر من ربع ساعة قبل الحصة إلى ربع ساعة بعدها، والخادم يفرض المدة نفسها */
-function JoinLesson({ l }: { l: Lesson }) {
+/** يظهر في المدة التي حددتها الإدارة قبل الحصة وبعدها، والخادم يفرض المدة نفسها. hint: يخبر متى يظهر */
+export function JoinLesson({ l, hint }: { l: Lesson; hint?: boolean }) {
   const fb = useFeedback();
   const [now, setNow] = useState(Date.now);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState<{ url: string; password: string | null } | null>(null);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
-  const m = 15 * 60_000;
-  if (now < +new Date(l.startsAt) - m || now > +new Date(l.endsAt) + m) return null;
+  if (!l.live || l.status === 'CANCELLED' || now > +new Date(l.joinClosesAt)) return null;
+  if (now < +new Date(l.joinOpensAt)) return hint ? <p className="text-sm text-slate-600">{tx('يظهر زر الدخول {0}، الساعة {1}', dayTitle(new Date(l.joinOpensAt)), time(l.joinOpensAt))}</p> : null;
   const join = async () => {
     setBusy(true);
     try { setReady(await api.post<{ url: string; password: string | null }>(`/zoom/lessons/${l.id}/join`)); } catch (e) { fb.error(e); } finally { setBusy(false); }
@@ -143,22 +87,25 @@ function JoinLesson({ l }: { l: Lesson }) {
   );
 }
 
-/** يحفظ، وإن كان الموعد لا يناسب أحداً يسأل قبل المتابعة */
-function useSaveTime(onDone: () => void) {
+/** يرسل، وإن كان الموعد لا يناسب أحداً يسأل قبل المتابعة. يعيد الرد إن حُفظ أو احتاج إلى حل تعارض، وإلا null */
+export function useSaveLesson() {
   const fb = useFeedback();
   const [saving, setSaving] = useState(false);
-  const save = async (path: string, body: object) => {
+  const save = async (path: string, body: object, method: 'post' | 'patch' = 'post'): Promise<Saved | null> => {
     setSaving(true);
     try {
-      let r = await api.post<Saved>(path, body);
+      let r = await api[method]<Saved>(path, body);
       if (r.needsConfirm) {
-        if (!(await fb.confirm({ title: tx('الموعد قد لا يناسب الجميع'), message: r.warnings!.map((w) => tr(w)).join('\n'), confirmText: tx('متابعة على أي حال') }))) return;
-        r = await api.post<Saved>(path, { ...body, confirm: true });
+        if (!(await fb.confirm({ title: tx('الموعد قد لا يناسب الجميع'), message: <span className="whitespace-pre-line">{r.warnings!.map((w) => tr(w)).join('\n')}</span>, confirmText: tx('متابعة على أي حال') }))) return null;
+        r = await api[method]<Saved>(path, { ...body, confirm: true });
       }
+      if (r.needsResolution) return r;
       fb.success(tr(r.message!));
-      onDone();
+      if (r.zoomWarning) fb.toast(tx('حُفظت الحصة، ولم يُنشأ اجتماع Zoom بعد: {0}', tr(r.zoomWarning)));
+      return r;
     } catch (e) {
       fb.error(e);
+      return null;
     } finally {
       setSaving(false);
     }
@@ -166,89 +113,113 @@ function useSaveTime(onDone: () => void) {
   return { save, saving };
 }
 
-function SlotFields({ week, value, onChange }: { week: Week; value: { date: string; periodNo: string }; onChange: (v: { date: string; periodNo: string }) => void }) {
+/** توقيت الساعة المُدخلة. يظهر الاختيار فقط إن اختلف توقيت الجهاز عن توقيت المنصة */
+export function ZoneSelect({ school, value, onChange }: { school: string; value: string; onChange: (v: string) => void }) {
+  const mine = myTimezone();
+  if (mine === school) return null;
+  return <Field className="sm:col-span-3" label={tx('التوقيت')} required><Select value={value} onChange={(e) => onChange(e.target.value)} options={[{ value: mine, label: tx('توقيت جهازي ({0})', mine) }, { value: school, label: tx('توقيت المنصة ({0})', school) }]} /></Field>;
+}
+
+export function ScopeSelect({ lesson, value, onChange }: { lesson: Lesson; value: Scope; onChange: (v: Scope) => void }) {
+  if (!lesson.seriesId) return null;
+  return <Field label={tx('التعديل يشمل')}><Select value={value} onChange={(e) => onChange(e.target.value as Scope)} options={[{ value: 'ONE', label: tx('هذه الحصة وحدها') }, { value: 'FOLLOWING', label: tx('هذه الحصة وما بعدها') }, { value: 'ALL', label: tx('كل حصص السلسلة القادمة') }]} /></Field>;
+}
+
+/** مواعيد سلسلة: ما يتعارض منها يُتخطى أو يُعطى ساعة أخرى. retime غائبة: التخطي فقط */
+export function ResolveList({ list, skip, onSkip, retime, onRetime, skipText }: { list: Occurrence[]; skip: Set<string>; onSkip: (date: string) => void; retime?: Record<string, string>; onRetime?: (date: string, t: string) => void; skipText: string }) {
+  const bad = list.filter((o) => o.issues.length), top = useRef<HTMLDivElement>(null);
+  useEffect(() => { top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [list]);
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Field label={tx('التاريخ')} required><Input type="date" min={isoDate()} max={week.until} value={value.date} onChange={(e) => onChange({ ...value, date: e.target.value })} /></Field>
-      <Field label={tx('الحصة')} required hint={myTimezone() === week.timezone ? undefined : tx('الأوقات في هذه القائمة بتوقيت المنصة')}>
-        <Select value={value.periodNo} onChange={(e) => onChange({ ...value, periodNo: e.target.value })} placeholder={tx('اختر الحصة')} options={week.periods.map((p) => ({ value: String(p.number), label: `${p.number} (${p.startTime} – ${p.endTime})` }))} />
-      </Field>
+    <div ref={top} className="space-y-2">
+      <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{tx('{0} من {1} من المواعيد لا يمكن حفظها كما هي. اختر حلاً لكل منها ثم احفظ.', bad.length, list.length)}</p>
+      <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+        {bad.map((o) => (
+          <li key={o.date} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-sm">
+            <div className="min-w-48 flex-1">
+              <div className="font-medium">{dayTitle(new Date(o.startsAt))} · {time(o.startsAt)}</div>
+              {o.issues.map((x) => <div key={x} className="text-xs text-red-700">{tr(x)}</div>)}
+            </div>
+            {onRetime && !skip.has(o.date) && <div className="w-32"><Input type="time" aria-label={tx('ساعة أخرى')} value={retime?.[o.date] ?? o.startTime} onChange={(e) => onRetime(o.date, e.target.value)} /></div>}
+            <Button size="sm" variant={skip.has(o.date) ? 'primary' : 'secondary'} aria-pressed={skip.has(o.date)} onClick={() => onSkip(o.date)}>{skipText}</Button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
-function MoveLesson({ lesson, week, onClose, onSaved }: { lesson: Lesson; week: Week; onClose: () => void; onSaved: () => void }) {
+const minutesOf = (l: Lesson) => Math.round((+new Date(l.endsAt) - +new Date(l.startsAt)) / 60_000);
+const hhmm = (v: string) => { const d = new Date(v); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+export function MoveLesson({ lesson, school, onClose, onSaved }: { lesson: Lesson; school: string; onClose: () => void; onSaved: () => void }) {
   const q = useApi<Option[]>(`/schedule/${lesson.id}/options`);
-  const [v, setV] = useState({ date: '', periodNo: '' });
+  const [pick, setPick] = useState<Option | null>(null);
+  const [v, setV] = useState({ date: isoDate(new Date(lesson.startsAt)), startTime: hhmm(lesson.startsAt), minutes: String(minutesOf(lesson)), tz: myTimezone() });
+  const [scope, setScope] = useState<Scope>('ONE');
   const [reason, setReason] = useState('');
-  const { save, saving } = useSaveTime(() => { onSaved(); onClose(); });
+  const [stuck, setStuck] = useState<Occurrence[] | null>(null);
+  const [skip, setSkip] = useState(new Set<string>());
+  const { save, saving } = useSaveLesson();
+  const set = (p: Partial<typeof v>) => { setV({ ...v, ...p }); setPick(null); setStuck(null); setSkip(new Set()); };
+  const submit = async () => {
+    const body = pick ? { date: pick.date, periodNo: pick.periodNo } : { date: v.date, startTime: v.startTime, durationMinutes: Number(v.minutes), timezone: v.tz, scope, skipDates: [...skip] };
+    const r = await save(`/schedule/${lesson.id}/move`, { ...body, reason: reason || undefined });
+    if (r?.needsResolution) return setStuck(r.occurrences!);
+    if (r) { onSaved(); onClose(); }
+  };
+  const open = stuck?.filter((o) => o.issues.length && !skip.has(o.date)).length;
   return (
-    <Modal open onClose={onClose} size="lg" title={tx('تغيير موعد حصة {0}', lesson.subject)} footer={<><Button loading={saving} disabled={!v.date || !v.periodNo} onClick={() => save(`/schedule/${lesson.id}/move`, { date: v.date, periodNo: Number(v.periodNo), reason: reason || undefined })}>{tx('حفظ وإشعار الأهل')}</Button><Button variant="secondary" onClick={onClose}>{tx('إغلاق')}</Button></>}>
+    <Modal open onClose={onClose} size="lg" title={tx('تغيير موعد حصة {0}', lessonTitle(lesson))} footer={<><Button loading={saving} disabled={(!pick && (!v.date || !v.startTime || !v.minutes)) || !!open} onClick={submit}>{tx('حفظ وإشعار الأهل')}</Button><Button variant="secondary" onClick={onClose}>{tx('إغلاق')}</Button></>}>
       <div className="space-y-4">
         <p className="text-sm text-slate-600">{tx('الموعد الحالي: {0}، {1}', dayTitle(new Date(lesson.startsAt)), time(lesson.startsAt))}</p>
-        <div>
-          <div className="mb-2 text-sm font-medium text-slate-700">{tx('مواعيد خالية مقترحة')}</div>
-          <DataState {...q} empty={(d) => !d.length}>
-            {(opts) => (
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {opts.map((o) => {
-                  const on = v.date === o.date && v.periodNo === String(o.periodNo);
-                  return (
-                    <button key={`${o.date}-${o.periodNo}`} type="button" aria-pressed={on} onClick={() => setV({ date: o.date, periodNo: String(o.periodNo) })} className={cn('rounded-lg border px-3 py-2 text-start text-sm', on ? 'border-brand-700 bg-brand-50 ring-1 ring-brand-700' : 'border-slate-200 hover:border-brand-400')}>
+        <ScopeSelect lesson={lesson} value={scope} onChange={(x) => { setScope(x); set({}); }} />
+        {scope === 'ONE' && (
+          <div>
+            <div className="mb-2 text-sm font-medium text-slate-700">{tx('مواعيد خالية مقترحة')}</div>
+            <DataState {...q} empty={(d) => !d.length}>
+              {(opts) => (
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {opts.slice(0, 9).map((o) => (
+                    <button key={o.startsAt} type="button" aria-pressed={pick === o} onClick={() => setPick(pick === o ? null : o)} className={cn('rounded-lg border px-3 py-2 text-start text-sm', pick === o ? 'border-brand-700 bg-brand-50 ring-1 ring-brand-700' : 'border-slate-200 hover:border-brand-400')}>
                       <span className="font-medium text-slate-800">{dayTitle(new Date(o.startsAt))}</span>
                       <span className="block text-slate-600">{time(o.startsAt)}</span>
                       {(!o.teacherOk || o.busyStudents > 0) && <span className="block text-xs text-amber-700">{!o.teacherOk ? tx('خارج أوقات المعلم') : tx('لا يناسب {0} من الطلاب', o.busyStudents)}</span>}
                     </button>
-                  );
-                })}
-              </div>
-            )}
-          </DataState>
-        </div>
-        <SlotFields week={week} value={v} onChange={setV} />
+                  ))}
+                </div>
+              )}
+            </DataState>
+          </div>
+        )}
+        {!pick && (
+          <div>
+            <div className="mb-2 text-sm font-medium text-slate-700">{scope === 'ONE' ? tx('أو وقت آخر') : tx('الموعد الجديد لهذه الحصة، وتتحرك بقية الحصص معها')}</div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label={tx('التاريخ')} required><Input type="date" min={isoDate()} value={v.date} onChange={(e) => set({ date: e.target.value })} /></Field>
+              <Field label={tx('البداية')} required><Input type="time" value={v.startTime} onChange={(e) => set({ startTime: e.target.value })} /></Field>
+              <Field label={tx('المدة بالدقائق')} required><Input type="number" min={10} max={300} value={v.minutes} onChange={(e) => set({ minutes: e.target.value })} /></Field>
+              <ZoneSelect school={school} value={v.tz} onChange={(tz) => set({ tz })} />
+            </div>
+          </div>
+        )}
+        {stuck && <ResolveList list={stuck} skip={skip} onSkip={(d) => setSkip((s) => { const n = new Set(s); if (!n.delete(d)) n.add(d); return n; })} skipText={tx('تبقى في موعدها')} />}
         <Field label={tx('السبب')} hint={tx('اختياري، يظهر للأهل')}><Input maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
       </div>
     </Modal>
   );
 }
 
-function CancelLesson({ lesson, onClose, onSaved }: { lesson: Lesson; onClose: () => void; onSaved: () => void }) {
-  const fb = useFeedback();
+export function CancelLesson({ lesson, onClose, onSaved }: { lesson: Lesson; onClose: () => void; onSaved: () => void }) {
   const [reason, setReason] = useState('');
-  const [saving, setSaving] = useState(false);
-  const save = async () => {
-    setSaving(true);
-    try {
-      fb.success(tr((await api.post<Saved>(`/schedule/${lesson.id}/cancel`, { reason })).message!));
-      onSaved();
-      onClose();
-    } catch (e) {
-      fb.error(e);
-    } finally {
-      setSaving(false);
-    }
-  };
+  const [scope, setScope] = useState<Scope>('ONE');
+  const { save, saving } = useSaveLesson();
+  const submit = async () => { if (await save(`/schedule/${lesson.id}/cancel`, { reason, scope })) { onSaved(); onClose(); } };
   return (
-    <Modal open onClose={onClose} title={tx('إلغاء حصة {0}', lesson.subject)} footer={<><Button variant="danger" loading={saving} disabled={reason.trim().length < 3} onClick={save}>{tx('إلغاء الحصة وإشعار الأهل')}</Button><Button variant="secondary" onClick={onClose}>{tx('إغلاق')}</Button></>}>
-      <p className="mb-3 text-sm text-slate-600">{tx('{0}، {1}. تُلغى هذه الحصة وحدها، ويبقى الجدول الأسبوعي كما هو.', dayTitle(new Date(lesson.startsAt)), time(lesson.startsAt))}</p>
-      <Field label={tx('السبب')} required hint={tx('يظهر للأهل')}><Textarea rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-    </Modal>
-  );
-}
-
-/** حصة إضافية لمرة واحدة (للإدارة) */
-export function ExtraLesson({ sectionId, week, onClose, onSaved }: { sectionId: string; week: Week; onClose: () => void; onSaved: () => void }) {
-  const q = useApi<{ subjects: { id: string; subject: { name: string }; assignments: { teacher: { id: string; user: { fullName: string } } }[] }[] }>(`/sections/${sectionId}`);
-  const [pick, setPick] = useState('');
-  const [v, setV] = useState({ date: '', periodNo: '' });
-  const { save, saving } = useSaveTime(() => { onSaved(); onClose(); });
-  const options = (q.data?.subjects ?? []).flatMap((s) => s.assignments.map((a) => ({ value: `${s.id}|${a.teacher.id}`, label: `${s.subject.name} — ${a.teacher.user.fullName}` })));
-  const [sectionSubjectId, teacherId] = pick.split('|');
-  return (
-    <Modal open onClose={onClose} title={tx('حصة إضافية')} footer={<><Button loading={saving} disabled={!pick || !v.date || !v.periodNo} onClick={() => save('/schedule', { sectionSubjectId, teacherId, date: v.date, periodNo: Number(v.periodNo) })}>{tx('إضافة وإشعار الأهل')}</Button><Button variant="secondary" onClick={onClose}>{tx('إغلاق')}</Button></>}>
+    <Modal open onClose={onClose} title={tx('إلغاء حصة {0}', lessonTitle(lesson))} footer={<><Button variant="danger" loading={saving} disabled={reason.trim().length < 3} onClick={submit}>{tx('إلغاء الحصة وإشعار الأهل')}</Button><Button variant="secondary" onClick={onClose}>{tx('إغلاق')}</Button></>}>
       <div className="space-y-3">
-        <Field label={tx('المادة والمعلم')} required hint={q.data && !options.length ? tx('لا مواد مسندة لمعلمين في هذا المستوى') : undefined}><Select value={pick} onChange={(e) => setPick(e.target.value)} placeholder={tx('اختر المادة')} options={options} /></Field>
-        <SlotFields week={week} value={v} onChange={setV} />
+        <p className="text-sm text-slate-600">{lesson.seriesId || lesson.freeTime ? `${dayTitle(new Date(lesson.startsAt))}، ${time(lesson.startsAt)}` : tx('{0}، {1}. تُلغى هذه الحصة وحدها، ويبقى الجدول الأسبوعي كما هو.', dayTitle(new Date(lesson.startsAt)), time(lesson.startsAt))}</p>
+        <ScopeSelect lesson={lesson} value={scope} onChange={setScope} />
+        <Field label={tx('السبب')} required hint={tx('يظهر للأهل')}><Textarea rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
       </div>
     </Modal>
   );

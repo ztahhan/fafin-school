@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { LessonKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from './mail.service';
 import { PushService } from './push.service';
@@ -59,6 +60,12 @@ export class NotifyService {
   async sectionGuardianUserIds(sectionId: string) {
     const enr = await this.prisma.enrollment.findMany({ where: { sectionId }, select: { studentId: true } });
     return this.guardianUserIds(enr.map((e) => e.studentId));
+  }
+
+  /** أولياء أمور طلاب حصة: المستوى كله، أو طلابها المختارون وحدهم */
+  async lessonGuardianUserIds(l: { id: string; kind: LessonKind; sectionId: string }) {
+    if (l.kind === 'CLASS') return this.sectionGuardianUserIds(l.sectionId);
+    return this.guardianUserIds((await this.prisma.lessonStudent.findMany({ where: { lessonId: l.id }, select: { studentId: true } })).map((x) => x.studentId));
   }
 
   async adminUserIds() {
