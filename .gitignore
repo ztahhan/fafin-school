@@ -18,3 +18,6 @@ mobile-teachers/android/keystore.properties
 mobile-teachers/android/local.properties
 mobile-teachers/release/
 backups/
+
+# مفتاح خدمة الصوت
+*.local.env

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from './mail.service';
+import { PushService } from './push.service';
 
 export interface NotifyPayload {
   type: string;
@@ -14,7 +15,7 @@ const GROUPS: Record<string, string> = {
   LESSON: 'LESSON', REMINDER: 'REMINDER', MESSAGE: 'MESSAGE', ANNOUNCEMENT: 'ANNOUNCEMENT', ATTENDANCE: 'ATTENDANCE', GRADES_PUBLISHED: 'GRADES', HOMEWORK_NEW: 'HOMEWORK', HOMEWORK_MISSING: 'HOMEWORK',
   NOTE: 'NOTE', LEARNING: 'LEARNING', QUIZ: 'LEARNING', QURAN: 'LEARNING', EXAM: 'EXAM', CERTIFICATE: 'CERTIFICATE', INVOICE: 'BILLING', PAYMENT: 'BILLING', SUBSCRIPTION: 'BILLING', REFERRAL: 'MARKETING', MARKETING: 'MARKETING',
 };
-/** نص البريد عام لكل نوع: لا أسماء أطفال ولا درجات في رسالة خارج المنصة */
+/** نص البريد وإشعار الهاتف عام لكل نوع: لا أسماء أطفال ولا درجات خارج المنصة */
 const EMAIL_TITLES: Record<string, string> = {
   LESSON: 'تغيير في مواعيد الحصص', REMINDER: 'تذكير بحصة قريبة', MESSAGE: 'رسالة جديدة في المنصة', ANNOUNCEMENT: 'إعلان جديد', ATTENDANCE: 'تحديث في الحضور', GRADES: 'علامات جديدة', HOMEWORK: 'تحديث في الواجبات',
   NOTE: 'ملاحظة جديدة', LEARNING: 'تحديث في التعلم', EXAM: 'تحديث في الاختبارات', CERTIFICATE: 'شهادة جديدة', BILLING: 'تحديث في الفواتير والاشتراك', MARKETING: 'خبر من برنامج الإحالة',
@@ -23,7 +24,7 @@ const EMAIL_TITLES: Record<string, string> = {
 /** إنشاء إشعارات داخل النظام، ونسخة بالبريد لمن طلبها */
 @Injectable()
 export class NotifyService {
-  constructor(private prisma: PrismaService, private mail: MailService) {}
+  constructor(private prisma: PrismaService, private mail: MailService, private push: PushService) {}
 
   async notify(userIds: (string | null | undefined)[], payload: NotifyPayload) {
     let ids = [...new Set(userIds.filter((x): x is string => !!x))];
@@ -34,6 +35,7 @@ export class NotifyService {
     ids = ids.filter((id) => !muted.has(id));
     if (!ids.length) return;
     await this.prisma.notification.createMany({ data: ids.map((userId) => ({ userId, ...payload })) });
+    void this.push.send(ids, EMAIL_TITLES[group] ?? 'إشعار جديد', payload.link).catch(() => undefined);
     if (!this.mail.enabled) return;
     const to = prefs.filter((p) => p.email && !muted.has(p.userId) && p.user.email && p.user.emailVerifiedAt);
     void this.emails(to.map((p) => p.user.email!), EMAIL_TITLES[group] ?? 'إشعار جديد', payload.link).catch(() => undefined);

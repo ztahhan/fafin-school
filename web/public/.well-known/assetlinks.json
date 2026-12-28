@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "online.harfp.app",
+      "sha256_cert_fingerprints": ["F5:30:0B:8E:7A:F9:FA:4C:C7:C0:F0:BB:B9:CA:19:23:61:52:3C:2F:57:4F:E1:B8:1E:50:39:9D:AB:2B:01:1F"]
+    }
+  }
+]

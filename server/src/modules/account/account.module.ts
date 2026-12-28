@@ -225,6 +225,7 @@ export class AccountService {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: r.userId }, data: { username: gone, fullName: 'حساب محذوف', phone: null, email: null, emailVerifiedAt: null, marketingConsentAt: null, isActive: false, passwordHash, tokenVersion: { increment: 1 } } });
       await tx.notification.deleteMany({ where: { userId: r.userId } });
+      await tx.pushDevice.deleteMany({ where: { userId: r.userId } });
       await tx.passwordReset.deleteMany({ where: { userId: r.userId } });
       if (r.user.teacher) {
         await tx.teacher.update({ where: { id: r.user.teacher.id }, data: { archivedAt: r.user.teacher.archivedAt ?? new Date(), qualification: null, employeeNumber: null } });
@@ -249,7 +250,8 @@ export class AccountService {
   }
 }
 
-const lang = (req: Request): 'ar' | 'en' => (req.cookies?.harf_lang === 'en' ? 'en' : 'ar');
+/** الموقع يرسل لغته في ملف الارتباط، والتطبيق في ترويسة */
+const lang = (req: Request): 'ar' | 'en' => ((req.header('x-harf-lang') ?? req.cookies?.harf_lang) === 'en' ? 'en' : 'ar');
 
 @ApiTags('الحساب والخصوصية')
 @Controller()

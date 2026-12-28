@@ -1,5 +1,10 @@
 /** نصوص الواجهة: المفتاح هو النص العربي كما في الكود */
 export const EN: Record<string, string> = {
+  "آخر تحديث: {0}": "Last updated: {0}",
+  "سياسة الخصوصية": "Privacy policy",
+  "شروط الاستخدام": "Terms of use",
+  "رمز المنتج في Google Play": "Google Play product ID",
+  "يُترك فارغاً ما لم تُفعّل الشراء داخل التطبيق": "Leave it empty unless in-app purchase is enabled",
   "الحصص بالتاريخ": "Lessons by date",
   "الأوقات المناسبة": "Suitable times",
   "حصص ابنك بتواريخها، وأي تغيير أو إلغاء": "Your child’s lessons by date, with any change or cancellation",
@@ -2436,6 +2441,12 @@ export const EN: Record<string, string> = {
 
 /** نصوص يرسلها الخادم: أخطاء ورسائل نجاح وإشعارات وأسماء صلاحيات */
 export const SERVER: Record<string, string> = {
+  "معرّف منتج Google Play غير صحيح": "The Google Play product ID is not valid",
+  "الشراء داخل التطبيق غير متاح حالياً": "In-app purchase is not available at the moment",
+  "تعذر التحقق من الشراء لدى Google. سيُعاد التحقق تلقائياً": "The purchase could not be verified with Google. It will be checked again automatically",
+  "عملية الشراء غير صالحة": "The purchase is not valid",
+  "هذا الشراء مسجل لحساب آخر": "This purchase belongs to another account",
+  "تم تفعيل الاشتراك": "The subscription is active",
   'زوم': 'Zoom',
   "اختر مدة لا تزيد على 45 يوماً": "Choose a range of up to 45 days",
   "بدأت هذه الحصة أو انتهت، فلا يمكن تعديل موعدها": "This lesson has started or finished, so its time cannot be changed",

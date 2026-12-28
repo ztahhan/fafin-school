@@ -6,7 +6,7 @@ import { client, createApp, createFixtures, Fixtures, login } from './helpers';
 import { resetDb } from './reset-db';
 
 const PUBLIC = [
-  'GET /api/health', 'GET /api/public/site', 'POST /api/public/inquiries', 'POST /api/public/applications', 'POST /api/public/zoom/webhook', 'GET /api/public/certificates/{serial}',
+  'GET /api/health', 'GET /api/app/config', 'GET /api/public/site', 'POST /api/public/inquiries', 'POST /api/public/applications', 'POST /api/public/zoom/webhook', 'GET /api/public/certificates/{serial}',
   'POST /api/auth/login', 'POST /api/auth/logout', 'POST /api/auth/mobile-login', 'POST /api/auth/teacher-mobile-login', 'POST /api/auth/app-login',
   'POST /api/auth/forgot', 'POST /api/auth/reset', 'POST /api/auth/verify-email',
 ];

@@ -6,6 +6,8 @@ import { localTime, schoolTz } from '../../common/timezone';
 import { CertificatesModule, CertificatesService } from '../certificates/certificates.module';
 import { FinanceService } from '../finance/finance.service';
 import { ScheduleService } from '../schedule/schedule.service';
+import { AppClientModule } from '../app-client/app-client.module';
+import { PlayService } from '../app-client/play.service';
 
 const EVERY = 5 * 60_000, HOUR = 3600_000;
 /** تذكير الحصة قبلها بساعة على الأكثر */
@@ -20,7 +22,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   private logger = new Logger('Jobs');
   private timer?: NodeJS.Timeout;
   private hourly = 0;
-  constructor(private prisma: PrismaService, private notify: NotifyService, private finance: FinanceService, private certificates: CertificatesService, private schedule: ScheduleService) {}
+  constructor(private prisma: PrismaService, private notify: NotifyService, private finance: FinanceService, private certificates: CertificatesService, private schedule: ScheduleService, private play: PlayService) {}
 
   onModuleInit() {
     if (process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID) return;
@@ -36,6 +38,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     await this.safe('reminders', () => this.lessonReminders());
     if (Date.now() - this.hourly < HOUR) return;
     this.hourly = Date.now();
+    await this.safe('play', () => this.play.sync());
     await this.safe('subscriptions', () => this.finance.remindExpiring());
     await this.safe('certificates', () => this.certificates.autoIssue());
     await this.safe('retention', () => this.retention());
@@ -65,6 +68,8 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   async retention(now = new Date()) {
     const ago = (days: number) => new Date(+now - days * 24 * HOUR);
     await this.prisma.passwordReset.deleteMany({ where: { createdAt: { lt: ago(30) } } });
+    // جهاز لم يفتح التطبيق منذ ثلاثة أشهر
+    await this.prisma.pushDevice.deleteMany({ where: { seenAt: { lt: ago(90) } } });
     const n = Number(process.env.NOTIFICATION_RETENTION_DAYS), m = Number(process.env.MESSAGE_RETENTION_DAYS);
     if (n >= 30) await this.prisma.notification.deleteMany({ where: { readAt: { not: null }, createdAt: { lt: ago(n) } } });
     // محادثة فيها بلاغ مفتوح لا تُحذف قبل البت فيه
@@ -72,5 +77,5 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   }
 }
 
-@Module({ imports: [CertificatesModule], providers: [JobsService], exports: [JobsService] })
+@Module({ imports: [CertificatesModule, AppClientModule], providers: [JobsService], exports: [JobsService] })
 export class JobsModule {}

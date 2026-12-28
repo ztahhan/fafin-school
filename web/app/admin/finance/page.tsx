@@ -13,7 +13,7 @@ import { FinanceSettings, GuardianPicker, Invoice, InvoiceModal, InvoiceState, M
 import { StudentPicker } from '@/components/pickers';
 import { Badge, Button, Card, Checkbox, DataState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, StatCard, Table, Tabs, Td, Textarea, Th } from '@/components/ui';
 
-interface Plan { id: string; name: string; description: string | null; priceMinor: number; months: number; isActive: boolean; _count: { subscriptions: number } }
+interface Plan { id: string; name: string; description: string | null; priceMinor: number; months: number; isActive: boolean; playProductId: string | null; _count: { subscriptions: number } }
 type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
 
 export default function FinancePage() {
@@ -230,13 +230,13 @@ function Plans({ manage, currency }: { manage: boolean; currency: string }) {
 }
 function PlanForm({ p, currency, onClose, onSaved }: { p: Plan | null; currency: string; onClose: () => void; onSaved: () => void }) {
   const fb = useFeedback();
-  const [f, setF] = useState({ name: p?.name ?? '', description: p?.description ?? '', price: p ? fromMinor(p.priceMinor) : '', months: String(p?.months ?? 1), isActive: p?.isActive ?? true });
+  const [f, setF] = useState({ name: p?.name ?? '', description: p?.description ?? '', price: p ? fromMinor(p.priceMinor) : '', months: String(p?.months ?? 1), isActive: p?.isActive ?? true, playProductId: p?.playProductId ?? '' });
   const [saving, setSaving] = useState(false);
   const save = async () => {
     const priceMinor = toMinor(f.price);
     if (!f.name.trim() || priceMinor === null) return fb.error(new Error(tx('اكتب اسم الباقة وسعرها')));
     setSaving(true);
-    try { const body = { name: f.name, description: f.description, priceMinor, months: Number(f.months), isActive: f.isActive }; await (p ? api.put(`/finance/plans/${p.id}`, body) : api.post('/finance/plans', body)); fb.success(tx('تم الحفظ')); onSaved(); } catch (e) { fb.error(e); } finally { setSaving(false); }
+    try { const body = { name: f.name, description: f.description, priceMinor, months: Number(f.months), isActive: f.isActive, playProductId: f.playProductId.trim() }; await (p ? api.put(`/finance/plans/${p.id}`, body) : api.post('/finance/plans', body)); fb.success(tx('تم الحفظ')); onSaved(); } catch (e) { fb.error(e); } finally { setSaving(false); }
   };
   return (
     <Modal open onClose={onClose} title={p ? tx('تعديل الباقة') : tx('باقة جديدة')} footer={<><Button loading={saving} onClick={save}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
@@ -247,6 +247,7 @@ function PlanForm({ p, currency, onClose, onSaved }: { p: Plan | null; currency:
           <Field label={tx('المدة بالأشهر')} required><Input type="number" min={1} max={36} value={f.months} onChange={(e) => setF({ ...f, months: e.target.value })} /></Field>
         </div>
         <Field label={tx('الوصف')}><Textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
+        <Field label={tx('رمز المنتج في Google Play')} hint={tx('يُترك فارغاً ما لم تُفعّل الشراء داخل التطبيق')}><Input dir="ltr" maxLength={100} value={f.playProductId} onChange={(e) => setF({ ...f, playProductId: e.target.value })} /></Field>
         <Checkbox label={tx('متاحة للاشتراك')} checked={f.isActive} onChange={(isActive) => setF({ ...f, isActive })} />
       </div>
     </Modal>

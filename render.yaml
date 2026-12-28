@@ -20,5 +20,14 @@ services:
       # مفتاح Resend لإيميلات الطلبات (اختياري، وبدونه لا تُرسل إيميلات)
       - key: RESEND_API_KEY
         sync: false
+      # تطبيق أندرويد (اختياري): إشعارات Firebase والشراء عبر Google Play. الشرح في HARF-ANDROID-DOCUMENTATION
+      - key: FCM_SERVICE_ACCOUNT
+        sync: false
+      - key: PLAY_BILLING
+        sync: false
+      - key: PLAY_SERVICE_ACCOUNT
+        sync: false
+      - key: APP_MIN_VERSION
+        sync: false
       - key: COOKIE_SECURE
         value: "true"

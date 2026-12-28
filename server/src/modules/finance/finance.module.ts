@@ -32,6 +32,7 @@ class PlanDto {
   @IsInt() @Min(1) @Max(24) months: number;
   @IsOptional() @IsBoolean() isActive?: boolean;
   @IsOptional() @IsInt() @Min(0) sortOrder?: number;
+  @IsOptional() @Trim() @Matches(/^([a-z0-9][a-z0-9._]{0,99})?$/, { message: 'معرّف منتج Google Play غير صحيح' }) playProductId?: string;
 }
 class PageQuery {
   @IsOptional() @IsIn(['PENDING', 'ACTIVE', 'UPCOMING', 'ENDING', 'EXPIRED', 'CANCELLED', 'OPEN', 'PAID', 'VOID', 'OVERDUE']) state?: string;

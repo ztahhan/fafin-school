@@ -31,6 +31,7 @@ import { CurriculumModule } from './modules/learning/curriculum.module';
 import { LearningModule } from './modules/learning/learning.module';
 import { QuranModule } from './modules/learning/quran.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { AppClientModule } from './modules/app-client/app-client.module';
 import { HealthController } from './health.controller';
 
 /**
@@ -56,6 +57,7 @@ import { HealthController } from './health.controller';
     CertificatesModule,
     ZoomModule,
     AccountModule,
+    AppClientModule,
     AnalyticsModule,
     JobsModule,
     AssessmentsModule,

@@ -53,6 +53,7 @@ model User {
   approvedLessons     Lesson[]
   changedLessons      ScheduledLesson[]
   notifyPrefs         NotifyPreference?
+  pushDevices         PushDevice[]
   emailVerifiedAt     DateTime?
   resets              PasswordReset[]
   deletionRequests    DeletionRequest[]
@@ -329,6 +330,7 @@ model Guardian {
   redemptions   DiscountRedemption[]
   referralsMade Referral[]           @relation("Referrer")
   referredBy    Referral?            @relation("Referred")
+  playPurchases PlayPurchase[]
 }
 
 enum Gender {
@@ -385,6 +387,7 @@ model Student {
   subscriptions    Subscription[]
   certificates     Certificate[]
   examAttempts     ExamAttempt[]
+  playPurchases    PlayPurchase[]
 
   @@index([fullName])
   @@index([status])
@@ -1451,7 +1454,10 @@ model Plan {
   sortOrder     Int            @default(0)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
+  /// معرّف الاشتراك المقابل في Google Play. فارغ: لا تُباع الباقة داخل التطبيق
+  playProductId String?        @unique
   subscriptions Subscription[]
+  playPurchases PlayPurchase[]
 }
 
 enum SubscriptionStatus {
@@ -1481,6 +1487,7 @@ model Subscription {
   expiryNotifiedAt DateTime?
   createdAt        DateTime           @default(now())
   invoices         Invoice[]
+  playPurchase     PlayPurchase?
 
   @@index([studentId])
   @@index([status, endsOn])
@@ -1509,7 +1516,7 @@ model Invoice {
   totalMinor     Int
   paidMinor      Int                 @default(0)
   /// المسترد من المدفوع. الاسترداد لا يعيد الفاتورة مستحقة
-  refundedMinor Int @default(0)
+  refundedMinor  Int                 @default(0)
   issuedOn       DateTime            @db.Date
   dueOn          DateTime            @db.Date
   status         InvoiceStatus       @default(OPEN)
@@ -1985,6 +1992,44 @@ model NotifyPreference {
   mutedTypes String[]
   email      Boolean  @default(false)
   reminders  Boolean  @default(true)
+}
+
+/// جهاز يستقبل إشعارات التطبيق. ver يطابق tokenVersion: إنهاء الجلسات يوقف إشعارات الجهاز أيضاً
+model PushDevice {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  lang      String   @default("ar")
+  ver       Int
+  createdAt DateTime @default(now())
+  seenAt    DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// اشتراك اشتُري داخل التطبيق. الحالة من Google وحدها، ولا يُصدق ما يرسله الهاتف
+model PlayPurchase {
+  id             String        @id @default(uuid())
+  token          String        @unique
+  productId      String
+  guardianId     String
+  guardian       Guardian      @relation(fields: [guardianId], references: [id], onDelete: Restrict)
+  studentId      String
+  student        Student       @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  planId         String
+  plan           Plan          @relation(fields: [planId], references: [id], onDelete: Restrict)
+  subscriptionId String?       @unique
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  state          String
+  orderId        String?
+  autoRenew      Boolean       @default(false)
+  expiresAt      DateTime?
+  checkedAt      DateTime      @default(now())
+  createdAt      DateTime      @default(now())
+
+  @@index([guardianId])
+  @@index([state, checkedAt])
 }
 
 enum ReportStatus {
