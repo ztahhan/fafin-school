@@ -48,7 +48,7 @@ describe('Every API route (e2e)', () => {
   it('refuses parents on every administration route', async () => {
     const token = await login(app, 'parent1');
     // فواتير ولي الأمر وانضمامه إلى حصة ابنه له أصلاً (ويفحصهما finance وlive)، وإعدادات المنصة العامة بلا أسرار
-    const own = /\/finance\/my|\/finance\/invoices\/\{id\}(\/proof)?$|\/finance\/accounts$|\/zoom\/lessons\/\{id\}\/join$/;
+    const own = /\/finance\/my|\/finance\/invoices\/\{id\}(\/proof)?$|\/finance\/accounts$|\/zoom\/lessons\/\{id\}\/(join|link)$/;
   
     const open: string[] = [];
     let n = 0;

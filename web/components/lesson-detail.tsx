@@ -10,6 +10,7 @@ import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { useFeedback } from './feedback';
 import { MEETING_NAMES } from './meetings';
+import { MeetingLink, PlatformSelect, SYNC, Sync, SyncNote } from './meeting-platform';
 import { PlanLesson } from './lesson-planner';
 import { CancelLesson, dayTitle, JoinLesson, kindLabel, Lesson, lessonTitle, MoveLesson, Saved, Scope, ScopeSelect, STATE, stateLabel, time, Times, useSaveLesson } from './lessons';
 import { LessonReports } from './lesson-reports';
@@ -53,7 +54,7 @@ export function LessonDetailPage() {
 function Body({ l, reload }: { l: Detail; reload: () => void }) {
   const { me, base, can } = useSession(), parent = me.role === 'PARENT', admin = me.role === 'ADMIN';
   const [act, setAct] = useState<'move' | 'cancel' | 'edit' | 'makeup' | null>(null);
-  const { save, saving } = useSaveLesson();
+  const { save, saving } = useSaveLesson(), [rev, setRev] = useState(0);
   const fb = useFeedback();
   const upcoming = ['SCHEDULED', 'CONFIRMED', 'RESCHEDULED', 'REPLACEMENT_PENDING', 'ZOOM_FAILED'].includes(l.state), begun = ['IN_PROGRESS', 'ENDED', 'COMPLETED', 'NO_SHOW'].includes(l.state);
   const absence = async () => {
@@ -93,6 +94,7 @@ function Body({ l, reload }: { l: Detail; reload: () => void }) {
         {!parent && begun && can('attendance.record') && <LinkButton variant={l.state === 'ENDED' ? 'primary' : 'secondary'} href={`${base}/attendance?section=${l.section.id}&period=${l.periodNo}&date=${l.date}`}><ClipboardCheck className="h-4 w-4" /> {l.state === 'COMPLETED' || l.state === 'NO_SHOW' ? tx('تعديل الحضور') : tx('تسجيل الحضور')}</LinkButton>}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
+        {l.online && l.status !== 'CANCELLED' && +new Date(l.endsAt) > Date.now() && <MeetingLink lessonId={l.id} version={`${l.updatedAt}${l.zoom}${l.syncState}${rev}`} />}
         <Card title={tx('تفاصيل الحصة')}>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">{facts.map(([k, v]) => <div key={k} className="contents"><dt className="text-slate-500">{k}</dt><dd className="font-medium text-slate-800">{v}</dd></div>)}</dl>
           {l.description && <p className="mt-4 whitespace-pre-line border-t border-slate-100 pt-4 text-sm text-slate-700">{l.description}</p>}
@@ -110,7 +112,7 @@ function Body({ l, reload }: { l: Detail; reload: () => void }) {
         )}
         {begun && <LessonReports lessonId={l.id} parent={parent} editable={!parent && can('attendance.record') && l.status !== 'CANCELLED'} />}
         {!parent && <ReplacementHistory lessonId={l.id} />}
-        {l.canManage && l.online && <MeetingPanel l={l} admin={admin} onChange={reload} />}
+        {l.canManage && l.online && <MeetingPanel key={`${l.updatedAt}${l.meetingProvider}`} l={l} admin={admin} onChange={() => { setRev(rev + 1); reload(); }} />}
       </div>
       {act === 'makeup' && <PlanLesson makeup={{ id: l.id, sectionId: l.section.id, pick: `${l.sectionSubjectId}|${l.teacher.id}`, minutes: l.durationMinutes, students: l.kind === 'CLASS' ? [] : l.students.map((s) => s.id), title: lessonTitle(l) }} onClose={() => setAct(null)} onSaved={reload} />}
       {act === 'move' && <MoveLesson lesson={l} school={l.timezone} onClose={() => setAct(null)} onSaved={reload} />}
@@ -128,7 +130,7 @@ function EditLesson({ l, onClose, onSaved }: { l: Detail; onClose: () => void; o
   const { can } = useSession();
   const q = useApi<Choices>('/schedule/choices');
   const { save, saving } = useSaveLesson();
-  const [f, setF] = useState({ title: l.title ?? '', description: l.description ?? '', room: l.room ?? '', online: l.online, teacherId: l.teacher.id });
+  const [f, setF] = useState({ title: l.title ?? '', description: l.description ?? '', room: l.room ?? '', online: l.online, teacherId: l.teacher.id, meetingProvider: l.platform });
   const [students, setStudents] = useState(l.kind === 'CLASS' ? [] : l.students.map((s) => s.id));
   const [scope, setScope] = useState<Scope>('ONE');
   const people = q.data?.sections.find((s) => s.id === l.section.id)?.students ?? [];
@@ -136,7 +138,7 @@ function EditLesson({ l, onClose, onSaved }: { l: Detail; onClose: () => void; o
   const changed = l.kind !== 'CLASS' && [...students].sort().join() !== l.students.map((s) => s.id).sort().join();
   const submit = async () => {
     // يُرسل ما تغيّر فقط: التعديل على السلسلة لا يمحو ما خُصصت به حصة منها
-    const body = Object.fromEntries(Object.entries(f).filter(([k, v]) => v !== (k === 'teacherId' ? l.teacher.id : ((l as unknown as Record<string, unknown>)[k] ?? ''))));
+    const body = Object.fromEntries(Object.entries(f).filter(([k, v]) => v !== (k === 'teacherId' ? l.teacher.id : k === 'meetingProvider' ? l.platform : ((l as unknown as Record<string, unknown>)[k] ?? ''))));
     if (!Object.keys(body).length && !changed) return onClose();
     if (await save(`/schedule/${l.id}`, { ...body, ...(changed && { studentIds: students }), scope }, 'patch')) { onSaved(); onClose(); }
   };
@@ -148,6 +150,7 @@ function EditLesson({ l, onClose, onSaved }: { l: Detail; onClose: () => void; o
         {can('timetable.manage') && teachers.length > 0 && <Field label={tx('المعلم')}><Select value={f.teacherId} onChange={(e) => setF({ ...f, teacherId: e.target.value })} options={teachers.some((t) => t.value === l.teacher.id) ? teachers : [{ value: l.teacher.id, label: l.teacher.fullName }, ...teachers]} /></Field>}
         <Field label={tx('القاعة')}><Input maxLength={30} value={f.room} onChange={(e) => setF({ ...f, room: e.target.value })} /></Field>
         <div className="flex items-end pb-2"><Checkbox label={tx('حصة مباشرة عبر الإنترنت')} checked={f.online} onChange={(online) => setF({ ...f, online })} /></div>
+        {f.online && <div className="sm:col-span-2"><PlatformSelect key={f.teacherId} teacherId={f.teacherId} minutes={l.durationMinutes} value={f.meetingProvider} onChange={(meetingProvider) => setF({ ...f, meetingProvider })} /></div>}
         <Field className="sm:col-span-2" label={tx('الوصف')} hint={tx('اختياري، يظهر للأهل')}><Textarea rows={3} maxLength={1000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         {l.kind !== 'CLASS' && (
           <div className="sm:col-span-2">
@@ -161,7 +164,7 @@ function EditLesson({ l, onClose, onSaved }: { l: Detail; onClose: () => void; o
 }
 
 interface Meeting {
-  enabled: boolean; online: boolean; error: string | null; provider: string;
+  enabled: boolean; online: boolean; error: string | null; provider: string; sync: Sync | null;
   meeting: { zoomId: string; password: string | null; joinUrl: string; status: string; syncedAt: string | null; host: { id: string; email: string } | null; participants: { name: string | null; joinedAt: string; leftAt: string | null }[] } | null;
 }
 /** معلومات الاجتماع لمن يدير الحصة. رابط البدء كمضيف لا يُعرض هنا، بل يُفتح من زر الدخول */
@@ -183,9 +186,11 @@ function MeetingPanel({ l, admin, onChange }: { l: Detail; admin: boolean; onCha
   const m = q.data.meeting, path = `/zoom/lessons/${l.id}/meeting`;
   return (
     <Card title={title} className="lg:col-span-2">
-      {!q.data.enabled ? <p className="text-sm text-slate-700">{tx('الربط مع {0} غير مفعّل بعد. تُحفظ الحصة، ويُنشأ اجتماعها بعد التفعيل.', name)}</p> : (
+      {!q.data.enabled ? <p className="text-sm text-slate-700">{tx('لم يُربط حساب {0} بعد. الحصة محفوظة، ويُنشأ اجتماعها تلقائياً بعد الربط.', name)}{admin && can('zoom.manage') && <> <Link className="font-medium text-brand-700 underline" href="/admin/zoom">{tx('تكاملات الاجتماعات')}</Link></>}</p> : (
         <div className="space-y-4 text-sm">
-          {q.data.error && <p className="rounded-lg bg-red-50 p-3 text-red-900">{tr(q.data.error)}</p>}
+          {q.data.sync && <p className="flex items-center gap-2">{tx('حالة المزامنة')}: <Badge color={SYNC[q.data.sync.state].color}>{SYNC[q.data.sync.state].label}</Badge></p>}
+          <SyncNote s={q.data.sync} />
+          {q.data.error && !q.data.sync?.lastError && <p className="rounded-lg bg-red-50 p-3 text-red-900">{tr(q.data.error)}</p>}
           {!m && <p className="text-slate-700">{tx('لم يُنشأ الاجتماع بعد. يُنشأ تلقائياً قبل الموعد، ويمكنك إنشاؤه الآن.')}</p>}
           {m && (
             <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr_auto_1fr]">

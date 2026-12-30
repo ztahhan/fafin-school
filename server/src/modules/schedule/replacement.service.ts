@@ -6,6 +6,7 @@ import { NO_ACCESS } from '../../core/scope.service';
 import type { AuthUser } from '../../common/auth-user';
 import { localTime, schoolTz } from '../../common/timezone';
 import { CreditsService } from '../credits/credits.service';
+import { ZoomService } from '../zoom/zoom.module';
 import { include, Lesson, ScheduleService, studentsOf, Tx } from './schedule.service';
 import { scheduleSettings } from './settings';
 
@@ -16,7 +17,7 @@ interface Candidate { teacherId: string; fullName: string; eligible: boolean; re
 /** بديل المعلم الغائب: البحث والمفاضلة والتعيين. لا يُلغي حصة ولا يعيّن من لا يدرّس المادة */
 @Injectable()
 export class ReplacementService {
-  constructor(private prisma: PrismaService, private s: ScheduleService, private audit: AuditService, private notify: NotifyService, private credits: CreditsService) {}
+  constructor(private prisma: PrismaService, private s: ScheduleService, private audit: AuditService, private notify: NotifyService, private credits: CreditsService, private zoom: ZoomService) {}
 
   private async lesson(id: string, tx: Tx = this.prisma) {
     const l = await tx.scheduledLesson.findUnique({ where: { id }, include });
@@ -126,6 +127,8 @@ export class ReplacementService {
       return { lesson, name: c.fullName };
     });
     if ('needsConfirm' in done) return done;
+    // الاجتماع ينتقل مع الحصة: مضيفه المعلم البديل لا الغائب
+    await this.zoom.moved([r.lessonId]);
     const l = done.lesson!, at = localTime(l.startsAt, schoolTz()).text;
     await this.audit.log({ userId: user?.id, action: 'TEACHER_REPLACED', entity: 'ScheduledLesson', entityId: l.id, details: { from: old.teacher.user.fullName, to: done.name, startsAt: l.startsAt, reason: r.reason, automatic: !user } });
     await this.s.tell(user, l, 'TEACHER', 'معلم بديل للحصة', (t) => `${this.s.name(l)} — ${t(l.startsAt)}. المعلم: ${done.name}`);

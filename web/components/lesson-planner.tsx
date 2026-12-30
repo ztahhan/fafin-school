@@ -5,6 +5,7 @@ import { DAY_NAMES, isoDate } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { myTimezone, Occurrence, parseDay, ResolveList, shift, useSaveLesson, ZoneSelect } from './lessons';
+import { PlatformSelect } from './meeting-platform';
 import { Button, Checkbox, DataState, Field, Input, Modal, SearchInput, Select, Textarea } from './ui';
 
 interface Choices {
@@ -30,7 +31,7 @@ function Form({ c, day, makeup, onClose, onSaved }: { c: Choices; day?: string; 
   const { me } = useSession(), admin = me.role === 'ADMIN';
   const { save, saving } = useSaveLesson();
   const start = day && day > isoDate() ? day : shift(isoDate(), 1);
-  const [f, setF] = useState({ sectionId: makeup?.sectionId ?? (c.sections.length === 1 ? c.sections[0].id : ''), pick: makeup?.pick ?? '', title: '', description: '', date: start, startTime: '17:00', minutes: String(makeup?.minutes ?? 45), tz: myTimezone(), online: true, room: '' });
+  const [f, setF] = useState({ sectionId: makeup?.sectionId ?? (c.sections.length === 1 ? c.sections[0].id : ''), pick: makeup?.pick ?? '', title: '', description: '', date: start, startTime: '17:00', minutes: String(makeup?.minutes ?? 45), tz: myTimezone(), online: true, platform: null as string | null, room: '' });
   const [trial, setTrial] = useState(false);
   const [some, setSome] = useState(!!makeup?.students.length);
   const [students, setStudents] = useState<string[]>(makeup?.students ?? []);
@@ -57,7 +58,7 @@ function Form({ c, day, makeup, onClose, onSaved }: { c: Choices; day?: string; 
     const [sectionSubjectId, teacherId] = pick.split('|');
     const res = await save('/schedule/lessons', {
       sectionSubjectId, teacherId, studentIds: some ? students : undefined, isTrial: trial || undefined, makeupForId: makeup?.id, title: f.title || undefined, description: f.description || undefined, date: f.date, startTime: f.startTime, durationMinutes: Number(f.minutes), timezone: f.tz,
-      online: f.online, room: !f.online && f.room ? f.room : undefined, repeat, skipDates: repeat && skip.size ? [...skip] : undefined,
+      online: f.online, meetingProvider: f.online ? (f.platform ?? undefined) : undefined, room: !f.online && f.room ? f.room : undefined, repeat, skipDates: repeat && skip.size ? [...skip] : undefined,
       overrides: repeat && Object.keys(times).length ? Object.entries(times).filter(([d, t]) => t && !skip.has(d)).map(([date, startTime]) => ({ date, startTime })) : undefined,
     });
     if (res?.needsResolution) return setStuck(res.occurrences!);
@@ -106,6 +107,7 @@ function Form({ c, day, makeup, onClose, onSaved }: { c: Choices; day?: string; 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={tx('عنوان الحصة')} hint={tx('اختياري. بلا عنوان يظهر اسم المادة')}><Input maxLength={120} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
           <div className="flex items-end pb-2"><Checkbox label={tx('حصة مباشرة عبر الإنترنت')} checked={f.online} onChange={(online) => setF({ ...f, online })} /></div>
+          {f.online && pick && <div className="sm:col-span-2"><PlatformSelect key={pick} teacherId={pick.split('|')[1]} minutes={Number(f.minutes)} value={f.platform} onChange={(platform) => setF({ ...f, platform })} /></div>}
           {!f.online && <Field label={tx('القاعة')}><Input maxLength={30} value={f.room} onChange={(e) => setF({ ...f, room: e.target.value })} /></Field>}
           <Field className="sm:col-span-2" label={tx('الوصف')} hint={tx('اختياري، يظهر للأهل')}><Textarea rows={2} maxLength={1000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         </div>

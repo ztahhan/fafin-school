@@ -55,7 +55,7 @@ describe('Zoom, messages, notifications, privacy and analytics (e2e)', () => {
 
   let period = 1;
   const lesson = (ss: { id: string; sectionId: string }, teacherId: string, inMinutes: number) =>
-    prisma.scheduledLesson.create({ data: { yearId: f.year.id, sectionId: ss.sectionId, sectionSubjectId: ss.id, teacherId, date: new Date(todayIso()), periodNo: period++, startsAt: new Date(Date.now() + inMinutes * 60_000), endsAt: new Date(Date.now() + (inMinutes + 45) * 60_000) } });
+    prisma.scheduledLesson.create({ data: { yearId: f.year.id, sectionId: ss.sectionId, sectionSubjectId: ss.id, teacherId, date: new Date(todayIso()), periodNo: period++, confirmedAt: new Date(), startsAt: new Date(Date.now() + inMinutes * 60_000), endsAt: new Date(Date.now() + (inMinutes + 45) * 60_000) } });
   const join = (c: C, id: string) => c.post(`/api/zoom/lessons/${id}/join`);
 
   // ---------------------------------------------------------------- زوم

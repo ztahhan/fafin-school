@@ -26,7 +26,8 @@ export const include = {
   teacher: { include: { user: { select: { id: true, fullName: true } } } },
   students: { select: { student: { select: { id: true, fullName: true } } } },
   zoom: { select: { status: true } },
-  meeting: { select: { status: true } },
+  meeting: { select: { status: true, provider: true } },
+  meetingSync: { select: { state: true } },
   replacements: { where: { status: 'PENDING' }, select: { id: true } },
 } satisfies Prisma.ScheduledLessonInclude;
 export type Lesson = Prisma.ScheduledLessonGetPayload<{ include: typeof include }>;
@@ -133,7 +134,9 @@ export class ScheduleService {
       const e = byId.get(l.timetableEntryId!);
       if (!e || e.teacherId === l.teacherId) continue;
       const busy = await this.prisma.scheduledLesson.count({ where: { teacherId: e.teacherId, startsAt: { lt: l.endsAt }, endsAt: { gt: l.startsAt }, status: 'SCHEDULED' } });
-      if (!busy) await this.prisma.scheduledLesson.update({ where: { id: l.id }, data: { teacherId: e.teacherId } });
+      if (busy) continue;
+      await this.prisma.scheduledLesson.update({ where: { id: l.id }, data: { teacherId: e.teacherId } });
+      await this.zoom.moved([l.id]);
     }
     this.syncedAt = started;
   }
@@ -167,6 +170,7 @@ export class ScheduleService {
   view(user: AuthUser, l: Lesson, x: { records?: Records; children?: string[]; joinBefore?: number; joinAfter?: number } = {}) {
     const staff = user.role !== 'PARENT', mine = (id: string) => staff || !!x.children?.includes(id);
     const count = (s: AttendanceStatus) => x.records!.filter((r) => r.status === s).length;
+    const mode = this.meetings.mode(l), provider = l.meeting?.provider ?? (l.zoom ? 'CENTRAL' : mode === 'OFF' ? 'LINK' : (mode ?? 'CENTRAL'));
     return {
       id: l.id, date: iso(l.date), periodNo: l.periodNo, startsAt: l.startsAt, endsAt: l.endsAt, room: l.room, status: l.status, reason: l.reason,
       movedFrom: l.movedAt && l.originalDate ? { date: iso(l.originalDate), periodNo: l.originalPeriodNo } : null,
@@ -175,13 +179,15 @@ export class ScheduleService {
       section: { id: l.sectionId, name: l.section.name, gradeLevel: { name: l.section.gradeLevel.name } },
       teacher: { id: l.teacherId, fullName: l.teacher.user.fullName },
       canManage: this.canManage(user, l),
-      live: l.online && this.zoom.live(l.teacher), isTrial: l.isTrial, makeupForId: l.makeupForId, meetingProvider: l.teacher.meetingProvider ?? 'CENTRAL',
+      live: l.online && (!!l.meeting || !!l.zoom || this.zoom.live(l)), isTrial: l.isTrial, makeupForId: l.makeupForId, meetingProvider: provider,
+      // platform: ما اختير لهذه الحصة وحدها. فارغ: المعتاد لمعلمها
+      platform: l.meetingProvider, syncState: staff && l.online ? (l.meetingSync?.state ?? null) : null,
       title: l.title, kind: l.kind, online: l.online, state: this.state(l, x.records, staff), subjectId: l.sectionSubject.subjectId, stage: l.section.gradeLevel.stage,
       durationMinutes: Math.round((+l.endsAt - +l.startsAt) / 60_000), seriesId: l.seriesId, previousStartsAt: l.previousStartsAt, freeTime: l.periodNo >= FREE_PERIOD,
       students: l.students.map((s) => s.student).filter((s) => mine(s.id)),
       attendance: staff ? (x.records?.length ? { present: count('PRESENT'), late: count('LATE'), absent: count('ABSENT'), excused: count('EXCUSED'), leftEarly: count('LEFT_EARLY'), review: count('REVIEW') } : null) : null,
       childAttendance: staff ? null : (x.records?.find((r) => mine(r.studentId))?.status ?? null),
-      zoom: !l.online ? 'OFF' : l.meeting ? l.meeting.status : l.zoom ? l.zoom.status : l.teacher.meetingProvider === 'LINK' ? 'CREATED' : staff && l.zoomError ? 'ERROR' : 'PENDING',
+      zoom: !l.online ? 'OFF' : l.meeting ? l.meeting.status : l.zoom ? l.zoom.status : provider === 'LINK' ? 'CREATED' : staff && l.zoomError ? 'ERROR' : 'PENDING',
       zoomError: staff ? l.zoomError : null,
       joinOpensAt: new Date(+l.startsAt - (x.joinBefore ?? 15) * 60_000), joinClosesAt: new Date(+l.endsAt + (x.joinAfter ?? 15) * 60_000),
     };
@@ -343,19 +349,20 @@ export class ScheduleService {
   }
 
   /** ما يحتاج إلى تأكيد الإدارة، ويمنع المعلم إن كان إلزامياً: أوقات التوفر، والراحة، والحد، ومضيفو زوم، ورصيد الحصص */
-  async warnings(who: Who, spans: Span[], o: { except?: string[]; online?: boolean; credit?: string[] | null } = {}): Promise<Warning[][]> {
-    const own = await this.prisma.teacher.findUnique({ where: { id: who.teacherId }, select: { meetingProvider: true } });
+  async warnings(who: Who, spans: Span[], o: { except?: string[]; online?: boolean; provider?: string | null; credit?: string[] | null } = {}): Promise<Warning[][]> {
     if (!spans.length) return [];
-    const s = await scheduleSettings(this.prisma), gap = s.breakMinutes * 60_000, online = !!o.online && this.zoom.enabled && !own?.meetingProvider;
+    await this.meetings.options();
+    const picked = { meetingProvider: o.provider ?? null, teacher: await this.prisma.teacher.findUniqueOrThrow({ where: { id: who.teacherId } }) }, mode = this.meetings.mode(picked);
+    const s = await scheduleSettings(this.prisma), gap = s.breakMinutes * 60_000, online = !!o.online && this.zoom.enabled && mode === null;
     const near = { status: 'SCHEDULED' as const, id: { notIn: o.except ?? [] }, startsAt: { lt: new Date(Math.max(...spans.map((x) => +x.endsAt)) + gap) }, endsAt: { gt: new Date(Math.min(...spans.map((x) => +x.startsAt)) - gap) } };
     const kind: LessonKind = !who.students ? 'CLASS' : who.students.length === 1 ? 'INDIVIDUAL' : 'GROUP';
     const [accounts, loads, credit, check, close, live, hosts] = await Promise.all([
-      o.online && own?.meetingProvider ? this.meetings.warnings(who.teacherId, spans, o.except) : spans.map(() => ''),
+      o.online && mode ? this.meetings.warnings(picked, spans, o.except) : spans.map(() => ''),
       this.loads(who.teacherId, spans, o.except ?? []),
       this.credits.check(o.credit ?? null, spans.map((x) => toDateOnly(localTime(x.startsAt, schoolTz()).date)), kind),
       this.availabilityOf(who.teacherId, who.sectionId, who.students),
       gap ? this.prisma.scheduledLesson.findMany({ where: { ...near, teacherId: who.teacherId }, select: { startsAt: true, endsAt: true } }) : [],
-      online ? this.prisma.scheduledLesson.findMany({ where: { ...near, online: true, teacher: { meetingProvider: null } }, select: { startsAt: true, endsAt: true } }) : [],
+      online ? this.prisma.scheduledLesson.findMany({ where: { ...near, online: true, meeting: null }, select: { startsAt: true, endsAt: true, meetingProvider: true, teacher: true } }).then((rows) => rows.filter((x) => this.meetings.mode(x) === null)) : [],
       online ? this.prisma.zoomHost.count({ where: { isActive: true, OR: [{ licenseType: null }, { licenseType: 2 }] } }) : 0,
     ]);
     return spans.map((x, i) => {
@@ -417,7 +424,7 @@ export class ScheduleService {
     if (+to.startsAt === +l.startsAt) throw new BadRequestException('هذا هو موعد الحصة الحالي');
     const who = { ...l, students: studentsOf(l) };
     await this.assertFree(this.prisma, who, to, l.id);
-    const [warnings] = await this.warnings(who, [to], { except: [l.id], online: l.online }), stop = await this.gate(user, warnings, dto.confirm);
+    const [warnings] = await this.warnings(who, [to], { except: [l.id], online: l.online, provider: l.meetingProvider }), stop = await this.gate(user, warnings, dto.confirm);
     if (stop) return stop;
     const back = !!l.originalDate && +l.originalDate === +to.date && l.originalPeriodNo === to.periodNo;
     const r = await this.locked(async (tx) => {
@@ -438,7 +445,7 @@ export class ScheduleService {
       await this.credits.cancelled(tx, [l], by, user.id);
       return this.write(tx, id, l.updatedAt, { status: 'CANCELLED', reason, changedById: user.id });
     });
-    await this.zoom.release([id]);
+    await this.zoom.cancelled([id]);
     await this.audit.log({ userId: user.id, action: 'LESSON_CANCELLED', entity: 'ScheduledLesson', entityId: id, details: { subject: l.sectionSubject.subject.name, startsAt: l.startsAt, reason, requestedBy: by } });
     await this.tell(user, r, 'CANCELLED', 'أُلغيت حصة', (t) => `${this.name(r)} — ${t(r.startsAt)}`);
     return { message: 'تم إلغاء الحصة وإشعار أولياء الأمور', lesson: this.view(user, r) };
@@ -453,9 +460,10 @@ export class ScheduleService {
       return this.write(tx, id, l.updatedAt, { status: 'SCHEDULED', reason: null, changedById: user.id });
     });
     this.touch();
+    const zoomWarning = l.online ? await this.zoom.restored(id, user.role === 'ADMIN') : null;
     await this.audit.log({ userId: user.id, action: 'LESSON_RESTORED', entity: 'ScheduledLesson', entityId: id, details: { subject: l.sectionSubject.subject.name, startsAt: l.startsAt } });
     await this.tell(user, r, 'CREATED', 'عادت حصة ملغاة إلى موعدها', (t) => `${this.name(r)} — ${t(r.startsAt)}`);
-    return { message: 'عادت الحصة وأُشعر أولياء الأمور', lesson: this.view(user, r) };
+    return { message: 'عادت الحصة وأُشعر أولياء الأمور', lesson: this.view(user, r), zoomWarning };
   }
 
   /** حصة منفردة خارج الجدول الأسبوعي (تعويضية مثلاً) */

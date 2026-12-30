@@ -102,6 +102,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     await this.prisma.zoomParticipant.deleteMany({ where: { joinedAt: { lt: ago(30) } } });
     await this.prisma.lessonMeeting.updateMany({ where: { endsAt: { lt: ago(30) }, attendance: { not: Prisma.DbNull } }, data: { attendance: [] } });
     await this.prisma.zoomEvent.deleteMany({ where: { createdAt: { lt: ago(30) } } });
+    await this.prisma.meetingSyncLog.deleteMany({ where: { createdAt: { lt: ago(90) } } });
     const n = Number(process.env.NOTIFICATION_RETENTION_DAYS), m = Number(process.env.MESSAGE_RETENTION_DAYS);
     if (n >= 30) await this.prisma.notification.deleteMany({ where: { readAt: { not: null }, createdAt: { lt: ago(n) } } });
     // محادثة فيها بلاغ مفتوح لا تُحذف قبل البت فيه

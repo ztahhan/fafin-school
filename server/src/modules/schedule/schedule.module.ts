@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Delete, Global, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { applyDecorators, Body, Controller, Get, Delete, Global, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, registerDecorator, ValidateIf, ValidateNested } from 'class-validator';
 import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { isTimeZone } from '../../common/timezone';
+import { PROVIDERS } from '../meetings/providers';
 import { PlannerService } from './planner.service';
 import { LessonKind } from '@prisma/client';
 import { LessonState, ScheduleService, STATES } from './schedule.service';
@@ -14,6 +15,8 @@ import { CHECKS, LESSON_EVENTS } from './settings';
 
 const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 const SCOPES = ['ONE', 'FOLLOWING', 'ALL'] as const;
+/** منصة الحصة. فارغة: المعتاد لمعلمها */
+const Platform = () => applyDecorators(ValidateIf((_, v) => v !== null && v !== undefined), IsIn(PROVIDERS, { message: 'اختر Google Meet أو Zoom' }));
 type Scope = (typeof SCOPES)[number];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** لحظة كاملة: بلا منطقة زمنية يفسّرها الخادم بتوقيته */
@@ -81,6 +84,7 @@ class LessonDto {
   @IsOptional() @IsTimeZoneName() timezone?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(30) room?: string;
   @IsOptional() @IsBoolean() online?: boolean;
+  @Platform() meetingProvider?: string | null;
   @IsOptional() @ValidateNested() @Type(() => RepeatDto) repeat?: RepeatDto;
   @IsOptional() @IsArray() @ArrayMaxSize(200) @IsDateString({}, { each: true }) skipDates?: string[];
   @IsOptional() @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => OverrideDto) overrides?: OverrideDto[];
@@ -95,6 +99,7 @@ class EditDto {
   @IsOptional() @Trim() @IsString() @MaxLength(1000) description?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(30) room?: string;
   @IsOptional() @IsBoolean() online?: boolean;
+  @Platform() meetingProvider?: string | null;
   @IsOptional() @IsUUID() teacherId?: string;
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ArrayUnique() @IsUUID(undefined, { each: true }) studentIds?: string[];
   @IsOptional() @IsIn(SCOPES) scope?: Scope;

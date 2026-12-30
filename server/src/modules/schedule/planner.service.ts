@@ -10,6 +10,7 @@ import type { AuthUser } from '../../common/auth-user';
 import { localTime, schoolTz, zonedToUtc } from '../../common/timezone';
 import { toDateOnly } from '../../common/utils';
 import { ZoomService } from '../zoom/zoom.module';
+import { MeetingsService } from '../meetings/meetings.service';
 import { include, iso, Lesson, ScheduleService, Span, studentsOf, Tx, Who } from './schedule.service';
 import { CancelBy, CreditsService } from '../credits/credits.service';
 import { ReplacementService } from './replacement.service';
@@ -21,7 +22,7 @@ export type Scope = 'ONE' | 'FOLLOWING' | 'ALL';
 interface Repeat { frequency: 'DAILY' | 'WEEKLY'; interval?: number; weekdays?: number[]; until?: string; count?: number }
 interface Plan {
   sectionSubjectId: string; teacherId?: string; studentIds?: string[]; title?: string; description?: string; date: string; startTime: string; durationMinutes: number; timezone?: string;
-  room?: string; online?: boolean; repeat?: Repeat; skipDates?: string[]; overrides?: { date: string; startTime: string }[]; confirm?: boolean; isTrial?: boolean; makeupForId?: string;
+  room?: string; online?: boolean; meetingProvider?: string | null; repeat?: Repeat; skipDates?: string[]; overrides?: { date: string; startTime: string }[]; confirm?: boolean; isTrial?: boolean; makeupForId?: string;
 }
 /** موعد واحد في الفحص. issues تمنع الحفظ، و warnings تحتاج إلى تأكيد */
 interface Occurrence extends Span { date: string; startTime: string; issues: string[]; warnings: string[]; lessonId?: string }
@@ -29,7 +30,7 @@ interface Occurrence extends Span { date: string; startTime: string; issues: str
 /** الحصص بوقت حر والسلاسل المتكررة والغياب والتعارضات. القواعد المشتركة (التعارض والإشعار) في ScheduleService */
 @Injectable()
 export class PlannerService {
-  constructor(private prisma: PrismaService, private s: ScheduleService, private scope: ScopeService, private audit: AuditService, private notify: NotifyService, private zoom: ZoomService, private credits: CreditsService, private replacements: ReplacementService) {}
+  constructor(private prisma: PrismaService, private s: ScheduleService, private scope: ScopeService, private audit: AuditService, private notify: NotifyService, private zoom: ZoomService, private credits: CreditsService, private replacements: ReplacementService, private meetings: MeetingsService) {}
 
   // ------------------------------------------------------------ المواعيد
   /** تواريخ التكرار بتقويم المنطقة الزمنية المختارة. الأسبوع يبدأ الأحد */
@@ -61,7 +62,7 @@ export class PlannerService {
   }
 
   /** يملأ issues و warnings لكل موعد. يُستدعى مرة للعرض ومرة داخل القفل قبل الحفظ */
-  private async examine(tx: Tx, who: Who, list: Occurrence[], o: { except?: string[]; online?: boolean; warn?: boolean; credit?: string[] | null; user?: AuthUser } = {}) {
+  private async examine(tx: Tx, who: Who, list: Occurrence[], o: { except?: string[]; online?: boolean; provider?: string | null; warn?: boolean; credit?: string[] | null; user?: AuthUser } = {}) {
     const must = o.user && o.user.role !== 'ADMIN' ? (await scheduleSettings(this.prisma)).mandatoryChecks : [];
     const year = await tx.academicYear.findUniqueOrThrow({ where: { id: who.yearId } }), now = new Date();
     const clashes = await this.s.clashes(tx, who, list, o.except);
@@ -119,14 +120,15 @@ export class PlannerService {
   async check(user: AuthUser, d: Plan) {
     const { who } = await this.who(user, d);
     await this.s.sync();
-    return { occurrences: await this.examine(this.prisma, who, this.occurrences(d).list, { online: d.online ?? true, warn: true, credit: d.isTrial ? null : who.students, user }) };
+    return { occurrences: await this.examine(this.prisma, who, this.occurrences(d).list, { online: d.online ?? true, provider: d.meetingProvider, warn: true, credit: d.isTrial ? null : who.students, user }) };
   }
 
   async create(user: AuthUser, d: Plan) {
     const { ss, who } = await this.who(user, d), online = d.online ?? true, credit = d.isTrial ? null : who.students;
     await this.special(d, who);
+    if (online) await this.meetings.assertChoice(d.meetingProvider);
     await this.s.sync();
-    const first = await this.examine(this.prisma, who, this.occurrences(d).list, { online, warn: true, credit, user });
+    const first = await this.examine(this.prisma, who, this.occurrences(d).list, { online, provider: d.meetingProvider, warn: true, credit, user });
     const stop = this.stop(first, !!d.repeat, d.confirm);
     if (stop) return stop;
 
@@ -134,7 +136,7 @@ export class PlannerService {
     const ids = await this.s.locked(async (tx) => {
       await this.special(d, who, tx);
       // الفحص الحاسم هنا: ما حُجز بين الفحص الأول والقفل يظهر الآن
-      const bad = (await this.examine(tx, who, list, { online, warn: true, user })).find((x) => x.issues.length);
+      const bad = (await this.examine(tx, who, list, { online, provider: d.meetingProvider, warn: true, user })).find((x) => x.issues.length);
       if (bad) throw new ConflictException(bad.issues[0]);
       const series = d.repeat && (await tx.lessonSeries.create({
         data: { frequency: d.repeat.frequency, interval: d.repeat.interval ?? 1, weekdays: d.repeat.weekdays ?? [], startDate: toDateOnly(d.date), until: d.repeat.until ? toDateOnly(d.repeat.until) : null, count: d.repeat.count ?? null, startTime: d.startTime, durationMinutes: d.durationMinutes, timezone: tz, createdById: user.id },
@@ -145,7 +147,7 @@ export class PlannerService {
         const date = toDateOnly(localTime(x.startsAt, schoolTz()).date);
         rows.push({
           id: randomUUID(), yearId: who.yearId, sectionId: who.sectionId, sectionSubjectId: ss.id, teacherId: who.teacherId, date, periodNo: await next(date), startsAt: x.startsAt, endsAt: x.endsAt,
-          room: d.room || null, title: d.title || null, description: d.description || null, kind, online, seriesId: series ? series.id : null, createdById: user.id, changedById: user.id,
+          room: d.room || null, title: d.title || null, description: d.description || null, kind, online, meetingProvider: online ? (d.meetingProvider ?? null) : null, seriesId: series ? series.id : null, createdById: user.id, changedById: user.id,
           // الإشعار بالحصة يكفي الآن، فلا يلحقه تذكير حلّ وقته قبل إنشائها
           remindedAt: now, confirmedAt: now, isTrial: !!d.isTrial, makeupForId: d.makeupForId ?? null,
         });
@@ -244,7 +246,7 @@ export class PlannerService {
     if (moves.every((p) => +p.to.startsAt === +p.x.startsAt && +p.to.endsAt === +p.x.endsAt)) throw new BadRequestException('هذا هو موعد الحصة الحالي');
     const except = moves.map((p) => p.x.id);
     const examine = async (tx: Tx, list: typeof moves, warn: boolean) => {
-      for (const g of this.groups(list, (p) => ({ ...p.x, students: studentsOf(p.x) }))) await this.examine(tx, g.who, g.rows.map((p) => p.to), { except, online: l.online, warn, user });
+      for (const g of this.groups(list, (p) => ({ ...p.x, students: studentsOf(p.x) }))) await this.examine(tx, g.who, g.rows.map((p) => p.to), { except, online: l.online, provider: l.meetingProvider, warn, user });
       return list.map((p) => p.to);
     };
     const stop = this.stop(await examine(this.prisma, moves, true), many, d.confirm);
@@ -274,7 +276,7 @@ export class PlannerService {
       await this.credits.cancelled(tx, all, by, user.id);
       await tx.scheduledLesson.updateMany({ where: { id: { in: ids }, status: 'SCHEDULED', startsAt: { gt: new Date() } }, data: { status: 'CANCELLED', reason, changedById: user.id } });
     });
-    await this.zoom.release(ids);
+    await this.zoom.cancelled(ids);
     await this.audit.log({ userId: user.id, action: 'LESSON_CANCELLED', entity: 'ScheduledLesson', entityId: id, details: { subject: l.sectionSubject.subject.name, startsAt: l.startsAt, reason, requestedBy: by, count: ids.length } });
     await this.s.tell(user, l, 'CANCELLED', 'أُلغيت حصص متكررة', (t) => `${this.s.name(l)} — عدد الحصص ${ids.length}، من ${t(all[0].startsAt)} إلى ${t(all[all.length - 1].startsAt)}`);
     return { message: `أُلغيت الحصص، وعددها ${ids.length}`, count: ids.length, lesson: this.s.view(user, await this.find(id)) };
@@ -287,21 +289,28 @@ export class PlannerService {
     await this.prisma.scheduledLesson.updateMany({ where: { id: { in: ids }, status: 'SCHEDULED' }, data: { confirmedAt: new Date(), changedById: user.id } });
     await this.audit.log({ userId: user.id, action: 'LESSON_CONFIRMED', entity: 'ScheduledLesson', entityId: id, details: { count: ids.length } });
     await this.s.tell(user, l, 'CONFIRMED', 'تأكدت حصة', (t) => `${this.s.name(l)} — ${t(l.startsAt)}${ids.length > 1 ? `. عدد الحصص ${ids.length}` : ''}`);
-    return { message: 'تأكدت الحصة وأُشعر أولياء الأمور', lesson: this.s.view(user, await this.find(id)) };
+    // الاجتماع يُنشأ بعد الاعتماد لا قبله
+    const soon = Date.now() + (await scheduleSettings(this.prisma)).zoomAheadHours * 60 * MIN;
+    const zoomWarning = await this.zoom.prepareLessons(ids.length === 1 ? ids : all.filter((x) => ids.includes(x.id) && +x.startsAt <= soon).map((x) => x.id), { quiet: user.role === 'ADMIN', notifyReady: true });
+    return { message: 'تأكدت الحصة وأُشعر أولياء الأمور', lesson: this.s.view(user, await this.find(id)), zoomWarning };
   }
 
   /** تعديل التفاصيل والمعلم والطلاب. حصة الجدول المعدلة تُثبَّت فلا يعيدها الجدول إلى أصلها */
-  async edit(user: AuthUser, id: string, d: { title?: string; description?: string; room?: string; online?: boolean; teacherId?: string; studentIds?: string[]; scope?: Scope; confirm?: boolean }) {
+  async edit(user: AuthUser, id: string, d: { title?: string; description?: string; room?: string; online?: boolean; meetingProvider?: string | null; teacherId?: string; studentIds?: string[]; scope?: Scope; confirm?: boolean }) {
     const { l, all } = await this.targets(user, id, d.scope);
     const teacher = d.teacherId && d.teacherId !== l.teacherId ? d.teacherId : undefined;
     if (teacher && !user.permissions.includes('timetable.manage')) throw new ForbiddenException(NO_ACCESS);
     if (teacher) await this.assertTeaches(user, teacher, l.sectionSubjectId);
     const people = d.studentIds !== undefined, students = people ? await this.participants(l.sectionId, d.studentIds) : studentsOf(l);
     if (people && l.timetableEntryId && students) throw new BadRequestException('حصة الجدول الأسبوعي لكل طلاب الصف. أضف حصة للطلاب المختارين بدلاً منها');
-    const ids = all.map((x) => x.id), groups = teacher || people ? this.groups(all, (x) => ({ ...x, teacherId: teacher ?? x.teacherId, students: people ? students : studentsOf(x) })) : [];
+    const online = d.online ?? l.online, provider = d.meetingProvider === undefined ? l.meetingProvider : d.meetingProvider, platform = online && provider !== l.meetingProvider;
+    if (platform) await this.meetings.assertChoice(provider);
+    const ids = all.map((x) => x.id), groups = teacher || people || platform ? this.groups(all, (x) => ({ ...x, teacherId: teacher ?? x.teacherId, students: people ? students : studentsOf(x) })) : [];
     await this.s.sync();
     const had = studentsOf(l) ?? [], notes: Warning[] = [];
-    for (const g of groups) notes.push(...(await this.s.warnings(g.who, g.rows, { except: ids, credit: people && students ? students.filter((x) => !had.includes(x)) : null })).flat());
+    // مضيف زوم المركزي يبقى مع الحصة وإن تغيّر معلمها، فلا يُنبَّه إليه من جديد
+    const next = teacher && online ? await this.prisma.teacher.findUnique({ where: { id: teacher } }) : null, host = platform || (!!next && this.meetings.mode({ meetingProvider: provider, teacher: next }) !== null);
+    for (const g of groups) notes.push(...(await this.s.warnings(g.who, g.rows, { except: ids, online: online && host, provider, credit: people && students ? students.filter((x) => !had.includes(x)) : null })).flat().filter((w) => teacher || people || w.code === 'ZOOM'));
     const stop = await this.s.gate(user, notes, d.confirm);
     if (stop) return stop;
     await this.s.locked(async (tx) => {
@@ -312,7 +321,7 @@ export class PlannerService {
       for (const x of all)
         await this.s.write(tx, x.id, x.updatedAt, {
           title: d.title === undefined ? undefined : d.title || null, description: d.description === undefined ? undefined : d.description || null, room: d.room === undefined ? undefined : d.room || null,
-          online: d.online, teacherId: teacher, kind: people ? this.kind(students) : undefined, changedById: user.id, isPinned: x.timetableEntryId ? true : undefined, confirmedAt: teacher ? new Date() : undefined,
+          online: d.online, meetingProvider: d.meetingProvider, teacherId: teacher, kind: people ? this.kind(students) : undefined, changedById: user.id, isPinned: x.timetableEntryId ? true : undefined, confirmedAt: teacher ? new Date() : undefined,
         });
       if (people) {
         await tx.lessonStudent.deleteMany({ where: { lessonId: { in: ids } } });
@@ -321,11 +330,10 @@ export class PlannerService {
       }
       if (teacher) await this.replaced(tx, user, all, teacher);
     });
+    let zoomWarning: string | null = null;
     if (d.online === false) await this.zoom.release(ids);
-    else {
-      if (d.title !== undefined) await this.zoom.reschedule(ids);
-      if (d.online && !l.online) await this.zoom.prepareLessons([id]);
-    }
+    else if (teacher || platform) zoomWarning = await this.zoom.moved(ids, platform ? user : undefined);
+    else if (d.online && !l.online) zoomWarning = await this.zoom.prepareLessons([id]);
     const r = await this.find(id);
     await this.audit.log({ userId: user.id, action: 'LESSON_EDITED', entity: 'ScheduledLesson', entityId: id, details: { fields: Object.keys(d).filter((k) => k !== 'scope' && k !== 'confirm'), count: ids.length } });
     if (teacher) {
@@ -333,7 +341,7 @@ export class PlannerService {
       const old = l.teacher.user;
       if (old.id !== user.id) await this.notify.notify([old.id], { type: 'LESSON', title: 'نُقلت حصة إلى معلم آخر', body: `${this.s.name(r)} — ${localTime(r.startsAt, schoolTz()).text}`, link: '/teacher/timetable' });
     } else if (people) await this.s.tell(user, r, 'CREATED', 'تغيّر طلاب حصة', (t) => `${this.s.name(r)} — ${t(r.startsAt)}`);
-    return { message: ids.length > 1 ? `حُفظ التعديل على الحصص، وعددها ${ids.length}` : 'حُفظ التعديل', lesson: this.s.view(user, r) };
+    return { message: ids.length > 1 ? `حُفظ التعديل على الحصص، وعددها ${ids.length}` : 'حُفظ التعديل', lesson: this.s.view(user, r), zoomWarning };
   }
 
   /** تغيير المعلم يدوياً يغلق طلب البديل المفتوح، ويبقى في تاريخ الحصة */

@@ -15,6 +15,7 @@
     "demo:reset": "tsx scripts/with-demo-env.ts prisma migrate reset --force --skip-seed && tsx scripts/with-demo-env.ts tsx prisma/seed-base.ts && tsx scripts/with-demo-env.ts tsx prisma/seed-curriculum.ts && tsx scripts/with-demo-env.ts tsx prisma/seed-demo.ts",
     "start:demo": "tsx scripts/with-demo-env.ts nest start --watch",
     "start:zoom-sandbox": "tsx scripts/zoom-sandbox.ts",
+    "start:meetings-sandbox": "tsx scripts/zoom-sandbox.ts --accounts",
     "test": "jest --runInBand",
     "test:e2e": "tsx scripts/with-test-env.ts prisma migrate deploy && tsx scripts/with-test-env.ts jest --runInBand --config test/jest-e2e.json"
   },

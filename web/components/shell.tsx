@@ -119,7 +119,7 @@ const NAV: Record<Role, NavGroup[]> = {
         { href: '/admin/users', label: tx('المستخدمون'), perm: 'users.view' },
         { href: '/admin/permissions', label: tx('الصلاحيات'), perm: 'permissions.manage' },
         { href: '/admin/audit', label: tx('سجل العمليات'), perm: 'audit.view' },
-        { href: '/admin/zoom', label: tx('الحصص المباشرة'), perm: 'zoom.manage' },
+        { href: '/admin/zoom', label: tx('تكاملات الاجتماعات'), perm: 'zoom.manage' },
         { href: '/admin/privacy', label: tx('طلبات الحذف'), perm: 'privacy.manage' },
       ],
     },

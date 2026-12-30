@@ -301,7 +301,9 @@ describe('Lesson scheduling and Zoom management (e2e)', () => {
     await p1.post(`/api/zoom/lessons/${live.id}/join`).expect(400);
   });
 
+  const zoomAlerts = () => prisma.notification.count({ where: { userId: f.admin2.id, type: 'ZOOM' } });
   it('keeps the meeting when the lesson moves, and warns when no host is free', async () => {
+    const before = await zoomAlerts();
     const id = (await prisma.zoomMeeting.findUniqueOrThrow({ where: { lessonId: live.id } })).zoomId;
     await t1.post(`/api/schedule/${live.id}/move`, { date: plus(sun, 1), startTime: '17:00', timezone: TZ }).expect(200);
     const m = await prisma.zoomMeeting.findUniqueOrThrow({ where: { lessonId: live.id } });
@@ -316,7 +318,7 @@ describe('Lesson scheduling and Zoom management (e2e)', () => {
     expect(r.zoomWarning).toContain('مشغولون');
     expect(r.lesson.zoom).toBe('ERROR');
     // من حجز من الإدارة رأى السبب في الرد، فلا إشعار فوقه
-    expect(await prisma.notification.count({ where: { userId: f.admin2.id, type: 'ZOOM' } })).toBe(0);
+    expect(await zoomAlerts()).toBe(before);
     expect((await p2.get(`/api/schedule/${r.lesson.id}`).expect(200)).body).toMatchObject({ zoom: 'PENDING', zoomError: null });
     expect((await admin.get('/api/schedule/conflicts')).body.filter((c: any) => c.kind === 'ZOOM')).toHaveLength(1);
     const st = (await admin.get('/api/zoom').expect(200)).body;
@@ -339,13 +341,18 @@ describe('Lesson scheduling and Zoom management (e2e)', () => {
     token = 'tok3'; oauthOk = false;
     expect((await admin.post(`/api/zoom/lessons/${live.id}/meeting/sync`).expect(503)).body.message).toContain('مفاتيح');
     oauthOk = true; down = true;
+    const had = await zoomAlerts();
     const r = (await add(t1, { online: true, date: plus(sun, 3) }).expect(201)).body;
     expect(r.zoomWarning).toContain('تعذر');
-    expect(await prisma.notification.count({ where: { userId: f.admin2.id, type: 'ZOOM' } })).toBe(1);
+    // عطل مؤقت بعيد عن موعد الحصة: يُعاد وحده بلا إزعاج الإدارة، وتُنبَّه مرة واحدة إن تكرر
+    const alerts = async () => (await zoomAlerts()) - had, later = (m: number) => new Date(Date.now() + m * 60_000);
+    expect(await alerts()).toBe(0);
+    for (const m of [2, 5, 10, 20]) await app.get(ZoomService).maintain(later(m));
+    expect(await alerts()).toBe(1);
     down = false;
     await prisma.scheduleSettings.upsert({ where: { id: 1 }, create: { zoomAheadHours: 336 }, update: { zoomAheadHours: 336 } });
     await prisma.scheduledLesson.updateMany({ where: { id: r.lesson.id }, data: { startsAt: new Date(Date.now() + 86_400_000), endsAt: new Date(Date.now() + 86_400_000 + 45 * 60_000) } });
-    await app.get(ZoomService).maintain();
+    await app.get(ZoomService).maintain(later(70));
     expect(await prisma.scheduledLesson.findUniqueOrThrow({ where: { id: r.lesson.id }, include: { zoom: true } })).toMatchObject({ zoomError: null, zoom: { status: 'CREATED' } });
   });
 

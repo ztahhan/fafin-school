@@ -16,7 +16,7 @@ describe('Meeting accounts: Google Meet and Zoom over OAuth (e2e)', () => {
   let admin: C, t1: C, t2: C, p1: C;
   const saved = { ...process.env };
   const calls: { method: string; url: string; body: Record<string, unknown>; auth: string }[] = [];
-  let next = 90000000001, refreshes = 0, revoked = false, googleScope = 'openid https://www.googleapis.com/auth/meetings.space.created', noList = false, down = false;
+  let next = 90000000001, refreshes = 0, revoked = false, googleScope = 'openid https://www.googleapis.com/auth/calendar.events.owned', noList = false, down = false;
   const live = new Set<string>();
   const START = Date.now() - 3 * 3600_000;
 
@@ -43,7 +43,8 @@ describe('Meeting accounts: Google Meet and Zoom over OAuth (e2e)', () => {
         if (down) return send(500);
         if (url === '/userinfo') return send(200, { sub: who, email: `${who}@gmail.test`, name: who });
         if (url === '/users/me') return send(200, { id: who, email: `${who}@zoom.test`, type: who.startsWith('pro') ? 2 : 1 });
-        if (url === '/spaces') { const id = `s${next++}`; return setTimeout(() => send(200, { name: `spaces/${id}`, meetingUri: `https://meet.google.com/${id}` }), 20); }
+        if (url.startsWith('/calendars/primary/events?')) { const id = `s${next++}`; return setTimeout(() => send(200, { id: JSON.parse(b).id, status: 'confirmed', hangoutLink: `https://meet.google.com/${id}`, conferenceData: { conferenceId: id } }), 20); }
+        if (url.startsWith('/calendars/')) return req.method === 'DELETE' ? send(204) : send(200, { status: 'confirmed' });
         if (url === '/users/me/meetings') { const id = next++; return setTimeout(() => send(201, { id, join_url: `https://zoom.us/j/${id}`, password: '1234' }), 20); }
         if (url.startsWith('/meetings/')) return req.method === 'GET' ? send(200, { start_url: `https://zoom.us/s${url.slice(9)}` }) : send(204);
         if (url.startsWith('/past_meetings/')) return noList ? send(400, { message: 'Only available for Paid account' }) : send(200, { participants: [{ id: 'z1', name: 'طالب1 أب اختبار', join_time: new Date(START).toISOString(), leave_time: new Date(START + 40 * 60_000).toISOString() }] });
@@ -56,7 +57,7 @@ describe('Meeting accounts: Google Meet and Zoom over OAuth (e2e)', () => {
     await new Promise<void>((r) => fake.listen(0, '127.0.0.1', r));
     const base = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
     for (const k of ['ZOOM_ACCOUNT_ID', 'ZOOM_CLIENT_ID', 'ZOOM_CLIENT_SECRET']) delete process.env[k];
-    Object.assign(process.env, { PUBLIC_URL: 'https://harf.test', GOOGLE_OAUTH_CLIENT_ID: 'gid', GOOGLE_OAUTH_CLIENT_SECRET: 'gsecret', ZOOM_OAUTH_CLIENT_ID: 'zid', ZOOM_OAUTH_CLIENT_SECRET: 'zsecret', GOOGLE_TOKEN_URL: `${base}/gtoken`, GOOGLE_REVOKE_URL: `${base}/revoke`, GOOGLE_USERINFO_URL: `${base}/userinfo`, MEET_API_URL: base, ZOOM_USER_TOKEN_URL: `${base}/ztoken`, ZOOM_USER_REVOKE_URL: `${base}/revoke`, ZOOM_API_URL: base });
+    Object.assign(process.env, { PUBLIC_URL: 'https://harf.test', GOOGLE_OAUTH_CLIENT_ID: 'gid', GOOGLE_OAUTH_CLIENT_SECRET: 'gsecret', ZOOM_OAUTH_CLIENT_ID: 'zid', ZOOM_OAUTH_CLIENT_SECRET: 'zsecret', GOOGLE_TOKEN_URL: `${base}/gtoken`, GOOGLE_REVOKE_URL: `${base}/revoke`, GOOGLE_USERINFO_URL: `${base}/userinfo`, MEET_API_URL: base, GOOGLE_CALENDAR_URL: base, ZOOM_USER_TOKEN_URL: `${base}/ztoken`, ZOOM_USER_REVOKE_URL: `${base}/revoke`, ZOOM_API_URL: base });
     await resetDb();
     app = await createApp();
     f = await createFixtures(prisma);
@@ -75,7 +76,7 @@ describe('Meeting accounts: Google Meet and Zoom over OAuth (e2e)', () => {
   };
   let period = 1;
   const lesson = (ss: { id: string; sectionId: string }, teacherId: string, inMinutes: number, long = 45) =>
-    prisma.scheduledLesson.create({ data: { yearId: f.year.id, sectionId: ss.sectionId, sectionSubjectId: ss.id, teacherId, date: new Date(todayIso()), periodNo: period++, startsAt: new Date(Date.now() + inMinutes * 60_000), endsAt: new Date(Date.now() + (inMinutes + long) * 60_000) } });
+    prisma.scheduledLesson.create({ data: { yearId: f.year.id, sectionId: ss.sectionId, sectionSubjectId: ss.id, teacherId, date: new Date(todayIso()), periodNo: period++, confirmedAt: new Date(), startsAt: new Date(Date.now() + inMinutes * 60_000), endsAt: new Date(Date.now() + (inMinutes + long) * 60_000) } });
   const join = (c: C, id: string) => c.post(`/api/zoom/lessons/${id}/join`);
   let zoomA: string;
 
@@ -91,7 +92,7 @@ describe('Meeting accounts: Google Meet and Zoom over OAuth (e2e)', () => {
     await t1.post('/api/meetings/callback', { code: 'bad', state }).expect(400);
     googleScope = 'openid';
     expect((await t1.post('/api/meetings/callback', { code: 'nour', state }).expect(400)).body.message).toContain('صلاحية');
-    googleScope = 'openid https://www.googleapis.com/auth/meetings.space.created';
+    googleScope = 'openid https://www.googleapis.com/auth/calendar.events.owned';
     const r = await back().expect(200);
     const row = await prisma.meetingAccount.findUniqueOrThrow({ where: { id: r.body.account.id } });
     expect(row.accessToken).toMatch(/^v1\./);
@@ -109,7 +110,12 @@ describe('Meeting accounts: Google Meet and Zoom over OAuth (e2e)', () => {
     expect(a.body.url).toMatch(/^https:\/\/meet\.google\.com\//);
     expect(b.body.url).toBe(a.body.url);
     expect(await prisma.lessonMeeting.count({ where: { lessonId: l.id } })).toBe(1);
-    expect(calls.find((c) => c.url === '/spaces')!.body).toMatchObject({ config: { accessType: 'TRUSTED' } });
+    const sent = calls.find((c) => c.url.startsWith('/calendars/'))!;
+    expect(sent.url).toBe('/calendars/primary/events?conferenceDataVersion=1&sendUpdates=none');
+    expect(sent.body).toMatchObject({ visibility: 'private', conferenceData: { createRequest: { conferenceSolutionKey: { type: 'hangoutsMeet' } } } });
+    // لا اسم طفل ولا بريد أحد عند المزوّد
+    expect(sent.body.attendees).toBeUndefined();
+    expect(JSON.stringify(sent.body)).not.toMatch(/طالب|@/);
     const m = (await t1.get(`/api/zoom/lessons/${l.id}/meeting`).expect(200)).body;
     expect(m).toMatchObject({ provider: 'GOOGLE', meeting: { status: 'CREATED' } });
   });
@@ -161,6 +167,7 @@ describe('Meeting accounts: Google Meet and Zoom over OAuth (e2e)', () => {
     revoked = false;
     expect((await prisma.meetingAccount.findUniqueOrThrow({ where: { id: zoomA } })).status).toBe('EXPIRED');
     expect(await prisma.notification.count({ where: { title: 'انتهى ربط حساب اجتماعات', userId: f.admin2.id } })).toBe(1);
+    await prisma.scheduledLesson.deleteMany({ where: { startsAt: { gt: new Date(Date.now() + 290 * 60_000) } } });
     const l = await lesson(f.ssBMath, f.teacher2.id, 300, 40);
     await admin.post(`/api/zoom/lessons/${l.id}/meeting`, {}).expect(409);
     expect((await prisma.scheduledLesson.findUniqueOrThrow({ where: { id: l.id } })).zoomError).toBeTruthy();
@@ -190,7 +197,9 @@ describe('Meeting accounts: Google Meet and Zoom over OAuth (e2e)', () => {
   });
 
   it('suggests attendance from the provider and never records it alone', async () => {
+    // قائمة الحضور في Google تحتاج إلى صلاحية أوسع لا نطلبها، وتُقرأ فقط إن كانت ممنوحة
     const g = (await prisma.meetingAccount.findFirstOrThrow({ where: { provider: 'GOOGLE' } })).id;
+    await prisma.meetingAccount.update({ where: { id: g }, data: { scope: 'https://www.googleapis.com/auth/meetings.space.readonly' } });
     const past = async (accountId: string, provider: string) => { const l = await lesson(f.ssAMath, f.teacher1.id, -180); await prisma.lessonMeeting.create({ data: { lessonId: l.id, accountId, provider, externalId: provider === 'GOOGLE' ? 'spaces/x' : '900', joinUrl: 'x', startsAt: l.startsAt, endsAt: l.endsAt } }); return l; };
     const a = await past(g, 'GOOGLE'), b = await past(zoomA, 'ZOOM');
     expect(await app.get(MeetingsService).collect()).toBe(2);

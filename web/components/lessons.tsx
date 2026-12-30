@@ -14,7 +14,7 @@ export interface Lesson {
   id: string; date: string; periodNo: number; startsAt: string; endsAt: string; room: string | null; status: 'SCHEDULED' | 'CANCELLED'; reason: string | null;
   movedFrom: { date: string; periodNo: number } | null; extra: boolean; subject: string;
   section: { id: string; name: string; gradeLevel: { name: string } }; teacher: { id: string; fullName: string }; canManage: boolean; live: boolean;
-  isTrial: boolean; makeupForId: string | null; meetingProvider: string;
+  isTrial: boolean; makeupForId: string | null; meetingProvider: string; platform: string | null; syncState: string | null;
   title: string | null; kind: 'CLASS' | 'GROUP' | 'INDIVIDUAL'; online: boolean; state: LessonState; stage: string; durationMinutes: number; seriesId: string | null; previousStartsAt: string | null;
   freeTime: boolean; students: { id: string; fullName: string }[]; attendance: { present: number; late: number; absent: number; excused: number; leftEarly: number; review: number } | null; childAttendance: string | null;
   zoom: 'OFF' | 'PENDING' | 'ERROR' | 'CREATED' | 'STARTED' | 'ENDED'; zoomError: string | null; joinOpensAt: string; joinClosesAt: string;

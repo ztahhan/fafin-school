@@ -636,6 +636,9 @@ model ScheduledLesson {
   reports          LessonReport[]
   creditUses       LessonCreditUse[]
   meeting          LessonMeeting?
+  /// منصة هذه الحصة: ZOOM أو GOOGLE. فارغ: المنصة الافتراضية للمعلم ثم للمنصة
+  meetingProvider  String?
+  meetingSync      MeetingSync?
   /// حصة تجريبية مجانية: لا تُحسب من الرصيد
   isTrial          Boolean             @default(false)
   /// تعويض عن حصة ملغاة
@@ -2371,6 +2374,7 @@ model ZoomEvent {
 /// اجتماع حُذفت حصته ولم يُحذف من زوم بعد. تعيد المهام الدورية المحاولة
 model ZoomCleanup {
   zoomId    String   @id
+  lessonId  String?
   createdAt DateTime @default(now())
 }
 
@@ -2966,7 +2970,7 @@ model ProfitPayment {
 // ============================================================================ حسابات الاجتماعات
 /// حساب Google أو Zoom ربطه صاحبه بـ OAuth. الرموز مشفّرة ولا تُعاد في أي رد
 model MeetingAccount {
-  id           String          @id @default(uuid())
+  id           String           @id @default(uuid())
   /// GOOGLE أو ZOOM
   provider     String
   externalId   String
@@ -2977,45 +2981,57 @@ model MeetingAccount {
   expiresAt    DateTime?
   scope        String?
   /// CONNECTED أو EXPIRED
-  status       String          @default("CONNECTED")
+  status       String           @default("CONNECTED")
   lastError    String?
   /// نوع الحساب عند المزوّد كما أعاده، مثل BASIC أو LICENSED
   planType     String?
   /// أقصى مدة للاجتماع بالدقائق. فارغ: بلا حد
   maxMinutes   Int?
   /// أقل فاصل بين اجتماعين على الحساب نفسه
-  breakMinutes Int             @default(5)
-  isActive     Boolean         @default(true)
+  breakMinutes Int              @default(5)
+  isActive     Boolean          @default(true)
   connectedBy  String?
   checkedAt    DateTime?
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  /// آخر عملية نجحت على اجتماع في هذا الحساب
+  lastSyncAt   DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
   teachers     Teacher[]
   meetings     LessonMeeting[]
+  cleanups     MeetingCleanup[]
 
   @@unique([provider, externalId])
 }
 
 /// اجتماع حصة على حساب مربوط. اجتماعات زوم المركزي تبقى في ZoomMeeting
 model LessonMeeting {
-  id         String          @id @default(uuid())
-  lessonId   String          @unique
-  lesson     ScheduledLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  accountId  String
-  account    MeetingAccount  @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  provider   String
-  externalId String
-  joinUrl    String
-  password   String?
-  startsAt   DateTime
-  endsAt     DateTime
+  id          String          @id @default(uuid())
+  lessonId    String          @unique
+  lesson      ScheduledLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  accountId   String
+  account     MeetingAccount  @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  provider    String
+  /// رقم اجتماع Zoom، أو رمز غرفة Google Meet
+  externalId  String
+  uuid        String?
+  /// حدث تقويم Google وتقويمه
+  eventId     String?
+  calendarId  String?
+  joinUrl     String
+  password    String?
+  startsAt    DateTime
+  endsAt      DateTime
+  /// ما أعاده المزوّد من حالة وإعدادات، بلا مفاتيح
+  metadata    Json?
+  /// زمن آخر حدث من المزوّد
+  lastEventAt DateTime?
   /// CREATED أو STARTED أو ENDED
-  status     String          @default("CREATED")
+  status      String          @default("CREATED")
   /// من حضر كما أعاده المزوّد، إن أتاحه: [{name, joinedAt, leftAt}]
-  attendance Json?
-  syncedAt   DateTime?
-  createdAt  DateTime        @default(now())
-  updatedAt  DateTime        @updatedAt
+  attendance  Json?
+  syncedAt    DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
 
   @@index([accountId, startsAt])
 }
@@ -3104,4 +3120,82 @@ model LibraryChannel {
   lastError   String?
   /// الفيديو الجديد يظهر مباشرة. وإلا يصل مسودة تراجعها الإدارة
   autoPublish Boolean   @default(false)
+}
+
+/// حال مزامنة اجتماع كل حصة مع مزوّدها: ما نجح، وما فشل، ومتى تُعاد المحاولة
+model MeetingSync {
+  lessonId       String          @id
+  lesson         ScheduledLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  /// GOOGLE أو ZOOM أو CENTRAL
+  provider       String
+  /// PENDING أو PROCESSING أو SYNCED أو FAILED أو CANCELLED
+  state          String          @default("PENDING")
+  /// CREATE أو UPDATE أو CANCEL
+  operation      String          @default("CREATE")
+  accountId      String?
+  /// يُحفظ قبل طلب المزوّد، فتكرار الطلب بعد انقطاع لا ينشئ اجتماعاً ثانياً
+  idempotencyKey String?         @unique
+  attempts       Int             @default(0)
+  /// فشل لا تصلحه إعادة المحاولة وحدها
+  permanent      Boolean         @default(false)
+  nextAttemptAt  DateTime?
+  lastError      String?
+  lastSyncAt     DateTime?
+  /// نُبّهت الإدارة إلى هذا الفشل
+  alertedAt      DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([state, nextAttemptAt])
+}
+
+/// سجل عمليات المزامنة وأخطائها
+model MeetingSyncLog {
+  id        String   @id @default(uuid())
+  lessonId  String?
+  accountId String?
+  provider  String
+  /// CREATE أو UPDATE أو CANCEL أو CHECK
+  action    String
+  ok        Boolean
+  message   String?
+  attempt   Int      @default(1)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([lessonId, createdAt])
+}
+
+/// اجتماع حُذف من المنصة وينتظر حذفه عند المزوّد
+model MeetingCleanup {
+  id            String         @id @default(uuid())
+  accountId     String
+  account       MeetingAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  lessonId      String?
+  provider      String
+  externalId    String
+  eventId       String?
+  calendarId    String?
+  attempts      Int            @default(0)
+  nextAttemptAt DateTime?
+  lastError     String?
+  createdAt     DateTime       @default(now())
+
+  @@unique([accountId, externalId])
+}
+
+model MeetingSettings {
+  id              Int      @id @default(1)
+  zoomEnabled     Boolean  @default(true)
+  googleEnabled   Boolean  @default(true)
+  /// منصة المعلم الذي لم يختر
+  defaultProvider String   @default("ZOOM")
+  autoCreate      Boolean  @default(true)
+  autoReschedule  Boolean  @default(true)
+  autoCancel      Boolean  @default(true)
+  autoNotify      Boolean  @default(true)
+  waitingRoom     Boolean  @default(true)
+  passcode        Boolean  @default(true)
+  muteOnEntry     Boolean  @default(true)
+  updatedAt       DateTime @updatedAt
 }

@@ -8,21 +8,33 @@ import { fmtDateTime } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useAction } from '@/components/learning/action';
 import { MeetingAccounts } from '@/components/meetings';
-import { Badge, Button, Card, DataState, Input, PageHeader } from '@/components/ui';
+import { MeetingList, MeetingLog, MeetingSettings } from '@/components/meeting-admin';
+import { Badge, Button, Card, DataState, Input, PageHeader, Tabs } from '@/components/ui';
 
 interface Host { id: string; email: string; isActive: boolean; usable: boolean; busyNow: boolean; upcoming: number; conflicts: number; licenseType: number | null; checkedAt: string | null; checkError: string | null; _count: { meetings: number } }
 interface Status { enabled: boolean; webhook: boolean; upcoming: number; failed: number; peak: number; hosts: Host[] }
 const state = (h: Host): { label: string; color: 'green' | 'gray' | 'red' | 'amber' | 'purple' } =>
   !h.isActive ? { label: tx('متوقف'), color: 'gray' } : h.licenseType === null ? { label: tx('لم تُفحص الرخصة'), color: 'amber' } : !h.usable ? { label: tx('بلا رخصة'), color: 'red' } : h.busyNow ? { label: tx('في حصة الآن'), color: 'purple' } : { label: tx('مرخّص ومتاح'), color: 'green' };
-export default function ZoomPage() {
+/** حسابات Google Meet و Zoom، ومزامنة الاجتماعات مع الحصص */
+export default function MeetingIntegrations() {
+  const p = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search), [tab, setTab] = useState(p?.get('tab') ?? 'accounts');
+  return (
+    <div>
+      <PageHeader title={tx('تكاملات الاجتماعات')} subtitle={tx('يُنشأ رابط الحصة في Zoom أو Google Meet، ويتغيّر ويُلغى معها تلقائياً')} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'accounts', label: tx('الحسابات') }, { value: 'meetings', label: tx('الاجتماعات') }, { value: 'log', label: tx('سجل المزامنة') }, { value: 'teachers', label: tx('المعلمون') }, { value: 'settings', label: tx('الإعدادات') }, { value: 'central', label: tx('Zoom المركزي') }]} />
+      <div className="mt-5">{tab === 'meetings' ? <MeetingList first={p?.get('state') ?? undefined} /> : tab === 'log' ? <MeetingLog /> : tab === 'settings' ? <MeetingSettings /> : tab === 'central' ? <Central /> : <MeetingAccounts part={tab === 'teachers' ? 'teachers' : 'accounts'} />}</div>
+    </div>
+  );
+}
+
+/** زوم المركزي: حساب مدفوع واحد بمضيفين مرخّصين */
+function Central() {
   const a = useAction();
   const q = useApi<Status>('/zoom');
   const [email, setEmail] = useState('');
   return (
     <div className="max-w-5xl">
-      <PageHeader title={tx('الحصص المباشرة')} subtitle={tx('Google Meet وZoom: لكل معلم مزوّده، وتتغيّر بلا تعديل في المنصة')} />
-      <div className="mb-6"><MeetingAccounts /></div>
-      <h2 className="mb-3 text-lg font-bold text-slate-700">{tx('Zoom المركزي للمنصة')}</h2>
+      <p className="mb-4 text-sm text-slate-600">{tx('اختياري: حساب Zoom مدفوع واحد للمنصة، يوزّع الحصص على مضيفيه المرخّصين. إن فُعّل صار هو Zoom لكل معلم لم يربط حسابه.')}</p>
       <DataState {...q}>
         {(d) => (
           <div className="space-y-5">
@@ -33,7 +45,7 @@ export default function ZoomPage() {
             </Card>
             {d.enabled && !d.webhook && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{tx('لم يُضف ZOOM_WEBHOOK_SECRET، فلن تعرف المنصة متى بدأ الاجتماع أو انتهى. الدخول يعمل دونه.')}</p>}
             {d.enabled && d.failed > 0 && <p className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">{tx('حصص قادمة لم يُنشأ اجتماعها: {0}.', d.failed)} <Link className="font-medium underline" href="/admin/timetable?view=conflicts">{tx('عرضها')}</Link></p>}
-            {d.peak > d.hosts.filter((h) => h.usable).length && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{tx('في الأسبوع القادم {0} من الحصص المباشرة في وقت واحد، والمضيفون المتاحون {1}. أضف مضيفاً مرخّصاً أو غيّر موعد بعضها.', d.peak, d.hosts.filter((h) => h.usable).length)}</p>}
+            {d.enabled && d.peak > d.hosts.filter((h) => h.usable).length && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{tx('في الأسبوع القادم {0} من الحصص المباشرة في وقت واحد، والمضيفون المتاحون {1}. أضف مضيفاً مرخّصاً أو غيّر موعد بعضها.', d.peak, d.hosts.filter((h) => h.usable).length)}</p>}
             <Card title={tx('الحسابات المضيفة')}>
               <p className="mb-3 text-sm text-slate-600">{tx('كل حساب مرخّص في Zoom يستضيف حصة واحدة في الوقت نفسه. أضف عدداً يكفي حصصك المتزامنة.')}</p>
               <form className="mb-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); a.run(() => api.post('/zoom/hosts', { email }), tx('أُضيف الحساب'), () => { setEmail(''); q.reload(); }); }}><Input type="email" dir="ltr" required aria-label={tx('بريد الحساب المضيف')} placeholder="host@example.com" value={email} onChange={(e) => setEmail(e.target.value)} /><Button type="submit">{tx('إضافة')}</Button></form>

@@ -32,6 +32,8 @@ export class ZoomController {
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post('zoom/lessons/:id/join') @HttpCode(200) @RequirePermissions('timetable.view') join(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.join(u, id); }
+  /** رابط الدخول للنسخ، لمن له حق في الحصة فقط */
+  @Get('zoom/lessons/:id/link') @RequirePermissions('timetable.view') link(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.link(u, id); }
   @Get('zoom/lessons/:id/meeting') @RequirePermissions('lessons.manage') meeting(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.meeting(u, id); }
   @Post('zoom/lessons/:id/meeting') @HttpCode(200) @RequirePermissions('lessons.manage') setMeeting(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: MeetingDto) { return this.s.setMeeting(u, id, d.hostId); }
   @Post('zoom/lessons/:id/meeting/sync') @HttpCode(200) @RequirePermissions('lessons.manage') sync(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.sync(u, id); }

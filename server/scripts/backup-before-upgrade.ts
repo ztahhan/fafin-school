@@ -6,7 +6,7 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 
-export const UPGRADE = '20270111090000_plan_period', BACKUP = 'backup_before_plan_period';
+export const UPGRADE = '20270112090000_meeting_sync', BACKUP = 'backup_before_meeting_sync';
 const MAX_BYTES = 220 * 1024 * 1024; // نسخ قاعدة أكبر قد يملأ سعة الاستضافة
 
 async function main() {
