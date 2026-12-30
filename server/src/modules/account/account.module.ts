@@ -13,6 +13,8 @@ import { MailService } from '../../core/mail.service';
 import { NotifyService } from '../../core/notify.service';
 import { CurrentUser, Public, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
+import { MeetingsService } from '../meetings/meetings.service';
+import { MeetingSwitch } from '../meetings/meetings.module';
 import { validatePasswordStrength } from '../auth/auth.module';
 
 const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
@@ -57,7 +59,7 @@ class DeletionQuery {
 
 @Injectable()
 export class AccountService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private mail: MailService, private notify: NotifyService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private mail: MailService, private notify: NotifyService, private meetings: MeetingsService, private moved: MeetingSwitch) {}
 
   // ------------------------------------------------------------ كلمة المرور والبريد
   private async link(user: { id: string; fullName: string }, email: string, purpose: 'RESET' | 'VERIFY', lang: 'ar' | 'en') {
@@ -232,6 +234,7 @@ export class AccountService {
     if (d.confirm !== r.user.username) throw new BadRequestException('اكتب اسم المستخدم كما هو للتأكيد');
     const kids = (r.user.guardian?.students ?? []).filter((s) => s.student._count.guardians === 1).map((s) => s.student);
     const gone = `deleted-${r.userId.slice(0, 8)}`, passwordHash = await bcrypt.hash(randomBytes(32).toString('base64url'), 10);
+    const lessons = r.user.teacher ? await this.meetings.erase(admin, r.userId) : [];
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: r.userId }, data: { username: gone, fullName: 'حساب محذوف', phone: null, email: null, emailVerifiedAt: null, marketingConsentAt: null, isActive: false, pendingInvite: false, closedAt: new Date(), passwordHash, tokenVersion: { increment: 1 } } });
       await tx.notification.deleteMany({ where: { userId: r.userId } });
@@ -259,6 +262,8 @@ export class AccountService {
       await tx.deletionRequest.update({ where: { id }, data: { status: 'DONE', reason: null, note: d.note || null, handledById: admin.id, handledAt: new Date() } });
       await this.audit.log({ userId: admin.id, action: 'ACCOUNT_ERASED', entity: 'User', entityId: r.userId, details: { children: kids.length } }, tx);
     });
+    // حصصه القادمة تنتقل إلى حساب المنصة
+    await this.moved.after([], lessons);
     return { message: 'حُذفت البيانات الشخصية وأُغلق الحساب' };
   }
 }

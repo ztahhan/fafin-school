@@ -38,6 +38,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/harf/logo-white.svg" alt={t('منصة حرف التعليمية')} width={640} height={366} className="h-20 w-auto" />
             <p className="mt-4 text-slate-300">{lang === 'ar' && s?.slogan ? s.slogan : t('حرف... لكل طفل موهبة تستحق أن تنمو')}</p>
+            {lang === 'ar' && <p lang="en" className="mt-2 text-sm text-slate-300">Harf Learning Platform</p>}
             {social.length > 0 && (
               <div className="mt-5 flex gap-3">
                 {social.map((x) => (

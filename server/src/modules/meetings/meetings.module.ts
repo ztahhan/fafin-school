@@ -90,5 +90,5 @@ export class MeetingsController {
 }
 
 @Global()
-@Module({ imports: [MeetingsCoreModule], controllers: [MeetingsController], providers: [MeetingSwitch] })
+@Module({ imports: [MeetingsCoreModule], controllers: [MeetingsController], providers: [MeetingSwitch], exports: [MeetingSwitch] })
 export class MeetingsModule {}

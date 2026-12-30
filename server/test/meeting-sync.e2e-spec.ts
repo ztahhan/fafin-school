@@ -5,7 +5,7 @@ import request from 'supertest';
 import { startMeetingFake } from '../scripts/meeting-fake';
 import { backoff } from '../src/modules/meetings/sync.service';
 import { ZoomService } from '../src/modules/zoom/zoom.service';
-import { client, createApp, createFixtures, Fixtures, login } from './helpers';
+import { client, createApp, createFixtures, Fixtures, login, PASSWORD } from './helpers';
 import { resetDb } from './reset-db';
 
 /** دورة حياة الاجتماع مع الحصة على خادم محلي يقلد Google Calendar و Zoom. لا يثبت أن الحسابات الحقيقية تعمل */
@@ -364,5 +364,32 @@ describe('Meetings follow their lessons: Zoom and Google Meet (e2e)', () => {
     expect((await meeting(l))!.externalId).not.toBe(m.externalId);
     await hook({ event: 'app_deauthorized', event_ts: at, payload: { account_id: 'a', user_id: 'pro-second' } }).expect(200);
     expect(await prisma.meetingAccount.findFirstOrThrow({ where: { externalId: 'pro-second' } })).toMatchObject({ status: 'EXPIRED', accessToken: null, refreshToken: null });
+  });
+
+  it('deletes a meeting that was opened and closed before its lesson time', async () => {
+    await connect(admin, 'ZOOM', 'pro-office');
+    const l = (await add({ meetingProvider: 'ZOOM', date: day(18) })).lesson.id, m = (await meeting(l))!;
+    await prisma.lessonMeeting.update({ where: { id: m.id }, data: { status: 'ENDED' } });
+    expect(fake.meetings.has(m.externalId)).toBe(true);
+    await cancel(l);
+    expect(fake.meetings.has(m.externalId)).toBe(false);
+    expect(await meeting(l)).toBeNull();
+    expect(await sync(l)).toMatchObject({ state: 'CANCELLED' });
+  });
+
+  it('erases the linked account of a teacher who asks for deletion', async () => {
+    const mine = await connect(t1, 'GOOGLE', 'nour'), was = await prisma.meetingAccount.findUniqueOrThrow({ where: { id: mine } });
+    const l = (await add({ meetingProvider: 'GOOGLE', date: day(19) })).lesson.id, m = (await meeting(l))!;
+    expect(m.accountId).toBe(mine);
+    const id = (await t1.post('/api/account/deletion', { password: PASSWORD }).expect(201)).body.id;
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: f.teacher1.userId } });
+    await admin.patch(`/api/privacy/deletions/${id}`, { status: 'DONE', confirm: user.username }).expect(200);
+    const a = await prisma.meetingAccount.findUniqueOrThrow({ where: { id: mine } });
+    expect(a).toMatchObject({ email: 'محذوف', name: null, accessToken: null, refreshToken: null, connectedBy: null, isActive: false });
+    expect(a.externalId).not.toBe(was.externalId);
+    expect(fake.events.get(m.eventId!)!.status).toBe('cancelled');
+    // الحصة باقية وتنتقل إلى حساب المنصة
+    expect((await meeting(l))?.accountId).not.toBe(mine);
+    expect(JSON.stringify(await prisma.auditLog.findMany({ where: { entity: 'MeetingAccount' } }))).not.toContain(was.email);
   });
 });

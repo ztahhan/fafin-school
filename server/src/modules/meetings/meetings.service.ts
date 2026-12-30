@@ -133,7 +133,7 @@ export class MeetingsService implements OnModuleInit {
     const fresh = { email: who.email, name: who.name, planType: who.planType, accessToken: seal(tokens.accessToken), refreshToken: seal(tokens.refreshToken), expiresAt: tokens.expiresAt, scope: tokens.scope, status: 'CONNECTED', lastError: null, isActive: true, connectedBy: user.id, checkedAt: new Date() };
     const a = await this.prisma.meetingAccount.upsert({ where: key, update: fresh, create: { ...fresh, provider: s.p, externalId: who.externalId, maxMinutes: who.maxMinutes } });
     if (user.role === 'TEACHER') await this.prisma.teacher.update({ where: { id: user.teacherId! }, data: { meetingProvider: s.p, meetingAccountId: a.id } });
-    await this.audit.log({ userId: user.id, action: 'MEETING_ACCOUNT_CONNECTED', entity: 'MeetingAccount', entityId: a.id, details: { provider: s.p, email: a.email } });
+    await this.audit.log({ userId: user.id, action: 'MEETING_ACCOUNT_CONNECTED', entity: 'MeetingAccount', entityId: a.id, details: { provider: s.p } });
     await this.sync.log({ accountId: a.id, provider: s.p, action: 'CONNECT', ok: true });
     // ما فشل قبل الربط يُعاد الآن، لا بعد انتهاء مهلته
     await this.prisma.meetingSync.updateMany({ where: { provider: s.p, state: 'FAILED' }, data: { nextAttemptAt: null } });
@@ -250,10 +250,20 @@ export class MeetingsService implements OnModuleInit {
       this.prisma.meetingAccount.update({ where: { id }, data: { accessToken: null, refreshToken: null, status: 'EXPIRED', isActive: false, lastError: 'فُصل الحساب' } }),
     ]);
     if (t) await provider(a.provider).revoke(t).catch((e) => this.logger.warn((e as Error).message));
-    await this.audit.log({ userId: user.id, action: 'MEETING_ACCOUNT_REMOVED', entity: 'MeetingAccount', entityId: id, details: { provider: a.provider, email: a.email } });
+    await this.audit.log({ userId: user.id, action: 'MEETING_ACCOUNT_REMOVED', entity: 'MeetingAccount', entityId: id, details: { provider: a.provider } });
     await this.load();
     await this.sync.log({ accountId: id, provider: a.provider as Provider, action: 'DISCONNECT', ok: true });
     return { message: 'فُصل الحساب', teacherIds: a.teachers.map((x) => x.id), lessonIds: lessons };
+  }
+
+  /** محو حساب معلم: تُفصل حسابات اجتماعاته ويُمحى بريدها واسمها. السجل يبقى بلا هوية */
+  async erase(admin: AuthUser, userId: string): Promise<string[]> {
+    const lessons: string[] = [];
+    for (const a of await this.prisma.meetingAccount.findMany({ where: { connectedBy: userId } })) {
+      lessons.push(...(await this.disconnect(admin, a.id)).lessonIds);
+      await this.prisma.meetingAccount.update({ where: { id: a.id }, data: { externalId: `erased:${a.id}`, email: 'محذوف', name: null, connectedBy: null } });
+    }
+    return lessons;
   }
 
   /** مزوّد اجتماعات المعلم */
@@ -393,7 +403,8 @@ export class MeetingsService implements OnModuleInit {
 
   /** فشل المزوّد لا يوقف إلغاء الحصة أو تعديلها: الحذف محفوظ ويُعاد */
   async release(lessonIds: string[]) {
-    for (const m of await this.prisma.lessonMeeting.findMany({ where: { lessonId: { in: lessonIds }, status: { not: 'ENDED' } } })) {
+    // اجتماع فُتح وأُنهي قبل موعد حصته ما زال قائماً عند المزوّد
+    for (const m of await this.prisma.lessonMeeting.findMany({ where: { lessonId: { in: lessonIds }, OR: [{ status: { not: 'ENDED' } }, { endsAt: { gt: new Date() } }] } })) {
       const where = { accountId_externalId: { accountId: m.accountId, externalId: m.externalId } }, data = { accountId: m.accountId, lessonId: m.lessonId, provider: m.provider, externalId: m.externalId, eventId: m.eventId, calendarId: m.calendarId };
       const [c] = await this.prisma.$transaction([this.prisma.meetingCleanup.upsert({ where, create: data, update: {} }), this.prisma.lessonMeeting.deleteMany({ where: { id: m.id } })]);
       const left = await this.clean(c);

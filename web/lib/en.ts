@@ -1524,6 +1524,8 @@ export const EN: Record<string, string> = {
   "لا. تربط الإدارة أبناءك كلهم بحساب واحد، وتنتقل بينهم من داخله.": "No. The administration links all your children to one account, and you switch between them inside it.",
   "من يستطيع رؤية علامات طفلي؟": "Who can see my child's marks?",
   "أنت ومعلمو طفلك والإدارة. حساب أي ولي أمر آخر لا يعرض إلا أبناءه.": "You, your child's teachers and the administration. Any other parent's account shows only their own children.",
+  "أنا معلم في المنصة، لماذا أربط حساب Google؟": "I teach on the platform. Why link a Google account?",
+  "لتُنشأ روابط Google Meet لحصصك وتتغير مع مواعيدها تلقائياً. تضيف المنصة أحداث حصصك إلى تقويمك وتعدّلها وتحذفها، ولا تقرأ أحداثك الأخرى. الربط اختياري، وتستطيع فصله متى شئت.": "So that Google Meet links for your lessons are created, and follow any time change, automatically. The platform adds, updates and deletes the events of your lessons on your calendar and does not read your other events. Linking is optional and you can unlink at any time.",
   "نسيت كلمة المرور، ماذا أفعل؟": "I forgot my password. What do I do?",
   "تواصل مع الإدارة لتعطيك كلمة مرور جديدة، وستختار غيرها عند أول دخول.": "Contact the administration for a new password. You will choose your own the first time you sign in.",
   "نقطة واحدة تغيّر الحرف": "One dot changes the letter",
