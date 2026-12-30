@@ -4819,6 +4819,8 @@ export const SERVER: Record<string, string> = {
   "إدارة الصلاحيات": "Manage permissions",
   "إعدادات المنصة والسنوات": "Platform and year settings",
   "عرض سجل العمليات": "View activity log",
+  "حذف السجلات نهائياً (مع صلاحية القسم نفسه)": "Delete records for good (with the section's own permission)",
+  "الحذف غير مسموح لحسابك": "Your account is not allowed to delete",
   "سوريا، حلب": "Aleppo, Syria",
   "رومانيا، تيميشوارا": "Timișoara, Romania",
   "السويد، يوتبوري": "Gothenburg, Sweden",

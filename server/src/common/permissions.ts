@@ -72,6 +72,7 @@ export const PERMISSIONS = {
   'permissions.manage': { group: 'النظام', label: 'إدارة الصلاحيات' },
   'settings.manage': { group: 'النظام', label: 'إعدادات المنصة والسنوات' },
   'audit.view': { group: 'النظام', label: 'عرض سجل العمليات' },
+  'records.delete': { group: 'النظام', label: 'حذف السجلات نهائياً (مع صلاحية القسم نفسه)' },
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -92,6 +93,7 @@ export const LOCKED_ADMIN_PERMISSIONS: Permission[] = ['users.manage', 'permissi
 
 /** صلاحيات لا يجوز منحها لغير الإدارة (حماية من تجاوز نطاق البيانات) */
 export const ADMIN_ONLY_PERMISSIONS: Permission[] = [
+  'records.delete',
   'users.manage',
   'users.view',
   'users.create',
@@ -137,11 +139,11 @@ export const DEFAULT_ADMIN_ROLE_PERMISSIONS: Record<LimitedAdminRole, Permission
     'dashboard.view', 'students.view', 'students.manage', 'students.archive', 'teachers.view', 'guardians.view', 'classes.view', 'classes.manage', 'subjects.manage', 'assignments.manage',
     'timetable.view', 'timetable.manage', 'lessons.manage', 'lessons.create', 'assessments.view', 'assessments.manage', 'grades.enter', 'grades.approve', 'grades.reopen', 'homework.view', 'homework.manage',
     'attendance.view', 'attendance.record', 'notes.view', 'notes.manage', 'curriculum.manage', 'curriculum.contribute', 'learning.view', 'learning.assess', 'announcements.view', 'announcements.manage', 'messages.use',
-    'reports.view', 'reports.export', 'certificates.manage', 'rewards.manage', 'rewards.award', 'exams.manage', 'zoom.manage', 'library.manage', 'users.view',
+    'reports.view', 'reports.export', 'certificates.manage', 'rewards.manage', 'rewards.award', 'exams.manage', 'zoom.manage', 'library.manage', 'users.view', 'records.delete',
   ],
-  FINANCIAL: ['dashboard.view', 'students.view', 'guardians.view', 'teachers.view', 'finance.view', 'finance.manage', 'payments.approve', 'expenses.manage', 'payroll.manage', 'contracts.manage', 'marketing.manage', 'reports.view', 'reports.export', 'announcements.view', 'messages.use', 'users.view'],
-  SUPPORT: ['dashboard.view', 'students.view', 'guardians.view', 'guardians.manage', 'teachers.view', 'timetable.view', 'attendance.view', 'announcements.view', 'messages.use', 'moderation.manage', 'users.view', 'users.create', 'users.edit', 'users.suspend'],
-  HR: ['dashboard.view', 'teachers.view', 'teachers.manage', 'contracts.manage', 'timetable.view', 'announcements.view', 'messages.use', 'users.view', 'users.create', 'users.edit', 'users.suspend'],
+  FINANCIAL: ['dashboard.view', 'students.view', 'guardians.view', 'teachers.view', 'finance.view', 'finance.manage', 'payments.approve', 'expenses.manage', 'payroll.manage', 'contracts.manage', 'marketing.manage', 'reports.view', 'reports.export', 'announcements.view', 'messages.use', 'users.view', 'records.delete'],
+  SUPPORT: ['dashboard.view', 'students.view', 'guardians.view', 'guardians.manage', 'teachers.view', 'timetable.view', 'attendance.view', 'announcements.view', 'messages.use', 'moderation.manage', 'users.view', 'users.create', 'users.edit', 'users.suspend', 'records.delete'],
+  HR: ['dashboard.view', 'teachers.view', 'teachers.manage', 'contracts.manage', 'timetable.view', 'announcements.view', 'messages.use', 'users.view', 'users.create', 'users.edit', 'users.suspend', 'records.delete'],
 };
 
 export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {

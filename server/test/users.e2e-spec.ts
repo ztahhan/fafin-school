@@ -80,6 +80,28 @@ describe('Multi-admin and user management (e2e)', () => {
     for (const u of ['money', 'hrm', 'support', 'academic']) expect(to).not.toContain(u);
   });
 
+  it('lets one administrator work everywhere without deleting or touching accounts and roles', async () => {
+    expect((await newAdmin(boss, 'ADMIN', 'staff')).status).toBe(201);
+    const id = (await prisma.user.findUniqueOrThrow({ where: { username: 'staff' } })).id;
+    const no = ['records.delete', 'students.archive', 'teachers.manage', 'guardians.manage', 'users.manage', 'users.create', 'users.edit', 'users.suspend', 'admins.manage', 'permissions.manage', 'privacy.manage'];
+    await boss.put(`/api/users/${id}/permissions`, { overrides: no.map((permission) => ({ permission, granted: false })) }).expect(200);
+    const staff = await as('staff'), any = '00000000-0000-4000-8000-000000000000';
+    for (const u of ['/api/students', '/api/teachers', '/api/guardians', '/api/users', '/api/finance/invoices', '/api/settings']) await staff.get(u).expect(200);
+    const s = (await staff.post('/api/subjects', { name: 'مادة تجريبية', code: 'STF' }).expect(201)).body;
+    for (const u of [`/api/subjects/${s.id}`, `/api/finance/plans/${any}`, `/api/quran/recitations/${any}`, `/api/announcements/${any}`]) await staff.del(u).expect(403);
+    expect(await prisma.subject.count({ where: { id: s.id } })).toBe(1);
+    await staff.post('/api/users', { fullName: 'حساب', username: 'extra', password: PASSWORD }).expect(403);
+    await staff.post('/api/teachers', { fullName: 'معلم' }).expect(403);
+    await staff.post('/api/guardians', { fullName: 'ولي' }).expect(403);
+    await staff.patch(`/api/users/${f.admin2.id}`, { fullName: 'اسم' }).expect(403);
+    await staff.post(`/api/users/${f.admin2.id}/reset-password`, {}).expect(403);
+    await staff.put(`/api/users/${id}/permissions`, { overrides: [] }).expect(403);
+    await staff.put('/api/permissions/roles/ADMIN', { permissions: ['records.delete'] }).expect(403);
+    // لا يتغير شيء على بقية المدراء، ولا على ما يخص صاحب الحساب
+    await admin.del(`/api/subjects/${s.id}`).expect(200);
+    await staff.del('/api/devices').expect((r) => expect(r.status).not.toBe(403));
+  });
+
   it('blocks every way to gain more than one already has', async () => {
     const [ac, hr, su] = await Promise.all(['academic', 'hrm', 'support'].map((u) => as(u))), id = async (u: string) => (await prisma.user.findUniqueOrThrow({ where: { username: u } })).id;
     const bossId = await id('boss'), hrId = await id('hrm');

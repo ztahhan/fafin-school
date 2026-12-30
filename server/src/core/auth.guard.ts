@@ -88,6 +88,10 @@ export class AuthGuard implements CanActivate {
       const missing = required.filter((p) => !authUser.permissions.includes(p));
       if (missing.length) throw new ForbiddenException('ليس لديك صلاحية لتنفيذ هذه العملية');
     }
+    // الحذف صلاحية مستقلة للإدارة. ما لا يطلب صلاحية ولا دوراً يخص صاحبه وحده: جلسته وجهازه وطلبه
+    if (req.method === 'DELETE' && authUser.role === 'ADMIN' && (required?.length || roles?.length) && !authUser.permissions.includes('records.delete')) {
+      throw new ForbiddenException('الحذف غير مسموح لحسابك');
+    }
     // بعد فحص الصلاحية: من لا يملكها لا يُسأل عن كلمة مروره
     if (this.reflector.getAllAndOverride<boolean>(RECENT_PASSWORD, targets)) assertRecentPassword(authUser);
     return true;
