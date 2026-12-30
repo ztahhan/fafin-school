@@ -1,6 +1,6 @@
 'use client';
 import { clientLang, tx } from '@/lib/i18n';
-import { Trash2 } from 'lucide-react';
+import { RemoveButton } from './feedback';
 import { fmtDate, fmtNum } from '@/lib/format';
 import { fmtMoney } from '@/lib/money';
 import { Money } from './finance';
@@ -23,7 +23,7 @@ export function PayrollDetails({ i, onLesson, onRemoveAdjustment }: { i: PayItem
     <div className="space-y-5 text-sm">
       <ul className="divide-y divide-slate-100">
         {i.details.parts.map((p, k) => row(`p${k}`, MODELS[p.model], [`${fmtDate(p.from)} – ${fmtDate(p.to)}`, p.model === 'PER_LESSON' ? tx('{0} حصة × {1}', fmtNum(p.quantity), fmtMoney(p.rateMinor, c)) : p.model === 'PER_HOUR' ? tx('{0} ساعة × {1}', fmtNum(p.quantity), fmtMoney(p.rateMinor, c)) : p.model === 'MONTHLY' ? tx('{0} يوم من راتب {1}', p.quantity, fmtMoney(p.rateMinor, c)) : p.percent ? `${p.percent}%` : p.note].filter(Boolean).join(' · '), p.amountMinor))}
-        {i.adjustments.map((a) => row(a.id, a.amountMinor > 0 ? tx('مكافأة') : tx('خصم'), a.reason, a.amountMinor, onRemoveAdjustment && <Button size="sm" variant="ghost" aria-label={tx('حذف')} onClick={() => onRemoveAdjustment(a.id)}><Trash2 className="h-4 w-4" /></Button>))}
+        {i.adjustments.map((a) => row(a.id, a.amountMinor > 0 ? tx('مكافأة') : tx('خصم'), a.reason, a.amountMinor, onRemoveAdjustment && <RemoveButton what={`${a.reason} (${fmtMoney(a.amountMinor, c)})`} onRemove={() => onRemoveAdjustment(a.id)} />))}
         <li className="flex justify-between py-2 font-bold"><span>{tx('الإجمالي')}</span><Money v={i.totalMinor} c={c} /></li>
         {i.payments.map((p) => row(p.id, tx('دفعة'), [fmtDate(p.paidOn), p.reference].filter(Boolean).join(' · '), -p.amountMinor))}
         {!!i.payments.length && <li className="flex justify-between py-2 font-bold"><span>{tx('المتبقي')}</span><Money v={i.dueMinor} c={c} /></li>}

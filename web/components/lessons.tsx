@@ -1,11 +1,11 @@
 'use client';
 import { clientLang, tr, tx } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Trash2, Video } from 'lucide-react';
+import { Plus, Video } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { DAY_NAMES, isoDate } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
-import { useFeedback } from './feedback';
+import { RemoveButton, useFeedback } from './feedback';
 import { Button, Card, cn, DataState, Field, Input, Modal, Select, Textarea } from './ui';
 
 export type LessonState = 'SCHEDULED' | 'CONFIRMED' | 'RESCHEDULED' | 'REPLACEMENT_PENDING' | 'ZOOM_FAILED' | 'IN_PROGRESS' | 'ENDED' | 'COMPLETED' | 'NO_SHOW' | 'CANCELLED';
@@ -269,7 +269,7 @@ function AvailabilityForm({ rows, path, onSaved }: { rows: Slot[]; path: string;
           <div className="w-28 sm:w-32"><Input type="time" aria-label={tx('من')} value={s.startTime} onChange={(e) => set(i, { startTime: e.target.value })} /></div>
           <span className="text-slate-500">{tx('إلى')}</span>
           <div className="w-28 sm:w-32"><Input type="time" aria-label={tx('إلى')} value={s.endTime} onChange={(e) => set(i, { endTime: e.target.value })} /></div>
-          <Button size="sm" variant="ghost" className="text-red-600" aria-label={tx('حذف')} onClick={() => setSlots(slots.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>
+          <RemoveButton what={`${DAY_NAMES[s.day]} ${s.startTime} – ${s.endTime}`} onRemove={() => setSlots(slots.filter((_, j) => j !== i))} />
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-2 pt-2">

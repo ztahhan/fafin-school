@@ -9,7 +9,7 @@ import { fmtMoney, fromMinor, toMinor } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { BarList, downloadCsv, TimeChart } from '@/components/charts';
 import { CreditRules, CreditsAdmin, PlanCreditFields, PlanCredits } from '@/components/credits';
-import { useFeedback } from '@/components/feedback';
+import { RemoveButton, useFeedback } from '@/components/feedback';
 import { FinanceSettings, GuardianPicker, Invoice, InvoiceModal, InvoiceState, Money, MoneyInput, Subscription, SubState } from '@/components/finance';
 import { ExpensesView, NetView, RulesView } from '@/components/books';
 import { AccountsAdmin, ProofsAdmin } from '@/components/payments';
@@ -196,7 +196,7 @@ function NewInvoice({ currency, onClose, onSaved }: { currency: string; onClose:
           <div key={i} className="flex items-end gap-2">
             <Field className="flex-1" label={tx('البند')} required><Input value={l.text} onChange={(e) => set(i, { text: e.target.value })} /></Field>
             <Field className="w-40" label={tx('المبلغ')} required><MoneyInput currency={currency} value={l.amount} onChange={(amount) => set(i, { amount })} /></Field>
-            {lines.length > 1 && <Button variant="ghost" aria-label={tx('حذف البند')} onClick={() => setLines(lines.filter((_, k) => k !== i))}><Trash2 className="h-4 w-4" /></Button>}
+            {lines.length > 1 && <RemoveButton what={tx('البند {0}', i + 1)} onRemove={() => setLines(lines.filter((_, k) => k !== i))} />}
           </div>
         ))}
         <Button size="sm" variant="secondary" onClick={() => setLines([...lines, { text: '', amount: '' }])}><Plus className="h-4 w-4" /> {tx('بند آخر')}</Button>

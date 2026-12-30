@@ -36,7 +36,7 @@ export function MySessions() {
   return (
     <Card title={tx('الأجهزة التي دخلت منها')}>
       <p className="mb-2 text-sm text-slate-600">{tx('إن رأيت جهازاً لا تعرفه فأنهِ جلسته ثم غيّر كلمة مرورك.')}</p>
-      <DataState {...q} empty={(d) => !d.length}>{(d) => <SessionList items={d} onEnd={(s) => a.run(() => api.del(`/auth/sessions/${s.id}`), tx('أُنهيت الجلسة'), q.reload)} />}</DataState>
+      <DataState {...q} empty={(d) => !d.length}>{(d) => <SessionList items={d} onEnd={async (s) => { if (await a.confirm({ title: tx('إنهاء الجلسة'), message: tx('يخرج الحساب من «{0}»، ويلزم الدخول من جديد عليه.', deviceName(s)), danger: true, confirmText: tx('إنهاء') })) a.run(() => api.del(`/auth/sessions/${s.id}`), tx('أُنهيت الجلسة'), q.reload); }} />}</DataState>
     </Card>
   );
 }

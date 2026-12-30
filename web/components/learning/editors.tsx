@@ -9,6 +9,7 @@ import { useSession } from '@/lib/session';
 import { fileSize } from '@/lib/format';
 import { ACTIVITY_TYPES, ActivityType, ContentStatus, DIFFICULTY, move, QUESTION_TYPES, QuestionType } from '@/lib/learning';
 import { Badge, Button, Card, Checkbox, DataState, Field, Input, Modal, PageHeader, Select, Tabs, Textarea } from '../ui';
+import { RemoveButton } from '../feedback';
 import { useAction } from './action';
 import { AudioFile, StatusBadge } from './content';
 import { lines } from './curriculum';
@@ -37,12 +38,12 @@ function useUnsaved(dirty: boolean) {
   }, [dirty]);
 }
 
-function RowTools({ i, n, onMove, onDelete }: { i: number; n: number; onMove: (by: number) => void; onDelete: () => void }) {
+function RowTools({ i, n, what, onMove, onDelete }: { i: number; n: number; what: string; onMove: (by: number) => void; onDelete: () => void }) {
   return (
     <span className="flex shrink-0">
       <Button size="sm" variant="ghost" aria-label={tx('إلى الأعلى')} disabled={!i} onClick={() => onMove(-1)}><ArrowUp className="h-3.5 w-3.5" /></Button>
       <Button size="sm" variant="ghost" aria-label={tx('إلى الأسفل')} disabled={i === n - 1} onClick={() => onMove(1)}><ArrowDown className="h-3.5 w-3.5" /></Button>
-      <Button size="sm" variant="ghost" className="text-red-700" aria-label={tx('حذف')} onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></Button>
+      <RemoveButton what={what} onRemove={onDelete} />
     </span>
   );
 }
@@ -56,7 +57,7 @@ function QuestionsEditor({ list, onChange, mode, disabled }: { list: Q[]; onChan
         <div key={i} className="rounded-xl border border-slate-200 p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold">{tx('السؤال {0}', i + 1)}</span>
-            {!disabled && <RowTools i={i} n={list.length} onMove={(by) => onChange(move(list, i, by))} onDelete={() => onChange(list.filter((_, j) => j !== i))} />}
+            {!disabled && <RowTools i={i} n={list.length} what={tx('السؤال {0}', i + 1)} onMove={(by) => onChange(move(list, i, by))} onDelete={() => onChange(list.filter((_, j) => j !== i))} />}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field className="sm:col-span-2" label={tx('نص السؤال')} required><Textarea dir="auto" rows={2} maxLength={1000} value={q.prompt} onChange={(e) => set(i, { prompt: e.target.value })} /></Field>
@@ -198,7 +199,7 @@ function LessonForm({ l, reload }: { l: FullLesson; reload: () => void }) {
       {tab === 'activities' && (
         <fieldset disabled={!l.canEdit} className="space-y-4">
           {f.activities.map((a, i) => (
-            <Card key={i} title={tx('النشاط {0}', i + 1)} actions={l.canEdit ? <RowTools i={i} n={f.activities.length} onMove={(by) => upd({ activities: move(f.activities, i, by) })} onDelete={() => upd({ activities: f.activities.filter((_, j) => j !== i) })} /> : undefined}>
+            <Card key={i} title={tx('النشاط {0}', i + 1)} actions={l.canEdit ? <RowTools i={i} n={f.activities.length} what={tx('النشاط {0}', i + 1)} onMove={(by) => upd({ activities: move(f.activities, i, by) })} onDelete={() => upd({ activities: f.activities.filter((_, j) => j !== i) })} /> : undefined}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label={tx('النوع')}><Select value={a.type} onChange={(e) => setA(i, { type: e.target.value as ActivityType })} options={Object.entries(ACTIVITY_TYPES).map(([value, label]) => ({ value, label }))} /></Field>
                 <Field label={tx('العنوان')} required><Input dir="auto" maxLength={150} value={a.title} onChange={(e) => setA(i, { title: e.target.value })} /></Field>

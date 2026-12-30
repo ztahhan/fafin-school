@@ -46,7 +46,7 @@ export function Leaves() {
                 </div>
                 <Badge color={LEAVE[r.status].color}>{LEAVE[r.status].label}</Badge>
                 {decide && r.status !== 'APPROVED' && <Button size="sm" loading={busy === r.id} onClick={() => run(r.id, () => api.patch(`/schedule/leaves/${r.id}`, { status: 'APPROVED' }))}>{tx('اعتماد')}</Button>}
-                {decide && r.status === 'PENDING' && <Button size="sm" variant="secondary" disabled={busy === r.id} onClick={() => run(r.id, () => api.patch(`/schedule/leaves/${r.id}`, { status: 'REJECTED' }))}>{tx('رفض')}</Button>}
+                {decide && r.status === 'PENDING' && <Button size="sm" variant="secondary" disabled={busy === r.id} onClick={async () => { if (await fb.confirm({ title: tx('رفض الغياب'), message: tx('رفض غياب {0}؟', r.teacher.user.fullName), danger: true, confirmText: tx('رفض') })) run(r.id, () => api.patch(`/schedule/leaves/${r.id}`, { status: 'REJECTED' })); }}>{tx('رفض')}</Button>}
                 {(decide || (!admin && r.status !== 'APPROVED')) && <Button size="sm" variant="ghost" className="text-red-600" aria-label={tx('حذف')} onClick={async () => { if (await fb.confirm({ title: tx('حذف الغياب'), message: tx('يُحذف هذا الغياب، ويصبح وقته متاحاً للحصص.'), danger: true, confirmText: tx('حذف') })) run(r.id, () => api.del(`/schedule/leaves/${r.id}`)); }}><Trash2 className="h-4 w-4" /></Button>}
               </li>
             ))}

@@ -1,11 +1,12 @@
 'use client';
 import { PointerEvent, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Copy, Image as ImageIcon, Minus, QrCode, Shapes, Sparkles, Square, Trash2, Type, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, Image as ImageIcon, Minus, QrCode, Shapes, Sparkles, Square, Type, Upload } from 'lucide-react';
 import { tx } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { fmtDate, isoDate, STAGE_LABELS } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { CertData, CertDesign, CertificateView, defaultCertificate, El, element, FIELDS, PAGE_SIZES } from './certificate-design';
+import { RemoveButton } from './feedback';
 import { useAction } from './learning/action';
 import { ART, artLabel, PATTERNS, RewardArt, RewardDesign, SHAPES, Stage, STAGE_DESIGN } from './reward-art';
 import { Badge, Button, Card, Checkbox, DataState, Empty, Field, Input, Modal, Select, Tabs, Textarea, cn } from './ui';
@@ -64,7 +65,7 @@ export function DesignStudio() {
                     <Button size="sm" variant="secondary" onClick={() => setEdit(t)}>{tx('تعديل')}</Button>
                     <Button size="sm" variant="ghost" onClick={() => a.run(() => api.post(`/designs/${t.id}/copy`), tx('أُنشئت نسخة كمسودة'), q.reload)}><Copy className="h-3.5 w-3.5" /> {tx('نسخ')}</Button>
                     {t.status !== 'PUBLISHED' && <Button size="sm" variant="ghost" onClick={() => status(t, 'PUBLISHED', tx('نُشر التصميم'))}>{tx('نشر')}</Button>}
-                    {t.status === 'PUBLISHED' && <Button size="sm" variant="ghost" onClick={() => status(t, 'ARCHIVED', tx('أُرشف التصميم'))}>{tx('أرشفة')}</Button>}
+                    {t.status === 'PUBLISHED' && <Button size="sm" variant="ghost" onClick={async () => { if (await a.confirm({ title: tx('أرشفة التصميم'), message: tx('أرشفة «{0}»؟ يختفي من الاختيار، وتبقى الشهادات والإنجازات السابقة كما هي.', t.name), danger: true, confirmText: tx('أرشفة') })) status(t, 'ARCHIVED', tx('أُرشف التصميم')); }}>{tx('أرشفة')}</Button>}
                   </div>
                 </Card>
               ))}
@@ -215,7 +216,7 @@ function CertificateEditor({ t, onClose }: { t: Partial<Template>; onClose: () =
         </div>
         <div className="space-y-4">
           {cur ? (
-            <Card title={TYPES[cur.type]} actions={<div className="flex gap-1"><Button size="sm" variant="ghost" aria-label={tx('إلى الأمام')} onClick={() => layer(1)}><ArrowUp className="h-4 w-4" /></Button><Button size="sm" variant="ghost" aria-label={tx('إلى الخلف')} onClick={() => layer(-1)}><ArrowDown className="h-4 w-4" /></Button><Button size="sm" variant="ghost" aria-label={tx('نسخ')} onClick={() => add({ ...cur, id: `${cur.type}-${Date.now()}`, x: cur.x + 5, y: cur.y + 5 })}><Copy className="h-4 w-4" /></Button><Button size="sm" variant="ghost" className="text-red-600" aria-label={tx('حذف')} onClick={() => { setD({ ...d, elements: d.elements.filter((e) => e.id !== sel) }); setSel(null); }}><Trash2 className="h-4 w-4" /></Button></div>}>
+            <Card title={TYPES[cur.type]} actions={<div className="flex gap-1"><Button size="sm" variant="ghost" aria-label={tx('إلى الأمام')} onClick={() => layer(1)}><ArrowUp className="h-4 w-4" /></Button><Button size="sm" variant="ghost" aria-label={tx('إلى الخلف')} onClick={() => layer(-1)}><ArrowDown className="h-4 w-4" /></Button><Button size="sm" variant="ghost" aria-label={tx('نسخ')} onClick={() => add({ ...cur, id: `${cur.type}-${Date.now()}`, x: cur.x + 5, y: cur.y + 5 })}><Copy className="h-4 w-4" /></Button><RemoveButton what={TYPES[cur.type]} onRemove={() => { setD({ ...d, elements: d.elements.filter((e) => e.id !== sel) }); setSel(null); }} /></div>}>
               <div className="space-y-3">
                 {cur.type === 'text' && <>
                   <Field label={tx('النص')}><Textarea rows={2} maxLength={600} value={cur.text} onChange={(e) => change({ text: e.target.value })} /></Field>

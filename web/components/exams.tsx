@@ -9,7 +9,7 @@ import { fmtDateTime, fmtNum } from '@/lib/format';
 import { useApi, useDebounced } from '@/lib/hooks';
 import { DIFFICULTY } from '@/lib/learning';
 import { useSession } from '@/lib/session';
-import { useFeedback } from './feedback';
+import { RemoveButton, useFeedback } from './feedback';
 import { useAction } from './learning/action';
 import { sectionLabel, TermSelect } from './pickers';
 import { PrintSheets } from './print';
@@ -172,7 +172,7 @@ function QuestionForm({ q, copy, o, subjectId, onClose, onSaved }: { q?: BankQ; 
         </div>
         {f.type === 'CHOICE' && (
           <fieldset className="space-y-2"><legend className="mb-1 text-sm font-medium text-slate-700">{tx('الخيارات (حدد الصحيح)')}</legend>
-            {f.options.map((x, i) => <div key={i} className="flex items-center gap-2"><input type="radio" name="right" aria-label={tx('الصحيح')} className="h-4 w-4 accent-brand-700" checked={!!x && f.answers[0] === x} disabled={!x} onChange={() => setF({ ...f, answers: [x] })} /><Input dir="auto" value={x} aria-label={tx('الخيار {0}', i + 1)} onChange={(e) => setF({ ...f, options: at('options', i, e.target.value), answers: f.answers[0] === x && x ? [e.target.value] : f.answers })} />{f.options.length > 2 && <Button size="sm" variant="ghost" aria-label={tx('حذف')} onClick={() => setF({ ...f, options: f.options.filter((_, n) => n !== i) })}><Trash2 className="h-4 w-4" /></Button>}</div>)}
+            {f.options.map((x, i) => <div key={i} className="flex items-center gap-2"><input type="radio" name="right" aria-label={tx('الصحيح')} className="h-4 w-4 accent-brand-700" checked={!!x && f.answers[0] === x} disabled={!x} onChange={() => setF({ ...f, answers: [x] })} /><Input dir="auto" value={x} aria-label={tx('الخيار {0}', i + 1)} onChange={(e) => setF({ ...f, options: at('options', i, e.target.value), answers: f.answers[0] === x && x ? [e.target.value] : f.answers })} />{f.options.length > 2 && <RemoveButton what={x || tx('الخيار {0}', i + 1)} onRemove={() => setF({ ...f, options: f.options.filter((_, n) => n !== i) })} />}</div>)}
             {f.options.length < 6 && <Button size="sm" variant="secondary" onClick={() => setF({ ...f, options: [...f.options, ''] })}>{tx('خيار آخر')}</Button>}
           </fieldset>
         )}
@@ -181,7 +181,7 @@ function QuestionForm({ q, copy, o, subjectId, onClose, onSaved }: { q?: BankQ; 
         {f.type === 'WRITTEN' && <p className="text-sm text-slate-600">{tx('يصححها المعلم بنفسه.')}</p>}
         {f.type === 'MATCH' && (
           <fieldset className="space-y-2"><legend className="mb-1 text-sm font-medium text-slate-700">{tx('كل عنصر وما يقابله')}</legend>
-            {f.options.map((x, i) => <div key={i} className="flex items-center gap-2"><Input dir="auto" aria-label={tx('العنصر {0}', i + 1)} value={x} onChange={(e) => setF({ ...f, options: at('options', i, e.target.value) })} /><span aria-hidden>↔</span><Input dir="auto" aria-label={tx('المقابل {0}', i + 1)} value={f.answers[i] ?? ''} onChange={(e) => setF({ ...f, answers: at('answers', i, e.target.value) })} />{f.options.length > 2 && <Button size="sm" variant="ghost" aria-label={tx('حذف')} onClick={() => setF({ ...f, options: f.options.filter((_, n) => n !== i), answers: f.answers.filter((_, n) => n !== i) })}><Trash2 className="h-4 w-4" /></Button>}</div>)}
+            {f.options.map((x, i) => <div key={i} className="flex items-center gap-2"><Input dir="auto" aria-label={tx('العنصر {0}', i + 1)} value={x} onChange={(e) => setF({ ...f, options: at('options', i, e.target.value) })} /><span aria-hidden>↔</span><Input dir="auto" aria-label={tx('المقابل {0}', i + 1)} value={f.answers[i] ?? ''} onChange={(e) => setF({ ...f, answers: at('answers', i, e.target.value) })} />{f.options.length > 2 && <RemoveButton what={x || tx('العنصر {0}', i + 1)} onRemove={() => setF({ ...f, options: f.options.filter((_, n) => n !== i), answers: f.answers.filter((_, n) => n !== i) })} />}</div>)}
             {f.options.length < 8 && <Button size="sm" variant="secondary" onClick={() => setF({ ...f, options: [...f.options, ''], answers: [...f.answers, ''] })}>{tx('زوج آخر')}</Button>}
           </fieldset>
         )}
@@ -251,7 +251,7 @@ function Questions({ e, onSaved }: { e: ExamRow & { questions: EQ[] }; onSaved: 
             </div>
             <Input className="!w-36" aria-label={tx('القسم')} placeholder={tx('القسم (اختياري)')} disabled={!draft} value={q.part ?? ''} onChange={(x) => upd(list.map((y, n) => (n === i ? { ...y, part: x.target.value } : y)))} />
             <Input className="!w-20" type="number" min={1} max={100} aria-label={tx('الدرجة')} disabled={!draft} value={q.points} onChange={(x) => upd(list.map((y, n) => (n === i ? { ...y, points: Math.max(1, Math.min(100, Math.round(Number(x.target.value)) || 1)) } : y)))} />
-            {draft && <div className="flex"><Button size="sm" variant="ghost" aria-label={tx('إلى الأعلى')} disabled={!i} onClick={() => swap(i, -1)}><ArrowUp className="h-4 w-4" /></Button><Button size="sm" variant="ghost" aria-label={tx('إلى الأسفل')} disabled={i === list.length - 1} onClick={() => swap(i, 1)}><ArrowDown className="h-4 w-4" /></Button><Button size="sm" variant="ghost" className="text-red-600" aria-label={tx('حذف')} onClick={() => upd(list.filter((_, n) => n !== i))}><Trash2 className="h-4 w-4" /></Button></div>}
+            {draft && <div className="flex"><Button size="sm" variant="ghost" aria-label={tx('إلى الأعلى')} disabled={!i} onClick={() => swap(i, -1)}><ArrowUp className="h-4 w-4" /></Button><Button size="sm" variant="ghost" aria-label={tx('إلى الأسفل')} disabled={i === list.length - 1} onClick={() => swap(i, 1)}><ArrowDown className="h-4 w-4" /></Button><RemoveButton what={tx('السؤال {0}', i + 1)} onRemove={() => upd(list.filter((_, n) => n !== i))} /></div>}
           </li>
         ))}
       </ol>

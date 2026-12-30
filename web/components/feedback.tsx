@@ -1,6 +1,6 @@
 'use client';
 import { tr, tx } from '@/lib/i18n';
-import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, Trash2, XCircle } from 'lucide-react';
 import { createContext, ReactNode, useCallback, useContext, useRef, useState } from 'react';
 import { Button, Field, Modal, Textarea } from './ui';
 import { ApiError } from '@/lib/api';
@@ -77,14 +77,14 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
             <Button variant={confirmState?.danger ? 'danger' : 'primary'} disabled={reason.trim().length < minLen} onClick={() => close({ reason: reason.trim() || undefined })}>
               {confirmState?.confirmText ?? tx('تأكيد')}
             </Button>
-            <Button variant="secondary" onClick={() => close(false)}>
+            <Button variant="secondary" autoFocus={!!confirmState?.danger && !confirmState.reason} onClick={() => close(false)}>
               {tx('إلغاء')}
             </Button>
           </>
         }
       >
-        <div className="flex gap-3">
-          {confirmState?.danger && <AlertTriangle className="h-6 w-6 shrink-0 text-amber-500" />}
+        <div className="flex items-center gap-3">
+          {confirmState?.danger && <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-red-50 text-red-600"><AlertTriangle className="h-7 w-7" aria-hidden /></span>}
           <div className="flex-1 text-sm text-slate-600">{confirmState?.message}</div>
         </div>
         {confirmState?.reason && (
@@ -101,4 +101,14 @@ export function useFeedback() {
   const c = useContext(Ctx);
   if (!c) throw new Error(tx('FeedbackProvider مفقود'));
   return c;
+}
+
+/** زر حذف لصف داخل نموذج، ولا يحذف إلا بعد التأكيد */
+export function RemoveButton({ what, onRemove }: { what: string; onRemove: () => void }) {
+  const { confirm } = useFeedback();
+  return (
+    <Button size="sm" variant="ghost" className="text-red-600" aria-label={tx('حذف {0}', what)} title={tx('حذف')} onClick={async () => { if (await confirm({ title: tx('تأكيد الحذف'), message: tx('حذف «{0}»؟', what), danger: true, confirmText: tx('حذف') })) onRemove(); }}>
+      <Trash2 className="h-4 w-4" />
+    </Button>
+  );
 }

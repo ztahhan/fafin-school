@@ -5,7 +5,7 @@ import { Archive, CheckCircle2, Pencil, Plus, RotateCcw, Save, Trash2 } from 'lu
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { DAY_NAMES, fmtDate } from '@/lib/format';
-import { useFeedback } from '@/components/feedback';
+import { RemoveButton, useFeedback } from '@/components/feedback';
 import { Year, useYears } from '@/components/pickers';
 import { PhoneInput } from '@/components/phone';
 import { inputCls, Badge, Button, Card, Checkbox, DataState, Field, Input, Modal, PageHeader, Select, Table, Tabs, Td, Textarea, Th } from '@/components/ui';
@@ -399,9 +399,7 @@ function PeriodsTab() {
                   <Td><Input type="time" className="w-32" value={r.endTime} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, endTime: e.target.value } : x)))} /></Td>
                   <Td>
                     {i === rows.length - 1 && (
-                      <Button size="sm" variant="ghost" className="text-red-600" onClick={() => setRows(rows.slice(0, -1))} aria-label={tx('حذف آخر حصة')}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      <RemoveButton what={tx('الحصة {0}', i + 1)} onRemove={() => setRows(rows.slice(0, -1))} />
                     )}
                   </Td>
                 </tr>

@@ -77,7 +77,7 @@ export function GuardianForm({ initial, onClose, onSaved }: { initial?: Guardian
           <h4 className="text-sm font-semibold text-slate-700">{tx('الأبناء')}</h4>
           {children.map((c, i) => (
             <div key={c.studentId} className="rounded-lg border border-slate-200 p-3">
-              <div className="mb-2 flex items-center justify-between"><b className="text-sm">{c.fullName}</b><button type="button" onClick={() => setChildren(children.filter((_, j) => j !== i))} className="p-1 text-red-600" aria-label={tx('إزالة')}><X className="h-4 w-4" /></button></div>
+              <div className="mb-2 flex items-center justify-between"><b className="text-sm">{c.fullName}</b><button type="button" onClick={async () => { if (await a.confirm({ title: tx('تأكيد الحذف'), message: tx('إزالة {0} من هذا الحساب؟', c.fullName), danger: true, confirmText: tx('إزالة') })) setChildren(children.filter((_, j) => j !== i)); }} className="p-1 text-red-600" aria-label={tx('إزالة')}><X className="h-4 w-4" /></button></div>
               <LinkFields v={c} onChange={(v) => setChildren(children.map((x, j) => (j === i ? { ...x, ...v } : x)))} />
             </div>
           ))}

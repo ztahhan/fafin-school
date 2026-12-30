@@ -292,9 +292,16 @@ export function Tabs({ tabs, value, onChange }: { tabs: { value: string; label: 
 
 // ------------------------------------------------------------------ نافذة منبثقة
 export function Modal({ open, onClose, title, children, footer, size = 'md' }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg' | 'xl' }) {
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    // Escape يغلق النافذة العليا وحدها، فلا يضيع نموذج مفتوح تحت رسالة التأكيد
+    const h = (e: KeyboardEvent) => {
+      const all = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (e.key !== 'Escape' || e.defaultPrevented || all[all.length - 1] !== box.current) return;
+      e.preventDefault();
+      onClose();
+    };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [open, onClose]);
@@ -302,7 +309,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
   const w = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' }[size];
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4" onMouseDown={onClose}>
-      <div className={cn('flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl', w)} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+      <div ref={box} className={cn('flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl', w)} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
           <h3 className="text-lg font-semibold text-slate-800">{title}</h3>
           <button onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100" aria-label={tx('إغلاق')}>

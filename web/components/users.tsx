@@ -191,7 +191,7 @@ function Invitations({ onChange }: { onChange: () => void }) {
                   <Td>{can('users.create') && i.user.pendingInvite && (i.status === 'PENDING' || i.status === 'EXPIRED') && (
                     <div className="flex gap-1">
                       <Button size="sm" variant="secondary" onClick={() => a.run(async () => { const r = await api.post<{ sent: boolean; message: string }>(`/users/${i.userId}/invite`); if (!r.sent) throw new Error(r.message); }, tx('أُرسلت الدعوة'), after)}>{tx('إعادة الإرسال')}</Button>
-                      {i.status === 'PENDING' && <Button size="sm" variant="ghost" className="text-red-700" onClick={() => a.run(() => api.post(`/users/${i.userId}/invite/revoke`), tx('أُلغيت الدعوة'), after)}>{tx('إلغاء الدعوة')}</Button>}
+                      {i.status === 'PENDING' && <Button size="sm" variant="ghost" className="text-red-700" onClick={async () => { if (await a.confirm({ title: tx('إلغاء الدعوة'), message: tx('يتوقف رابط الدعوة المرسل إلى {0}.', i.user.fullName), danger: true, confirmText: tx('إلغاء الدعوة') })) a.run(() => api.post(`/users/${i.userId}/invite/revoke`), tx('أُلغيت الدعوة'), after); }}>{tx('إلغاء الدعوة')}</Button>}
                     </div>
                   )}</Td>
                 </tr>
