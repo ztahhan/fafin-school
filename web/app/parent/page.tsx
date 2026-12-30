@@ -30,7 +30,7 @@ export default function ParentHome() {
     <DataState {...q}>
       {(d) => (
         <div className="space-y-5">
-          <PageHeader title={tx('أهلاً {0}', me.fullName)} subtitle={d.year ? tx('متابعة أبنائك في السنة الدراسية {0}', d.year.name) : tx('متابعة أبنائك')} />
+          <PageHeader hero title={tx('أهلاً {0}', me.fullName)} subtitle={d.year ? tx('متابعة أبنائك في السنة الدراسية {0}', d.year.name) : tx('متابعة أبنائك')} />
           {d.recentAnnouncements > 0 && (
             <Link href="/parent/announcements" className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 hover:bg-sky-100">
               <Megaphone className="h-5 w-5" /> {tx('لديك {0} إعلان جديد من الإدارة خلال الأسبوعين الماضيين', d.recentAnnouncements)}

@@ -22,7 +22,7 @@ export default function TeacherDashboard() {
     <DataState {...q}>
       {(d) => (
         <div className="space-y-5">
-          <PageHeader title={tx('لوحة الأستاذ')} subtitle={tx('السنة الدراسية {0}', d.year.name)} />
+          <PageHeader hero title={tx('لوحة الأستاذ')} subtitle={tx('السنة الدراسية {0}', d.year.name)} />
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
             <StatCard label={tx('المواد والصفوف')} value={d.counts.classes} icon={<Layers className="h-5 w-5" />} href="/teacher/classes" />
             <StatCard label={tx('طلابي')} value={d.counts.students} icon={<GraduationCap className="h-5 w-5" />} color="blue" href="/teacher/students" />

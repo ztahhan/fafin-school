@@ -58,9 +58,9 @@ function Report() {
             <div className="space-y-5">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <StatCard label={tx('المفوتر في المدة')} value={m(d.invoicedMinor)} hint={tx('قيمة الفواتير الصادرة، دُفعت أم لا')} />
-                <StatCard label={tx('المحصّل في المدة')} value={m(d.collectedMinor)} hint={tx('مال وصل فعلاً بعد طرح المسترد')} />
-                <StatCard label={tx('مستحق لم يُدفع')} value={m(d.outstandingMinor)} hint={d.overdueMinor ? tx('منه متأخر: {0}', fmtMoney(d.overdueMinor, d.currency)) : undefined} />
-                <StatCard label={tx('مستحقات المعلمين')} value={m(d.payrollDueMinor)} hint={tx('كشوف معتمدة لم تُدفع')} />
+                <StatCard color="green" label={tx('المحصّل في المدة')} value={m(d.collectedMinor)} hint={tx('مال وصل فعلاً بعد طرح المسترد')} />
+                <StatCard color="amber" label={tx('مستحق لم يُدفع')} value={m(d.outstandingMinor)} hint={d.overdueMinor ? tx('منه متأخر: {0}', fmtMoney(d.overdueMinor, d.currency)) : undefined} />
+                <StatCard color="purple" label={tx('مستحقات المعلمين')} value={m(d.payrollDueMinor)} hint={tx('كشوف معتمدة لم تُدفع')} />
               </div>
               <Card title={tx('المفوتر والمحصّل شهرياً')}><TimeChart title={tx('المفوتر والمحصّل شهرياً')} months={d.months.map((x) => x.month)} series={[{ name: tx('المفوتر'), values: d.months.map((x) => x.invoicedMinor / 100) }, { name: tx('المحصّل'), values: d.months.map((x) => x.collectedMinor / 100) }]} format={(n) => n.toLocaleString('en-US')} /></Card>
               <div className="grid gap-5 lg:grid-cols-2">

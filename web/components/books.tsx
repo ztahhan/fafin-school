@@ -56,8 +56,8 @@ export function NetView({ currency }: { currency: string }) {
           return (
             <>
               <div className="grid gap-3 sm:grid-cols-3">
-                <StatCard label={tx('الإيرادات المحصّلة')} value={<Money v={d.collectedMinor - d.refundedMinor} c={d.currency} />} hint={tx('مال وصل فعلاً بعد طرح المسترد')} />
-                <StatCard label={tx('كل المصروفات')} value={<Money v={d.expensesMinor + d.payrollMinor + d.campaignsMinor} c={d.currency} />} />
+                <StatCard color="green" label={tx('الإيرادات المحصّلة')} value={<Money v={d.collectedMinor - d.refundedMinor} c={d.currency} />} hint={tx('مال وصل فعلاً بعد طرح المسترد')} />
+                <StatCard color="amber" label={tx('كل المصروفات')} value={<Money v={d.expensesMinor + d.payrollMinor + d.campaignsMinor} c={d.currency} />} />
                 <StatCard label={tx('صافي الربح')} value={<Money v={d.netMinor} c={d.currency} className={d.netMinor < 0 ? 'text-red-700' : 'text-emerald-800'} />} />
               </div>
               {!!d.pendingPayroll.length && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{tx('رواتب هذه الأشهر غير معتمدة، فليست ضمن الصافي بعد: {0}', d.pendingPayroll.join('، '))}</p>}

@@ -14,7 +14,7 @@ export function SiteFooter({ className = 'border-t border-brand-100 bg-white/70'
       <div className={`px-4 py-4 text-center sm:px-6 ${dark ? 'border-t border-white/10 text-white' : 'text-brand-800'}`}>
         <p dir="rtl" lang="ar" className="text-xl leading-loose">﴿ وَقُل رَّبِّ زِدْنِي عِلْمًا ﴾</p>
         <div className={`mt-2 space-y-1 text-xs leading-relaxed sm:text-sm ${dark ? 'text-slate-300' : 'text-slate-600'}`}>
-          <p>{t('جميع الحقوق محفوظة لمنصة حرف التعليمية © 2026')}</p>
+          <p>{t('جميع الحقوق محفوظة لمنصة حرف التعليمية © 2027')}</p>
           <p dir="ltr" lang="en">
             Designed by{' '}
             <a
@@ -25,7 +25,7 @@ export function SiteFooter({ className = 'border-t border-brand-100 bg-white/70'
             >
               VERTEX
             </a>
-            , 2025, All rights reserved.
+            , 2027, All rights reserved.
           </p>
         </div>
       </div>

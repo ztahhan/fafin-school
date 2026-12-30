@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Empty } from './ui';
 
 /** لونان مفحوصان لعمى الألوان وللتباين على الأبيض */
-export const SERIES = ['#0a8ea3', '#c9741a'];
+export const SERIES = ['#2b4bd8', '#f2503b'];
 export interface Series { name: string; values: (number | null)[] }
 const rtl = clientLang() === 'ar';
 const W = 640, H = 220, L = 52, R = 12, T = 14, B = 28;

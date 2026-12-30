@@ -103,10 +103,10 @@ export function SearchInput({ value, onChange, placeholder = tx('بحث…'), cl
 // ------------------------------------------------------------------ تخطيط
 export function Card({ children, className, title, actions, padded = true }: { children: ReactNode; className?: string; title?: ReactNode; actions?: ReactNode; padded?: boolean }) {
   return (
-    <section className={cn('min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm print-area', className)}>
+    <section className={cn('min-w-0 rounded-2xl border border-brand-100 bg-white shadow-sm print-area', className)}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-          {title && <h2 className="text-base font-semibold text-slate-800">{title}</h2>}
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-100 px-4 py-3">
+          {title && <h2 className="text-base font-bold text-ink">{title}</h2>}
           {actions && <div className="flex flex-wrap items-center gap-2 no-print">{actions}</div>}
         </header>
       )}
@@ -115,7 +115,23 @@ export function Card({ children, className, title, actions, padded = true }: { c
   );
 }
 
-export function PageHeader({ title, subtitle, actions, back }: { title: string; subtitle?: ReactNode; actions?: ReactNode; back?: string }) {
+/** hero لافتة ملونة للصفحة الرئيسية في كل لوحة، ولغيرها عنوان تليه نقطة حرف الحمراء */
+export function PageHeader({ title, subtitle, actions, back, hero }: { title: string; subtitle?: ReactNode; actions?: ReactNode; back?: string; hero?: boolean }) {
+  if (hero)
+    return (
+      <div className="relative flex items-center gap-4 overflow-hidden rounded-3xl bg-brand-700 px-5 py-6 text-white sm:px-8 sm:py-7">
+        <span aria-hidden className="absolute -top-12 end-24 h-28 w-28 rounded-full bg-sun max-sm:end-16 max-sm:h-20 max-sm:w-20" />
+        <span aria-hidden className="absolute -bottom-10 end-48 h-20 w-20 rounded-full bg-mint max-sm:hidden" />
+        <span aria-hidden className="absolute -bottom-24 -end-10 h-52 w-52 rounded-full bg-brand-600" />
+        <div className="relative min-w-0 flex-1">
+          <h1 className="font-display text-2xl font-extrabold leading-snug sm:text-3xl">{title}</h1>
+          {subtitle && <p className="mt-1 text-sm text-brand-50 sm:text-base">{subtitle}</p>}
+          {actions && <div className="no-print mt-3 flex flex-wrap items-center gap-2">{actions}</div>}
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/harf/nuqta.svg" alt="" width={84} height={84} className="relative h-16 w-16 shrink-0 sm:h-[84px] sm:w-[84px]" />
+      </div>
+    );
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
@@ -124,7 +140,7 @@ export function PageHeader({ title, subtitle, actions, back }: { title: string; 
             <ChevronRight className="h-4 w-4 ltr:-scale-x-100" /> {tx('رجوع')}
           </Link>
         )}
-        <h1 className="text-xl font-bold text-slate-800 sm:text-2xl">{title}</h1>
+        <h1 className="font-display text-2xl font-extrabold leading-snug text-ink sm:text-[1.75rem]">{title}<span aria-hidden className="ms-1.5 inline-block h-2.5 w-2.5 rounded-full bg-dot" /></h1>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
       </div>
       {actions && <div className="no-print flex flex-wrap items-center gap-2">{actions}</div>}
@@ -145,15 +161,25 @@ export function Badge({ children, color = 'gray' }: { children: ReactNode; color
   return <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-transparent whitespace-nowrap', badgeColors[color])}>{children}</span>;
 }
 
+/** لون البطاقة، ثم لون أيقونتها، ثم نقطة الزاوية */
+const STAT_COLORS = {
+  brand: ['border-brand-100 bg-brand-50', 'bg-brand-700 text-white', 'bg-brand-200/70'],
+  amber: ['border-amber-200 bg-[#fff8e1]', 'bg-sun text-ink', 'bg-sun/50'],
+  red: ['border-red-200 bg-[#fff0ed]', 'bg-dot text-white', 'bg-dot/25'],
+  blue: ['border-sky-200 bg-sky-50', 'bg-sky-600 text-white', 'bg-sky-300/50'],
+  purple: ['border-violet-200 bg-violet-50', 'bg-violet-600 text-white', 'bg-violet-300/50'],
+  green: ['border-emerald-200 bg-[#e9f9f4]', 'bg-mint text-ink', 'bg-mint/40'],
+};
 export function StatCard({ label, value, icon, color = 'brand', href, hint }: { label: string; value: ReactNode; icon?: ReactNode; color?: 'brand' | 'amber' | 'red' | 'blue' | 'purple' | 'green'; href?: string; hint?: string }) {
-  const ring: Record<string, string> = { brand: 'bg-brand-50 text-brand-700', amber: 'bg-amber-50 text-amber-600', red: 'bg-red-50 text-red-600', blue: 'bg-sky-50 text-sky-600', purple: 'bg-violet-50 text-violet-600', green: 'bg-emerald-50 text-emerald-600' };
+  const [card, chip, dot] = STAT_COLORS[color];
   const body = (
-    <div className="flex h-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow max-sm:flex-col max-sm:items-start max-sm:gap-2 max-sm:p-3">
-      {icon && <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', ring[color])}>{icon}</div>}
-      <div className="min-w-0">
-        <div className="text-xl font-bold text-slate-800 tabular sm:text-2xl">{value}</div>
-        <div className="text-sm leading-snug text-slate-500">{label}</div>
-        {hint && <div className="text-xs text-slate-500">{hint}</div>}
+    <div className={cn('relative flex h-full items-center gap-3 overflow-hidden rounded-2xl border p-4 transition max-sm:flex-col max-sm:items-start max-sm:gap-2 max-sm:p-3', card, href && 'hover:-translate-y-0.5 hover:shadow-md motion-reduce:transform-none')}>
+      <span aria-hidden className={cn('absolute -end-5 -top-6 h-12 w-12 rounded-full', dot)} />
+      {icon && <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl [&>svg]:h-5 [&>svg]:w-5', chip)}>{icon}</div>}
+      <div className="relative min-w-0">
+        <div className="text-xl font-bold text-ink tabular sm:text-2xl">{value}</div>
+        <div className="text-sm leading-snug text-slate-600">{label}</div>
+        {hint && <div className="text-xs text-slate-600">{hint}</div>}
       </div>
     </div>
   );
@@ -169,7 +195,7 @@ export function Table({ children, className }: { children: ReactNode; className?
   );
 }
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
-  return <th className={cn('border-b border-slate-200 bg-slate-50 px-3 py-2.5 text-start text-xs font-semibold text-slate-600', className)}>{children}</th>;
+  return <th className={cn('border-b border-brand-100 bg-brand-50 px-3 py-2.5 text-start text-xs font-bold text-brand-900', className)}>{children}</th>;
 }
 export function Td({ children, className, colSpan }: { children?: ReactNode; className?: string; colSpan?: number }) {
   return <td colSpan={colSpan} className={cn('border-b border-slate-100 px-3 py-2.5 align-middle', className)}>{children}</td>;
@@ -248,13 +274,13 @@ export function useActiveTab<T extends HTMLElement>(active: unknown) {
 export function Tabs({ tabs, value, onChange }: { tabs: { value: string; label: ReactNode }[]; value: string; onChange: (v: string) => void }) {
   const bar = useActiveTab<HTMLDivElement>(value);
   return (
-    <div ref={bar} className="no-print mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 [scrollbar-width:none]">
+    <div ref={bar} className="no-print mb-4 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
       {tabs.map((t) => (
         <button
           key={t.value}
           data-active={value === t.value}
           onClick={() => onChange(t.value)}
-          className={cn('whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors', value === t.value ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-700')}
+          className={cn('whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors', value === t.value ? 'bg-sun font-bold text-ink' : 'text-slate-600 hover:bg-brand-100 hover:text-brand-900')}
         >
           {t.label}
         </button>

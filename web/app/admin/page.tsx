@@ -32,7 +32,7 @@ interface AdminDash {
   byGrade: { name: string; stage: string; students: number; sections: number; age: number | null }[];
 }
 
-const STAGE_COLORS = ['bg-mint', 'bg-brand-500', 'bg-sun'];
+const STAGE_COLORS = ['bg-brand-600', 'bg-dot', 'bg-mint'];
 
 /** ما ينتظر قراراً من الإدارة. لا يظهر شيء إن لم يكن هناك ما ينتظر */
 function Todo({ t }: { t: AdminDash['work']['todo'] }) {
@@ -51,6 +51,7 @@ export default function AdminDashboard() {
         return (
           <div className="space-y-5">
             <PageHeader
+              hero
               title={tx('لوحة تحكم الإدارة')}
               subtitle={d.year ? tx('السنة الدراسية {0} — {1}', d.year.name, d.year.terms.find((t) => t.isCurrent)?.name ?? '') : tx('لم تُحدد السنة الدراسية الحالية بعد')}
             />
