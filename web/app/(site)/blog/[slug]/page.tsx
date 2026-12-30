@@ -4,6 +4,7 @@ import { ArticleBody } from '@/components/site/article-body';
 import { Social } from '@/components/site/contacts';
 import Link from '@/components/site/link';
 import { Crumbs, JoinBand, JsonLd } from '@/components/site/parts';
+import { Share } from '@/components/site/share';
 import { getArticle, getArticles } from '@/lib/articles';
 import { getT } from '@/lib/i18n-server';
 import { abs, ORG_ID, seo } from '@/lib/seo';
@@ -33,7 +34,8 @@ export default async function ArticlePage({ params }: P) {
         {a.coverUrl && <img src={a.coverUrl} alt={a.coverAlt ?? ''} fetchPriority="high" className="mt-8 aspect-[16/9] w-full rounded-3xl object-cover" />}
         <div className="mt-10"><ArticleBody text={a.body} /></div>
         {!!a.tags.length && <ul className="mt-12 flex flex-wrap gap-2" aria-label={t('الوسوم')}>{a.tags.map((x) => <li key={x}><Link href={`/blog?tag=${encodeURIComponent(x)}`} rel="nofollow" className="inline-block rounded-full bg-brand-50 px-4 py-2 text-sm font-medium hover:bg-brand-100">{x}</Link></li>)}</ul>}
-        <div className="mt-10 flex flex-wrap items-center gap-4 border-t-2 border-brand-50 pt-8"><p className="font-medium">{t('تابعنا')}</p><Social s={d?.school} /></div>
+        <div className="mt-10 border-t-2 border-brand-50 pt-8"><Share url={abs(`/blog/${slug}`)} title={a.title} label={t('أفادك المقال؟ شاركه')} /></div>
+        <div className="mt-8 flex flex-wrap items-center gap-4"><p className="font-medium">{t('تابعنا')}</p><Social s={d?.school} /></div>
       </article>
       {!!more.length && (
         <section className="bg-brand-50">

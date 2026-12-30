@@ -16,7 +16,7 @@ export async function Legal({ doc }: { doc: keyof typeof LEGAL }) {
         </section>
       ))}
       <p className="mt-10 text-sm text-slate-500">{t('آخر تحديث: {0}', d.updated)}</p>
-      {doc === 'privacy' && GA_ID && <MeasureChoice />}
+      {doc === 'privacy' && GA_ID && <MeasureChoice id={GA_ID} />}
     </article>
   );
 }

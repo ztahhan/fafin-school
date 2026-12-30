@@ -1,7 +1,7 @@
 'use client';
 import { tr, tx } from '@/lib/i18n';
 import { useState } from 'react';
-import { Copy } from 'lucide-react';
+import { Copy, MessageCircle } from 'lucide-react';
 import { fmtDate } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { fmtMoney } from '@/lib/money';
@@ -64,6 +64,7 @@ export default function BillingPage() {
                 <Card title={tx('ادعُ عائلة أخرى')}>
                   <p className="text-sm text-slate-600">{d.referral.minPaidMinor ? tx('إذا سجّلت عائلة برابطك ودفعت {0} على الأقل، يُضاف {1} إلى رصيدك.', fmtMoney(d.referral.minPaidMinor, d.currency), fmtMoney(d.referral.rewardMinor, d.currency)) : tx('إذا سجّلت عائلة برابطك ودفعت أول فاتورة، يُضاف {0} إلى رصيدك.', fmtMoney(d.referral.rewardMinor, d.currency))}</p>
                   <div className="mt-3 flex max-w-xl gap-2" dir="ltr"><Input readOnly aria-label={tx('رابط الدعوة')} value={link} onFocus={(e) => e.target.select()} /><Button variant="secondary" onClick={() => navigator.clipboard.writeText(link).then(() => fb.success(tx('نُسخ الرابط')), fb.error)}><Copy className="h-4 w-4" /> {tx('نسخ')}</Button></div>
+                  <a href={`https://wa.me/?text=${encodeURIComponent(`${tx('جرّبوا منصة حرف التعليمية لأطفالكم من 6 إلى 9 سنوات. هذا رابط التسجيل:')}\n${link}`)}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#25D366] px-5 font-medium text-ink hover:bg-[#1fc05b]"><MessageCircle className="h-5 w-5" aria-hidden /> {tx('أرسل الدعوة عبر واتساب')}</a>
                   {!!d.referral.items.length && <ul className="mt-4 divide-y divide-slate-100 text-sm">{d.referral.items.map((r) => <li key={r.id} className="flex items-center justify-between py-2"><span>{fmtDate(r.createdAt)}</span><Badge color={REF[r.status][1]}>{REF[r.status][0]}</Badge></li>)}</ul>}
                 </Card>
               )}

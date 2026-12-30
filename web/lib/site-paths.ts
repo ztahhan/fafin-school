@@ -1,5 +1,5 @@
 /** صفحات الموقع العام. لغتها من الرابط وحده: العربية في «/…» والإنجليزية في «/en/…» */
-const PAGES = ['', 'about', 'contact', 'faq', 'teachers', 'stages', 'grades', 'subjects', 'blog', 'join', 'teach', 'programs', 'privacy', 'terms', 'delete-account', 'verify'];
+const PAGES = ['', 'about', 'contact', 'faq', 'teachers', 'stages', 'grades', 'subjects', 'blog', 'worksheets', 'abroad', 'join', 'teach', 'programs', 'privacy', 'terms', 'delete-account', 'verify'];
 export const isSitePath = (path: string) => PAGES.includes(path.split('/')[1] ?? '');
 /** مقالات المدونة تُكتب بالعربية، فلا نسخة إنجليزية لها */
 export const arabicOnly = (path: string) => path === '/blog' || path.startsWith('/blog/');

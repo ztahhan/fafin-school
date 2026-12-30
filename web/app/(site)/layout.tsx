@@ -43,6 +43,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             <Link href="/about" className="hover:underline">{t('من نحن')}</Link>
             <Link href="/teachers" className="hover:underline">{t('المعلمون')}</Link>
             {!!articles.length && <Link href="/blog" className="hover:underline">{t('المدونة')}</Link>}
+            <Link href="/worksheets" className="hover:underline">{t('أوراق عمل مجانية')}</Link>
+            <Link href="/abroad" className="hover:underline">{t('العربية في الخارج')}</Link>
             <Link href="/faq" className="hover:underline">{t('أسئلة شائعة')}</Link>
             <Link href="/contact" className="hover:underline">{t('اتصل بنا')}</Link>
             <Link href="/join" className="hover:underline">{t('طلب تسجيل')}</Link>

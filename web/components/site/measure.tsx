@@ -54,7 +54,11 @@ export function Measure({ id }: { id: string }) {
     const click = (e: MouseEvent) => {
       const href = (e.target as Element | null)?.closest?.('a')?.getAttribute('href');
       if (!href) return;
-      if (href.includes('wa.me/')) track('click_whatsapp');
+      // المشاركة ليست رسالة إلينا
+      if (href.includes('wa.me/?')) track('share', { method: 'whatsapp' });
+      else if (href.includes('/sharer/')) track('share', { method: 'facebook' });
+      else if (/^\/worksheets\/.+\.pdf$/.test(href)) track('download_worksheet', { item: href.slice(12, -4) });
+      else if (href.includes('wa.me/')) track('click_whatsapp');
       else if (href.startsWith('mailto:')) track('click_email');
       else if (href.startsWith('tel:')) track('click_phone');
       else if (href.includes('play.google.com')) track('click_app');

@@ -5,6 +5,7 @@ import { JoinBand, JsonLd, PageHead, Questions, Weekly } from '@/components/site
 import { getLang, getT } from '@/lib/i18n-server';
 import { courseLd, seo } from '@/lib/seo';
 import { getSite } from '@/lib/site';
+import { SHEET_KEYS, SHEETS } from '@/lib/worksheets';
 import { GRADES, liveSubject, SUBJECT_KEYS, SUBJECTS, type SubjectKey } from '@/lib/site-content';
 
 type P = { params: Promise<{ slug: string }> };
@@ -72,6 +73,8 @@ export default async function SubjectPage({ params }: P) {
           <ul className="mt-7 space-y-5">
             {s.home.map((h) => <li key={h.ar} className="flex gap-3 text-lg leading-relaxed"><span aria-hidden className="mt-2.5 h-3 w-3 shrink-0 rounded-full bg-dot" />{h[lang]}</li>)}
           </ul>
+          {SHEET_KEYS.some((x) => SHEETS[x].subject === k) && <p className="mt-8 text-lg">{t('أوراق مجانية للطباعة:')} {SHEET_KEYS.filter((x) => SHEETS[x].subject === k).map((x, i) => <span key={x}>{i > 0 && ' · '}<Link href={`/worksheets/${x}`} className="font-medium underline decoration-brand-300 underline-offset-8 hover:decoration-ink">{SHEETS[x].name[lang]}</Link></span>)}</p>}
+          {k === 'arabic' && <p className="mt-4 text-lg">{t('تعيشون خارج البلاد العربية؟')} <Link href="/abroad" className="font-medium underline decoration-brand-300 underline-offset-8 hover:decoration-ink">{t('العربية لأطفالنا في الخارج')}</Link></p>}
         </div>
       </section>
 

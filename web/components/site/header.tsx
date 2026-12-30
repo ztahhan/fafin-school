@@ -17,6 +17,7 @@ export function SiteHeader({ hasPrograms, hasPrices, hasBlog }: { hasPrograms: b
     ...(hasPrices ? [{ href: '/#prices', label: t('الأسعار') }] : []),
     ...(hasPrograms ? [{ href: '/programs', label: t('الدورات') }] : []),
     ...(hasBlog ? [{ href: '/blog', label: t('المدونة') }] : []),
+    { href: '/worksheets', label: t('أوراق عمل') },
     { href: '/about', label: t('من نحن') },
     { href: '/teachers', label: t('المعلمون') },
     { href: '/faq', label: t('أسئلة شائعة') },
