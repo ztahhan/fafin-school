@@ -285,7 +285,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
           <div className="text-xs text-brand-100">{role === 'ADMIN' ? tx('لوحة الإدارة') : role === 'TEACHER' ? tx('لوحة الأستاذ') : tx('بوابة ولي الأمر')}</div>
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto px-3 py-3">
+      <div className="flex-1 overflow-y-auto px-3 py-3 [scrollbar-color:rgb(255_255_255/0.35)_transparent] [scrollbar-width:thin]">
         {groups.map((g, n) => (
           <Link
             key={g.items[0].href}
