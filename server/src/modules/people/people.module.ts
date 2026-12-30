@@ -5,6 +5,7 @@ import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsIn, IsInt, IsNotEmpty, Max, Min, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
+import { linkApplication } from '../../core/applications';
 import { ScopeService } from '../../core/scope.service';
 import { CurrentUser, RequirePermissions, Roles } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
@@ -31,6 +32,8 @@ class TeacherDto {
   /** دعوة بالبريد يختار فيها المعلم كلمة مروره */
   @IsOptional() @IsBoolean() invite?: boolean;
   @IsOptional() @IsArray() @ArrayMaxSize(40) @IsUUID('all', { each: true }) subjectIds?: string[];
+  /** طلب الانضمام المقبول الذي يُنشأ منه الحساب */
+  @IsOptional() @IsUUID() applicationId?: string;
   @IsOptional() @IsArray() @ArrayMaxSize(12) @IsString({ each: true }) @MaxLength(40, { each: true }) languages?: string[];
   @IsOptional() @IsInt() @Min(0) @Max(60) experienceYears?: number;
   @IsOptional() @IsIn(EMPLOYMENT) employmentStatus?: string;
@@ -140,7 +143,8 @@ export class PeopleService {
           subjects: dto.subjectIds?.length ? { create: [...new Set(dto.subjectIds)].map((subjectId) => ({ subjectId })) } : undefined,
         },
       });
-      await this.audit.log({ userId: actor.id, action: 'TEACHER_CREATED', entity: 'Teacher', entityId: teacher.id, details: { fullName: dto.fullName, username: user.username } }, tx);
+      if (dto.applicationId) await linkApplication(tx, dto.applicationId, user.id);
+      await this.audit.log({ userId: actor.id, action: 'TEACHER_CREATED', entity: 'Teacher', entityId: teacher.id, details: { fullName: dto.fullName, username: user.username, applicationId: dto.applicationId } }, tx);
       return { teacher, user, credentials: { username: user.username, tempPassword } };
     });
     return { ...r, invitation: dto.invite ? await this.invitations.send(actor, r.user.id) : null };

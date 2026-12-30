@@ -50,6 +50,7 @@ model User {
 
   teacher             Teacher?
   guardian            Guardian?
+  application         TeacherApplication?
   permissionOverrides UserPermission[]
   notifications       Notification[]
   auditLogs           AuditLog[]
@@ -1074,6 +1075,9 @@ model TeacherApplication {
   message         String?
   status          InquiryStatus  @default(NEW)
   adminNote       String?
+  /// الحساب الذي أُنشئ من هذا الطلب: معلم أو إداري
+  userId          String?        @unique
+  user            User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
@@ -1759,6 +1763,11 @@ model Plan {
   creditsSince  DateTime?
   /// مدة الوحدة بالأسابيع. حين تُحدد يكون السعر أسبوعياً ولا تُستعمل months
   weeks         Int?
+  /// WEEK أو MONTH (أربعة أسابيع) أو YEAR. الشهرية والسنوية تُباع مدداً كاملة
+  period        String         @default("WEEK")
+  /// ملاحظة إعلانية تظهر على الباقة في الموقع: «توفير 20%»، «عرض محدود»
+  note          String?
+  noteEn        String?
   /// GENERAL أو SUBJECT (مادة واحدة) أو BUNDLE (باقة مواد) أو CUSTOM (مواد مختارة، يُحسب سعرها من أسعار المواد)
   kind          String         @default("GENERAL")
   subjectIds    String[]       @default([])

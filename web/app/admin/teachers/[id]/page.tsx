@@ -1,7 +1,7 @@
 'use client';
 import { tx } from '@/lib/i18n';
 import { use, useState } from 'react';
-import { Archive, KeyRound, ListChecks, Pencil, RotateCcw } from 'lucide-react';
+import { Archive, FileSignature, KeyRound, ListChecks, Pencil, RotateCcw } from 'lucide-react';
 import { TeacherAssignModal, TeacherAssignments } from '@/components/teacher-assign';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
@@ -52,6 +52,7 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
                   <Button variant="secondary" onClick={() => setEditing(true)}>
                     <Pencil className="h-4 w-4" /> {tx('تعديل')}
                   </Button>
+                  {can('contracts.manage') && !t.archivedAt && <LinkButton href={`/admin/contracts?new=${id}`}><FileSignature className="h-4 w-4" /> {tx('إنشاء عقد')}</LinkButton>}
                   {can('users.view') && <LinkButton href={`/admin/users/${t.user.id}`}>{tx('الحساب والدعوة')}</LinkButton>}
                   {can('users.edit') && !t.user.pendingInvite && (
                     <Button

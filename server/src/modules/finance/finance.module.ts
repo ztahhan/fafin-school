@@ -59,6 +59,10 @@ class PlanDto {
   @IsOptional() @ValidateNested() @Type(() => CreditRulesDto) creditRules?: CreditRulesDto;
   /** السعر لهذا العدد من الأسابيع. فارغ: باقة بالأشهر */
   @ValidateIf((_, v) => v !== null && v !== undefined) @IsInt() @Min(1) @Max(52) weeks?: number | null;
+  /** وحدة السعر. MONTH: months شهراً، كل شهر أربعة أسابيع. YEAR: سنة واحدة */
+  @IsOptional() @IsIn(['WEEK', 'MONTH', 'YEAR']) period?: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(60) note?: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(60) noteEn?: string;
   @IsOptional() @IsIn(['GENERAL', 'SUBJECT', 'BUNDLE', 'CUSTOM']) kind?: string;
   @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(20) @IsUUID('all', { each: true }) subjectIds?: string[];
   @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(20) @IsUUID('all', { each: true }) gradeLevelIds?: string[];

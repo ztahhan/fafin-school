@@ -17,7 +17,8 @@ export interface ContractInput {
   teacherId: string; title: string; startsOn: string; endsOn?: string | null; payModel: string; monthlyMinor?: number; rateMinor?: number; rateUnit?: string | null; weeklyHours?: number | null; weeklyLessons?: number | null;
   subjectIds?: string[]; sectionIds?: string[]; terms?: string; fileId?: string | null;
 }
-const include = { teacher: { select: { id: true, userId: true, user: { select: { fullName: true } } } }, file: { select: { id: true, originalName: true, mimeType: true, size: true } }, agreements: { select: { id: true, effectiveFrom: true, endsOn: true } }, signatures: { where: { voidedAt: null }, orderBy: { signedAt: 'asc' } } } satisfies Prisma.TeacherContractInclude;
+const include = { teacher: { select: { id: true, userId: true, specialization: true, qualification: true, experienceYears: true, user: { select: { fullName: true, phone: true, email: true } } } }, file: { select: { id: true, originalName: true, mimeType: true, size: true } }, agreements: { select: { id: true, effectiveFrom: true, endsOn: true } }, signatures: { where: { voidedAt: null }, orderBy: { signedAt: 'asc' } } } satisfies Prisma.TeacherContractInclude;
+const partyOf = (t: { specialization: string | null; qualification: string | null; experienceYears: number | null; user: { phone: string | null; email: string | null } }) => ({ phone: t.user.phone, email: t.user.email, specialization: t.specialization, qualification: t.qualification, experienceYears: t.experienceYears });
 type Row = Prisma.TeacherContractGetPayload<{ include: typeof include }>;
 const hash = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 export type Party = 'TEACHER' | 'PLATFORM';
@@ -46,7 +47,7 @@ export class ContractsService {
       this.prisma.section.findMany({ where: { id: { in: rows.flatMap((r) => r.sectionIds) } }, include: { gradeLevel: true } }),
       this.prisma.financeSettings.findUnique({ where: { id: 1 } }),
     ]);
-    return rows.map(({ teacher, signContent, signatures, ...c }) => ({ ...c, signing: this.signing(signContent, c.signSentAt, signatures, admin), state: this.state(c), currency: fs?.currency ?? 'USD', teacher: { id: teacher.id, fullName: teacher.user.fullName }, subjects: subjects.filter((x) => c.subjectIds.includes(x.id)), sections: sections.filter((x) => c.sectionIds.includes(x.id)).map((x) => ({ id: x.id, name: groupName(x) })) }));
+    return rows.map(({ teacher, signContent, signatures, ...c }) => ({ ...c, signing: this.signing(signContent, c.signSentAt, signatures, admin), state: this.state(c), currency: fs?.currency ?? 'USD', teacher: { id: teacher.id, fullName: teacher.user.fullName, ...partyOf(teacher) }, subjects: subjects.filter((x) => c.subjectIds.includes(x.id)), sections: sections.filter((x) => c.sectionIds.includes(x.id)).map((x) => ({ id: x.id, name: groupName(x) })) }));
   }
 
   /** حال التوقيع. البصمة تُحسب من جديد كل مرة، فيظهر أي تغيير في نص وُقّع */
@@ -74,6 +75,25 @@ export class ContractsService {
     const [v] = await this.views([await this.row(id)], true);
     const history = await this.prisma.auditLog.findMany({ where: { entity: 'TeacherContract', entityId: id }, orderBy: { createdAt: 'desc' }, take: 100, select: { id: true, action: true, details: true, createdAt: true, user: { select: { fullName: true } } } });
     return { ...v, history };
+  }
+
+  /** ما تعرفه المنصة عن المعلم مما يدخل في عقده: موادّه وشعبه وحصصه وآخر أجر متفق عليه. لا يُحفظ شيء هنا */
+  async draft(teacherId: string) {
+    const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true }, select: { id: true } });
+    const t = await this.prisma.teacher.findUnique({ where: { id: teacherId }, include: { user: { select: { fullName: true, phone: true, email: true } }, subjects: { select: { subjectId: true } }, assignments: { where: { sectionSubject: { section: { yearId: year?.id ?? '', isActive: true } } }, select: { sectionSubject: { select: { subjectId: true, sectionId: true } } } }, contracts: { orderBy: { startsOn: 'desc' }, take: 1 } } });
+    if (!t || t.archivedAt) throw new NotFoundException('الأستاذ غير موجود أو مؤرشف');
+    const now = today(), open = { teacherId, OR: [{ endsOn: null }, { endsOn: { gte: now } }] };
+    const [weeklyLessons, agreement, active] = await Promise.all([
+      year ? this.prisma.timetableEntry.count({ where: { teacherId, yearId: year.id } }) : 0,
+      this.prisma.compensationAgreement.findFirst({ where: { ...open, effectiveFrom: { lte: now }, model: { notIn: ['REVENUE_PERCENT', 'CUSTOM'] } }, orderBy: { effectiveFrom: 'desc' } }),
+      this.prisma.teacherContract.findFirst({ where: { ...open, status: 'ACTIVE' }, select: { number: true, endsOn: true } }),
+    ]);
+    const last = t.contracts[0], a = t.assignments.map((x) => x.sectionSubject), unique = (l: string[]) => [...new Set(l)];
+    const pay = agreement ? { payModel: agreement.model !== 'MONTHLY' && agreement.monthlyMinor ? 'MIXED' : (agreement.model as string), monthlyMinor: agreement.model === 'MONTHLY' ? agreement.rateMinor : agreement.monthlyMinor, rateMinor: agreement.model === 'MONTHLY' ? 0 : agreement.rateMinor, rateUnit: agreement.model === 'MONTHLY' ? null : (agreement.model as string) }
+      : last ? { payModel: last.payModel, monthlyMinor: last.monthlyMinor, rateMinor: last.rateMinor, rateUnit: last.rateUnit } : null;
+    // عقد ساري له نهاية: الجديد يبدأ بعده بيوم
+    const start = active?.endsOn ? new Date(+active.endsOn + DAY) : t.hireDate && t.hireDate > now ? t.hireDate : now;
+    return { teacher: { id: t.id, fullName: t.user.fullName, ...partyOf(t) }, startsOn: iso(start), subjectIds: unique([...a.map((x) => x.subjectId), ...t.subjects.map((x) => x.subjectId)]), sectionIds: unique(a.map((x) => x.sectionId)), weeklyLessons: weeklyLessons || null, pay, active };
   }
 
   private check(d: ContractInput) {
@@ -137,7 +157,7 @@ export class ContractsService {
     const row = await this.row(id), [c] = await this.views([row], true);
     if (c.status === 'ENDED') throw new BadRequestException('أُنهي هذا العقد');
     const content = JSON.stringify({
-      v: 1, number: c.number, title: c.title, teacher: c.teacher.fullName, startsOn: iso(c.startsOn), endsOn: c.endsOn && iso(c.endsOn), payModel: c.payModel, monthlyMinor: c.monthlyMinor, rateMinor: c.rateMinor, rateUnit: c.rateUnit, currency: c.currency,
+      v: 2, number: c.number, title: c.title, teacher: c.teacher.fullName, party: partyOf(row.teacher), startsOn: iso(c.startsOn), endsOn: c.endsOn && iso(c.endsOn), payModel: c.payModel, monthlyMinor: c.monthlyMinor, rateMinor: c.rateMinor, rateUnit: c.rateUnit, currency: c.currency,
       weeklyHours: c.weeklyHours, weeklyLessons: c.weeklyLessons, subjects: c.subjects.map((x) => x.name), sections: c.sections.map((x) => x.name), terms: c.terms,
     });
     // updatedAt: تعديل وصل بين القراءة والتجميد يوقف الإرسال، فلا يُجمّد نص قديم

@@ -4,6 +4,8 @@ import * as bcrypt from 'bcryptjs';
 import { randomBytes, randomInt } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
+import { NO_ACCESS } from '../../core/scope.service';
+import { linkApplication } from '../../core/applications';
 import { loginAttempts } from '../../core/login-attempts';
 import { PermissionsService } from '../../core/permissions.service';
 import { ADMIN_ONLY_PERMISSIONS, ADMIN_ROLES, ALL_PERMISSIONS, CRITICAL_PERMISSIONS, IMPLIED, LOCKED_ADMIN_PERMISSIONS, PERMISSIONS, Permission } from '../../common/permissions';
@@ -227,13 +229,15 @@ export class UsersService {
     if (!(await this.grantable(actor)).includes(r)) throw new ForbiddenException('لا يمكنك منح نوع حساب صلاحياته أوسع من صلاحياتك');
   }
 
-  async createAdmin(actor: AuthUser, dto: Omit<AccountInput, 'role'>) {
+  async createAdmin(actor: AuthUser, dto: Omit<AccountInput, 'role'> & { applicationId?: string }) {
     const adminRole = dto.adminRole ?? 'ADMIN';
     await this.assertCan(actor, 'create', { role: 'ADMIN', adminRole });
     await this.assertGrantable(actor, adminRole);
     assertRecentPassword(actor);
+    if (dto.applicationId && !actor.permissions.includes('teachers.manage')) throw new ForbiddenException(NO_ACCESS);
     return this.prisma.$transaction(async (tx) => {
       const r = await this.createAccount(tx, { ...dto, adminRole, role: 'ADMIN' });
+      if (dto.applicationId) await linkApplication(tx, dto.applicationId, r.user.id);
       await this.audit.log({ userId: actor.id, action: 'USER_CREATED', entity: 'User', entityId: r.user.id, details: { role: 'ADMIN', username: r.user.username }, after: { adminRole, email: r.user.email, status: r.user.status } }, tx);
       return r;
     });

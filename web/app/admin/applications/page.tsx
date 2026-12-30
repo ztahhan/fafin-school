@@ -9,11 +9,12 @@ import { useApi } from '@/lib/hooks';
 import { useFeedback } from '@/components/feedback';
 import { LastEmail, RequestEmail, RequestStatus as Status, RequestUpdate, RequestUpdateTarget } from '@/components/request-update';
 import { ExportButton, PickBox, PrintableRequest, RequestSheets, useSelection } from '@/components/request-print';
+import { HireButtons, Hiring } from '@/components/onboarding';
 import { Button, Card, DataState, Modal, PageHeader, Select, Table, Tabs, Td, Textarea, Th } from '@/components/ui';
 
 const STATUS: Record<Status, string> = { NEW: tx('جديد'), CONTACTED: tx('تم التواصل'), ENROLLED: tx('قُبل'), CLOSED: tx('مغلق') };
 interface Application {
-  id: string; fullName: string; phone: string; email: string | null; specialty: string; experienceYears: number | null; message: string | null; status: Status; adminNote: string | null; createdAt: string; emails: RequestEmail[];
+  id: string; fullName: string; phone: string; email: string | null; specialty: string; experienceYears: number | null; message: string | null; status: Status; adminNote: string | null; createdAt: string; emails: RequestEmail[]; lang: string; account: Hiring['account']; match: Hiring['match'];
 }
 
 const toPrint = (r: Application): PrintableRequest => ({
@@ -56,7 +57,7 @@ export default function ApplicationsPage() {
 
   return (
     <div>
-      <PageHeader title={tx('طلبات المعلمين')} subtitle={tx('طلبات الانضمام الواردة من موقع المنصة. الطلب لا ينشئ حساباً؛ بعد القبول أضف المعلم من صفحة الأساتذة')} />
+      <PageHeader title={tx('طلبات المعلمين')} subtitle={tx('طلبات الانضمام الواردة من موقع المنصة. بعد القبول أنشئ حساب صاحب الطلب وحدد وظيفته، ثم أنشئ عقده. تُملأ البيانات من الطلب')} />
       <Tabs value={tab} onChange={setTab} tabs={[...(Object.keys(STATUS) as Status[]).map((s) => ({ value: s as string, label: `${STATUS[s]} (${q.data?.counts[s] ?? 0})` })), { value: 'ALL', label: tx('الكل') }]} />
       <div className="mt-4 flex justify-end"><ExportButton count={sel.selected.length} onClick={() => setPrinting((q.data?.items ?? []).filter((r) => sel.has(r.id)).map(toPrint))} /></div>
       <Card padded={false} className="mt-3">
@@ -68,7 +69,7 @@ export default function ApplicationsPage() {
                 {d.items.map((r) => (
                   <tr key={r.id}>
                     <Td><PickBox label={tx('تحديد طلب {0}', r.fullName)} checked={sel.has(r.id)} onChange={() => sel.toggle(r.id)} /></Td>
-                    <Td className="font-medium">{r.fullName}</Td>
+                    <Td className="font-medium">{r.fullName}{r.status === 'ENROLLED' && <div className="mt-1.5 font-normal"><HireButtons r={r} onChange={q.reload} /></div>}</Td>
                     <Td>
                                             {r.email && <a href={`mailto:${r.email}`} className="block text-xs text-brand-700 hover:underline" dir="ltr">{r.email}</a>}
                       <a href={`tel:${r.phone}`} className="mt-0.5 flex items-center gap-1 text-xs text-brand-700 hover:underline"><Phone className="h-3 w-3" /> <PhoneText value={r.phone} /></a>

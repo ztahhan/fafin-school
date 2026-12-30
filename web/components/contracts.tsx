@@ -1,12 +1,13 @@
 'use client';
 import { tx } from '@/lib/i18n';
-import { useState } from 'react';
-import { FileDown, PenLine, Plus, Send } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { FileDown, PenLine, Plus, Send, Sparkles } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { AUDIT_ACTIONS, fmtDate, fmtDateTime, isoDate } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { fromMinor, toMinor } from '@/lib/money';
-import { ContractDocument, PAY, PayText, PrintContract, Signing, SignModal } from './contract-document';
+import { ContractDocument, PartyTable, PAY, PayText, PrintContract, Signing, SignModal, TeacherParty } from './contract-document';
 import { FileChips, UploadButton, useUploadsHook } from './communication';
 import { MoneyInput } from './finance';
 import { useAction } from './learning/action';
@@ -17,7 +18,7 @@ import { Badge, Button, Card, Checkbox, DataState, Empty, Field, Input, Modal, S
 
 export interface Contract {
   id: string; number: string | null; title: string; status: string; state: string; currency: string; startsOn: string; endsOn: string | null; payModel: string; monthlyMinor: number | null; rateMinor: number | null; rateUnit: string | null; weeklyHours: number | null; weeklyLessons: number | null; terms: string | null; endReason?: string | null;
-  teacher: { id: string; fullName: string }; subjects: { id: string; name: string }[]; sections: { id: string; name: string }[]; file: { id: string; originalName: string; mimeType: string; size: number } | null;
+  teacher: { id: string; fullName: string } & TeacherParty; subjects: { id: string; name: string }[]; sections: { id: string; name: string }[]; file: { id: string; originalName: string; mimeType: string; size: number } | null;
   signing: Signing | null;
   history?: { id: string; action: string; createdAt: string; user: { fullName: string } | null }[];
 }
@@ -43,10 +44,12 @@ const SUGGESTED = [
 ].join('\n');
 
 /** عقود المعلمين. manage: الإدارة تنشئ وتفعّل وتنهي؛ وبدونها المعلم يقرأ عقوده */
-export function ContractsView({ manage }: { manage?: boolean }) {
+export function ContractsView({ manage, teacher, openId, onParams }: { manage?: boolean; /** افتح عقداً جديداً لهذا المعلم */ teacher?: string | null; openId?: string | null; onParams?: () => void }) {
   const teachers = useTeacherOptions(!!manage);
   const [teacherId, setTeacherId] = useState(''), [open, setOpen] = useState<Contract | null>(null), [edit, setEdit] = useState<Contract | 'new' | null>(null);
+  useEffect(() => { if (teacher) setEdit('new'); }, [teacher]);
   const q = useApi<Contract[]>(`/contracts${qs({ teacherId })}`);
+  useEffect(() => { const c = openId && q.data?.find((x) => x.id === openId); if (c) { setOpen(c); onParams?.(); } }, [openId, q.data, onParams]);
   return (
     <Card padded={false} title={tx('العقود')} actions={manage && <><Select className="w-52" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder={tx('كل المعلمين')} options={teachers} /><Button size="sm" onClick={() => setEdit('new')}><Plus className="h-4 w-4" /> {tx('عقد جديد')}</Button></>}>
       <DataState {...q}>
@@ -69,7 +72,7 @@ export function ContractsView({ manage }: { manage?: boolean }) {
         )}
       </DataState>
       {open && <ContractModal c={open} manage={manage} onClose={() => setOpen(null)} onEdit={(c) => { setOpen(null); setEdit(c); }} onChanged={() => { setOpen(null); q.reload(); }} onReload={q.reload} />}
-      {edit && <ContractForm c={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); q.reload(); }} />}
+      {edit && <ContractForm c={edit === 'new' ? null : edit} teacher={edit === 'new' ? teacher : null} onClose={() => { setEdit(null); onParams?.(); }} onSaved={(c) => { setEdit(null); onParams?.(); q.reload(); if (edit === 'new') setOpen(c); }} />}
     </Card>
   );
 }
@@ -117,10 +120,16 @@ function ContractModal({ c: row, manage, onClose, onEdit, onChanged, onReload }:
   );
 }
 
-function ContractForm({ c, onClose, onSaved }: { c: Contract | null; onClose: () => void; onSaved: () => void }) {
+interface Draft { teacher: TeacherParty & { id: string; fullName: string }; startsOn: string; subjectIds: string[]; sectionIds: string[]; weeklyLessons: number | null; pay: { payModel: string; monthlyMinor: number; rateMinor: number; rateUnit: string | null } | null; active: { number: string; endsOn: string | null } | null }
+function ContractForm({ c, teacher, onClose, onSaved }: { c: Contract | null; teacher?: string | null; onClose: () => void; onSaved: (c: Contract) => void }) {
   const a = useAction(), up = useUploadsHook(), teachers = useTeacherOptions();
   const subjects = useApi<{ id: string; name: string }[]>('/subjects'), sections = useSections(), money = useApi<{ currency: string }>('/finance/settings');
-  const [f, setF] = useState({ teacherId: c?.teacher.id ?? '', title: c?.title ?? tx('عقد تدريس'), startsOn: c?.startsOn.slice(0, 10) ?? isoDate(), endsOn: c?.endsOn?.slice(0, 10) ?? '', payModel: c?.payModel ?? 'PER_LESSON', monthly: c?.monthlyMinor ? fromMinor(c.monthlyMinor) : '', rate: c?.rateMinor ? fromMinor(c.rateMinor) : '', rateUnit: c?.rateUnit ?? 'PER_LESSON', weeklyHours: c?.weeklyHours?.toString() ?? '', weeklyLessons: c?.weeklyLessons?.toString() ?? '', subjectIds: c?.subjects.map((x) => x.id) ?? [], sectionIds: c?.sections.map((x) => x.id) ?? [], terms: c?.terms ?? '' });
+  const [f, setF] = useState({ teacherId: c?.teacher.id ?? teacher ?? '', title: c?.title ?? tx('عقد تدريس'), startsOn: c?.startsOn.slice(0, 10) ?? isoDate(), endsOn: c?.endsOn?.slice(0, 10) ?? '', payModel: c?.payModel ?? 'PER_LESSON', monthly: c?.monthlyMinor ? fromMinor(c.monthlyMinor) : '', rate: c?.rateMinor ? fromMinor(c.rateMinor) : '', rateUnit: c?.rateUnit ?? 'PER_LESSON', weeklyHours: c?.weeklyHours?.toString() ?? '', weeklyLessons: c?.weeklyLessons?.toString() ?? '', subjectIds: c?.subjects.map((x) => x.id) ?? [], sectionIds: c?.sections.map((x) => x.id) ?? [], terms: c?.terms ?? '' });
+  // بيانات المعلم المختار تملأ العقد الجديد. ما يخص الاتفاق نفسه يكتبه المدير
+  const draft = useApi<Draft>(!c && f.teacherId ? `/contracts/draft?teacherId=${f.teacherId}` : null), d0 = draft.data?.teacher.id === f.teacherId ? draft.data : null;
+  useEffect(() => {
+    if (d0) setF((x) => ({ ...x, title: d0.teacher.specialization ? tx('عقد تدريس — {0}', d0.teacher.specialization) : tx('عقد تدريس'), startsOn: d0.startsOn, subjectIds: d0.subjectIds, sectionIds: d0.sectionIds, weeklyLessons: d0.weeklyLessons?.toString() ?? '', terms: x.terms || SUGGESTED, ...(d0.pay ? { payModel: d0.pay.payModel, monthly: d0.pay.monthlyMinor ? fromMinor(d0.pay.monthlyMinor) : '', rate: d0.pay.rateMinor ? fromMinor(d0.pay.rateMinor) : '', rateUnit: d0.pay.rateUnit ?? 'PER_LESSON' } : {}) }));
+  }, [d0]);
   const [saving, setSaving] = useState(false), currency = money.data?.currency ?? c?.currency ?? '';
   const flip = (k: 'subjectIds' | 'sectionIds', id: string) => setF({ ...f, [k]: f[k].includes(id) ? f[k].filter((x) => x !== id) : [...f[k], id] });
   const fixed = ['MONTHLY', 'MIXED'].includes(f.payModel), rated = f.payModel !== 'MONTHLY', paid = !!c && c.status !== 'DRAFT';
@@ -129,7 +138,8 @@ function ContractForm({ c, onClose, onSaved }: { c: Contract | null; onClose: ()
     if (monthlyMinor === null || rateMinor === null) return a.error(new Error(tx('اكتب مبلغاً صحيحاً')));
     setSaving(true);
     const d = { teacherId: f.teacherId, title: f.title, startsOn: f.startsOn, endsOn: f.endsOn || null, payModel: f.payModel, monthlyMinor, rateMinor, rateUnit: f.payModel === 'MIXED' ? f.rateUnit : rated ? f.payModel : null, weeklyHours: f.weeklyHours ? Number(f.weeklyHours) : null, weeklyLessons: f.weeklyLessons ? Number(f.weeklyLessons) : null, subjectIds: f.subjectIds, sectionIds: f.sectionIds, terms: f.terms, fileId: up.files[up.files.length - 1]?.id ?? c?.file?.id ?? null };
-    await a.run(() => (c ? api.put(`/contracts/${c.id}`, d) : api.post('/contracts', d)), tx('حُفظ العقد'), onSaved);
+    let r: Contract | undefined;
+    await a.run(async () => { r = await (c ? api.put<Contract>(`/contracts/${c.id}`, d) : api.post<Contract>('/contracts', d)); }, tx('حُفظ العقد'), () => r && onSaved(r));
     setSaving(false);
   };
   return (
@@ -147,6 +157,14 @@ function ContractForm({ c, onClose, onSaved }: { c: Contract | null; onClose: ()
         <Field label={tx('الساعات الأسبوعية')}><Input type="number" min={0} max={100} value={f.weeklyHours} onChange={(e) => setF({ ...f, weeklyHours: e.target.value })} /></Field>
         <Field label={tx('الحصص الأسبوعية')}><Input type="number" min={0} max={100} value={f.weeklyLessons} onChange={(e) => setF({ ...f, weeklyLessons: e.target.value })} /></Field>
       </div>
+      {d0 && (
+        <div className="mt-5 rounded-2xl bg-brand-50 p-4 text-sm">
+          <p className="flex items-center gap-2 font-semibold text-brand-800"><Sparkles className="h-4 w-4" aria-hidden /> {tx('مُلئ العقد من ملف المعلم. راجعه وأكمل الأجر والمدة.')}</p>
+          <div className="bg-inherit [&_h3]:hidden [&_dl]:mt-3 [&_dl]:bg-white"><PartyTable name={d0.teacher.fullName} p={d0.teacher} /></div>
+          {(!d0.teacher.phone || !d0.teacher.email || !d0.teacher.qualification) && <p className="mt-2 text-slate-700">{tx('ينقص الملف')}: {[!d0.teacher.phone && tx('الهاتف'), !d0.teacher.email && tx('البريد الإلكتروني'), !d0.teacher.qualification && tx('المؤهل العلمي')].filter(Boolean).join('، ')}. <Link className="font-medium text-brand-700 underline" href={`/admin/teachers/${d0.teacher.id}`}>{tx('أكمل ملف المعلم')}</Link></p>}
+          {d0.active && <p className="mt-2 rounded-lg bg-[#fff6da] px-3 py-2">{d0.active.endsOn ? tx('للمعلم عقد سارٍ {0} ينتهي في {1}، فاقترحنا بداية هذا العقد بعده.', d0.active.number, fmtDate(d0.active.endsOn)) : tx('للمعلم عقد مفتوح سارٍ {0}. أنهِه قبل تفعيل عقد جديد.', d0.active.number)}</p>}
+        </div>
+      )}
       <fieldset className="mt-4"><legend className="mb-2 text-sm font-medium">{tx('المواد')}</legend><div className="flex flex-wrap gap-x-5 gap-y-2">{subjects.data?.map((x) => <Checkbox key={x.id} label={x.name} checked={f.subjectIds.includes(x.id)} onChange={() => flip('subjectIds', x.id)} />)}</div></fieldset>
       <fieldset className="mt-4"><legend className="mb-2 text-sm font-medium">{tx('الشعب')}</legend><div className="grid gap-2 sm:grid-cols-2">{sections.data?.map((x) => <Checkbox key={x.id} label={sectionLabel(x)} checked={f.sectionIds.includes(x.id)} onChange={() => flip('sectionIds', x.id)} />)}</div></fieldset>
       {!f.terms && <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-brand-50 p-3 text-sm"><Button size="sm" variant="secondary" onClick={() => setF({ ...f, terms: SUGGESTED })}>{tx('إضافة بنود مقترحة')}</Button><span className="text-slate-700">{tx('نص عام تعدّله كما تشاء وتكمل ما بين القوسين. راجعه مع مختص قانوني قبل اعتماده.')}</span></div>}

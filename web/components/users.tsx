@@ -13,7 +13,8 @@ import { CredentialsModal } from './credentials';
 import { Catalog } from './permissions';
 import { PhoneInput, PhoneText } from './phone';
 import { StudentForm } from './student-form';
-import { TeacherForm } from './teacher-form';
+import { Applicant, TeacherForm } from './teacher-form';
+import { Waiting } from './onboarding';
 import { GuardianForm } from './guardian-form';
 import { Badge, Button, Card, Checkbox, DataState, Field, Input, inputCls, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select, StatCard, Table, Tabs, Td, Th } from './ui';
 
@@ -36,12 +37,12 @@ export function StatusBadge({ u }: { u: Pick<UserRow, 'status' | 'locked' | 'mus
 }
 export const roleName = (u: { role: string; adminRole?: string | null }) => (u.role === 'ADMIN' ? ADMIN_ROLE_LABELS[u.adminRole ?? 'ADMIN'] : u.role === 'TEACHER' ? tx('معلم') : ROLE_LABELS[u.role]);
 
-type Tab = 'ADMIN' | 'TEACHER' | 'PARENT' | 'STUDENT' | 'INVITES';
+type Tab = 'ADMIN' | 'TEACHER' | 'PARENT' | 'STUDENT' | 'INVITES' | 'WAITING';
 export function UsersPage() {
   const { can } = useSession();
   const s = useApi<Summary>('/users/summary');
-  const tabs = ([['ADMIN', tx('المدراء'), can('admins.manage')], ['TEACHER', tx('المعلمون'), can('teachers.view')], ['PARENT', tx('أولياء الأمور'), can('guardians.view')], ['STUDENT', tx('الطلاب'), can('students.view')], ['INVITES', tx('الدعوات'), true]] as [Tab, string, boolean][]).filter((t) => t[2]);
-  const [tab, setTab] = useState<Tab>(tabs[0][0]);
+  const tabs = ([['ADMIN', tx('المدراء'), can('admins.manage')], ['TEACHER', tx('المعلمون'), can('teachers.view')], ['PARENT', tx('أولياء الأمور'), can('guardians.view')], ['STUDENT', tx('الطلاب'), can('students.view')], ['WAITING', tx('مقبولون بلا حساب'), can('teachers.manage') || can('students.manage')], ['INVITES', tx('الدعوات'), true]] as [Tab, string, boolean][]).filter((t) => t[2]);
+  const [tab, setTab] = useState<Tab>(() => { const t = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('tab'); return tabs.find((x) => x[0] === t)?.[0] ?? tabs[0][0]; });
   const d = s.data, n = (v: number | null | undefined) => v ?? '—';
   return (
     <div>
@@ -56,7 +57,7 @@ export function UsersPage() {
         {d && <StatCard label={tx('حسابات موقوفة')} value={d.suspended} icon={<UserX className="h-5 w-5" />} color="red" />}
       </div>
       <Tabs tabs={tabs.map(([value, label]) => ({ value, label }))} value={tab} onChange={(v) => setTab(v as Tab)} />
-      {tab === 'INVITES' ? <Invitations onChange={s.reload} /> : tab === 'STUDENT' ? <Students onChange={s.reload} /> : <Accounts key={tab} role={tab} onChange={s.reload} />}
+      {tab === 'WAITING' ? <Waiting onChange={s.reload} /> : tab === 'INVITES' ? <Invitations onChange={s.reload} /> : tab === 'STUDENT' ? <Students onChange={s.reload} /> : <Accounts key={tab} role={tab} onChange={s.reload} />}
       {d && (
         <div className="mt-5 grid gap-5 lg:grid-cols-2">
           <Card title={tx('أحدث الحسابات')}>
@@ -209,15 +210,15 @@ export function FirstLogin({ invite, onChange }: { invite: boolean; onChange: (v
   return <div className="rounded-lg bg-slate-50 p-3 sm:col-span-2"><Checkbox label={tx('إرسال دعوة إلى بريده ليختار كلمة مروره بنفسه')} checked={invite} onChange={onChange} /><p className="mt-1 text-xs text-slate-500">{invite ? tx('يبقى الحساب مغلقاً حتى يقبل الدعوة، ويؤكد القبول ملكيته للبريد.') : tx('ستظهر لك كلمة مرور مؤقتة مرة واحدة، ويغيّرها صاحب الحساب عند أول دخول.')}</p></div>;
 }
 
-function AdminForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+export function AdminForm({ from, role, onClose, onSaved }: { from?: Applicant; role?: string; onClose: () => void; onSaved: () => void }) {
   const a = useAction(), cat = useApi<Catalog>('/permissions/catalog');
-  const [f, setF] = useState({ fullName: '', username: '', phone: '', email: '', language: 'ar', adminRole: '' }), [invite, setInvite] = useState(true), [busy, setBusy] = useState(false);
+  const [f, setF] = useState({ fullName: from?.fullName ?? '', username: '', phone: from?.phone ?? '', email: from?.email ?? '', language: from?.lang ?? 'ar', adminRole: role ?? '' }), [invite, setInvite] = useState(!from || !!from.email), [busy, setBusy] = useState(false);
   const [creds, setCreds] = useState<{ username: string; tempPassword?: string } | null>(null);
   const roles = cat.data?.grantable ?? [];
   const save = async () => {
     setBusy(true);
     try {
-      const r = await api.post<{ user: UserRow; tempPassword?: string; invitation: Sent }>('/users', { ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), invite });
+      const r = await api.post<{ user: UserRow; tempPassword?: string; invitation: Sent }>('/users', { ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), invite, ...(from ? { applicationId: from.id } : {}) });
       onSaved();
       if (r.invitation) { if (r.invitation.sent) a.success(r.invitation.message); else a.error(new Error(r.invitation.message)); onClose(); }
       else setCreds({ username: r.user.username, tempPassword: r.tempPassword });

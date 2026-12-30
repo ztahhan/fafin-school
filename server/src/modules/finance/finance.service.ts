@@ -26,7 +26,7 @@ const invoiceInclude = {
   guardian: { include: { user: { select: { id: true, fullName: true, phone: true, email: true } } } },
 } satisfies Prisma.InvoiceInclude;
 const subInclude = {
-  plan: { select: { id: true, name: true, months: true, weeks: true, kind: true, priceMinor: true, isActive: true } },
+  plan: { select: { id: true, name: true, months: true, weeks: true, period: true, kind: true, priceMinor: true, isActive: true } },
   student: { select: { id: true, fullName: true } },
   guardian: { select: { id: true, user: { select: { fullName: true } } } },
   invoices: { select: { id: true, number: true, status: true, totalMinor: true, paidMinor: true }, orderBy: { createdAt: 'desc' } },
@@ -53,12 +53,16 @@ export class FinanceService {
   plans() {
     return this.prisma.plan.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], include: { _count: { select: { subscriptions: true } } } });
   }
-  async savePlan(user: AuthUser, id: string | null, dto: { name: string; description?: string; priceMinor: number; months: number; isActive?: boolean; sortOrder?: number; playProductId?: string; lessonCredits?: number | null; creditPeriod?: string; creditKinds?: string[]; creditRules?: object; weeks?: number | null; kind?: string; subjectIds?: string[]; gradeLevelIds?: string[]; showOnSite?: boolean }) {
+  async savePlan(user: AuthUser, id: string | null, dto: { name: string; description?: string; priceMinor: number; months: number; isActive?: boolean; sortOrder?: number; playProductId?: string; lessonCredits?: number | null; creditPeriod?: string; creditKinds?: string[]; creditRules?: object; weeks?: number | null; kind?: string; subjectIds?: string[]; gradeLevelIds?: string[]; showOnSite?: boolean; period?: string; note?: string; noteEn?: string }) {
     if (dto.kind === 'SUBJECT' && dto.subjectIds?.length !== 1) throw new BadRequestException('باقة المادة الواحدة لها مادة واحدة');
     if (dto.kind === 'BUNDLE' && (dto.subjectIds?.length ?? 0) < 2) throw new BadRequestException('اختر مادتين أو أكثر للباقة');
-    if ((dto.kind === 'SUBJECT' || dto.kind === 'BUNDLE') && !dto.weeks) throw new BadRequestException('باقات المواد أسبوعية. حدد عدد أسابيع السعر');
+    // باقة مواد أُرسلت بالأشهر وحدها (من إصدار أقدم) هي باقة شهرية
+    const period = dto.period ?? (dto.weeks ? 'WEEK' : dto.kind === 'SUBJECT' || dto.kind === 'BUNDLE' ? 'MONTH' : undefined);
+    if (period === 'MONTH' && dto.months > 12) throw new BadRequestException('الباقة الشهرية حتى 12 شهراً');
+    if (period === 'WEEK' && !dto.weeks) throw new BadRequestException('حدد عدد أسابيع السعر');
+    const span = period === 'MONTH' ? { weeks: dto.months * 4 } : period === 'YEAR' ? { weeks: 52, months: 12 } : {};
     const had = id ? (await this.prisma.plan.findUnique({ where: { id }, select: { creditsSince: true } }))?.creditsSince : null;
-    const data = { ...dto, creditRules: dto.creditRules && { ...dto.creditRules }, creditsSince: dto.lessonCredits ? (had ?? new Date()) : undefined, playProductId: dto.playProductId === undefined ? undefined : dto.playProductId || null };
+    const data = { ...dto, ...span, period, note: dto.note === undefined ? undefined : dto.note || null, noteEn: dto.noteEn === undefined ? undefined : dto.noteEn || null, creditRules: dto.creditRules && { ...dto.creditRules }, creditsSince: dto.lessonCredits ? (had ?? new Date()) : undefined, playProductId: dto.playProductId === undefined ? undefined : dto.playProductId || null };
     // السعر محفوظ داخل كل اشتراك وفاتورة، فتغييره هنا يخص الاشتراكات القادمة فقط
     const p = id ? await this.prisma.plan.update({ where: { id }, data }) : await this.prisma.plan.create({ data });
     await this.audit.log({ userId: user.id, action: 'PLAN_SAVED', entity: 'Plan', entityId: p.id, details: { ...dto } });

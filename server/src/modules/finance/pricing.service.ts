@@ -28,11 +28,13 @@ export class PricingService {
   constructor(private prisma: PrismaService, private audit: AuditService, private marketing: MarketingService) {}
 
   // ------------------------------------------------------------ اختيار الباقة
+  /** الشهرية والسنوية تُباع مدداً كاملة، فلا يأخذ مشتري أسبوع سعر الشهر */
+  private fits = (p: Plan, weeks: number) => p.period === 'WEEK' || weeks % p.weeks! === 0;
   /** أرخص تغطية للمواد المختارة: باقة كاملة إن كانت أقل، وإلا سعر كل مادة */
-  async cover(tx: Tx, subjectIds: string[], gradeLevelId?: string | null) {
+  async cover(tx: Tx, subjectIds: string[], weeks: number, gradeLevelId?: string | null) {
     const ids = [...new Set(subjectIds)];
     if (!ids.length) throw new BadRequestException('اختر مادة واحدة على الأقل');
-    const plans = (await tx.plan.findMany({ where: { isActive: true, weeks: { not: null }, kind: { in: ['SUBJECT', 'BUNDLE'] } }, orderBy: [{ priceMinor: 'asc' }, { sortOrder: 'asc' }] })).filter((p) => !p.gradeLevelIds.length || (gradeLevelId && p.gradeLevelIds.includes(gradeLevelId)));
+    const plans = (await tx.plan.findMany({ where: { isActive: true, weeks: { not: null }, kind: { in: ['SUBJECT', 'BUNDLE'] } }, orderBy: [{ priceMinor: 'asc' }, { sortOrder: 'asc' }] })).filter((p) => this.fits(p, weeks) && (!p.gradeLevelIds.length || (gradeLevelId && p.gradeLevelIds.includes(gradeLevelId)))).sort((a, b) => a.priceMinor / a.weeks! - b.priceMinor / b.weeks!);
     const singles = ids.map((id) => plans.find((p) => p.kind === 'SUBJECT' && p.subjectIds.length === 1 && p.subjectIds[0] === id));
     const options: Plan[][] = [];
     if (singles.every(Boolean)) options.push(singles as Plan[]);
@@ -42,7 +44,7 @@ export class PricingService {
     }
     const cost = (o: Plan[]) => o.reduce((a, p) => a + p.priceMinor / p.weeks!, 0);
     const best = options.sort((a, b) => cost(a) - cost(b))[0];
-    if (!best) throw new BadRequestException('لا سعر لإحدى المواد المختارة في هذا الصف. أضف باقتها من صفحة المالية');
+    if (!best) throw new BadRequestException('لا سعر لإحدى المواد المختارة في هذا الصف لهذه المدة. أضف باقتها من صفحة المالية');
     return best;
   }
 
@@ -57,9 +59,10 @@ export class PricingService {
     if (d.planId && !one?.isActive) throw new BadRequestException('الباقة غير متاحة');
     if (one && one.kind !== 'CUSTOM' && one.weeks === null) return { plan: one, plans: [one], weeks: null, weeklyMinor: null, subjectIds: one.subjectIds, subtotalMinor: one.priceMinor };
     if (one && one.kind !== 'CUSTOM' && one.gradeLevelIds.length && !(d.gradeLevelId && one.gradeLevelIds.includes(d.gradeLevelId))) throw new BadRequestException('هذه الباقة لا تشمل صف الطالب');
-    const plans = one && one.kind !== 'CUSTOM' ? [one] : await this.cover(tx, d.subjectIds ?? [], d.gradeLevelId);
-    const weeks = d.weeks ?? 1, weeklyMinor = Math.round(plans.reduce((a, p) => a + p.priceMinor / p.weeks!, 0));
-    return { plan: plans.length === 1 ? plans[0] : await this.custom(tx), plans, weeks, weeklyMinor, subjectIds: [...new Set(plans.flatMap((p) => p.subjectIds))], subtotalMinor: weeklyMinor * weeks };
+    const picked = one && one.kind !== 'CUSTOM' ? one : null, weeks = d.weeks ?? (picked && picked.period !== 'WEEK' ? picked.weeks! : 1);
+    if (picked && !this.fits(picked, weeks)) throw new BadRequestException(picked.period === 'YEAR' ? 'هذه الباقة سنوية' : 'هذه الباقة تُباع بالشهر، والشهر أربعة أسابيع');
+    const plans = picked ? [picked] : await this.cover(tx, d.subjectIds ?? [], weeks, d.gradeLevelId), weeklyMinor = Math.round(plans.reduce((a, p) => a + p.priceMinor / p.weeks!, 0));
+    return { plan: plans.length === 1 ? plans[0] : await this.custom(tx), plans, weeks, weeklyMinor, subjectIds: [...new Set(plans.flatMap((p) => p.subjectIds))], subtotalMinor: plans.reduce((a, p) => a + Math.round((p.priceMinor / p.weeks!) * weeks), 0) };
   }
 
   // ------------------------------------------------------------ الخصومات
@@ -106,7 +109,7 @@ export class PricingService {
       const x = await this.lines(tx, { ...d, gradeLevelId: buyer.gradeLevelId });
       const r = await this.discounts(tx, { buyer, planIds: x.plans.map((p) => p.id), subtotalMinor: x.subtotalMinor, code: d.discountCode });
       const s = await tx.financeSettings.findUniqueOrThrow({ where: { id: 1 } });
-      return { currency: s.currency, plan: { id: x.plan.id, name: x.plan.name }, items: x.plans.map((p) => ({ name: p.name, priceMinor: p.priceMinor })), weeks: x.weeks, weeklyMinor: x.weeklyMinor, subtotalMinor: x.subtotalMinor, ...r, totalMinor: x.subtotalMinor - r.discountMinor };
+      return { currency: s.currency, plan: { id: x.plan.id, name: x.plan.name }, items: x.plans.map((p) => ({ name: p.name, priceMinor: p.priceMinor, period: p.period, weeks: p.weeks, months: p.months })), weeks: x.weeks, weeklyMinor: x.weeklyMinor, subtotalMinor: x.subtotalMinor, ...r, totalMinor: x.subtotalMinor - r.discountMinor };
     });
   }
   async buyer(tx: Tx, d: { studentId?: string; guardianId?: string; gradeLevelId?: string; siblingNo?: number }): Promise<Buyer> {
@@ -144,7 +147,7 @@ export class PricingService {
   async site() {
     const t = today();
     const [plans, rules, s] = await Promise.all([
-      this.prisma.plan.findMany({ where: { isActive: true, showOnSite: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], select: { id: true, name: true, description: true, priceMinor: true, months: true, weeks: true, kind: true, subjectIds: true } }),
+      this.prisma.plan.findMany({ where: { isActive: true, showOnSite: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], select: { id: true, name: true, description: true, priceMinor: true, months: true, weeks: true, period: true, note: true, noteEn: true, kind: true, subjectIds: true } }),
       this.prisma.discountRule.findMany({ where: { isActive: true, showOnSite: true, kind: { not: 'SPECIAL' }, OR: [{ endsOn: null }, { endsOn: { gte: t } }] }, orderBy: { sortOrder: 'asc' }, select: { id: true, kind: true, name: true, nameEn: true, description: true, descriptionEn: true, percent: true, amountMinor: true, siblingNo: true, startsOn: true, endsOn: true, firstInvoiceOnly: true } }),
       this.prisma.financeSettings.findUnique({ where: { id: 1 }, select: { currency: true, trialEnabled: true } }),
     ]);

@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { tx } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { EMPLOYMENT_LABELS } from '@/lib/format';
@@ -24,17 +24,24 @@ export interface TeacherRow {
 }
 const toggle = (list: string[], v: string, on: boolean) => (on ? [...list, v] : list.filter((x) => x !== v));
 
-export function TeacherForm({ initial, onClose, onSaved }: { initial?: TeacherRow | null; onClose: () => void; onSaved: () => void }) {
+/** بيانات طلب انضمام مقبول، تُملأ منها نماذج إنشاء الحساب */
+export interface Applicant { id: string; fullName: string; phone: string; email: string | null; specialty: string; experienceYears: number | null; lang?: string }
+
+/** onCreated: حساب المعلم الجديد جاهز، بعد إغلاق بيانات دخوله */
+export function TeacherForm({ initial, from, onClose, onSaved, onCreated }: { initial?: TeacherRow | null; from?: Applicant; onClose: () => void; onSaved: () => void; onCreated?: (teacherId: string) => void }) {
   const stageLabels = useStageLabels();
   const a = useAction(), u = initial?.user;
   const subjects = useApi<{ id: string; name: string }[]>(initial ? null : '/subjects');
   const [f, setF] = useState({
-    fullName: u?.fullName ?? '', username: '', phone: u?.phone ?? '', email: u?.email ?? '',
-    employeeNumber: initial?.employeeNumber ?? '', specialization: initial?.specialization ?? '', qualification: initial?.qualification ?? '', hireDate: initial?.hireDate?.slice(0, 10) ?? '',
+    fullName: u?.fullName ?? from?.fullName ?? '', username: '', phone: u?.phone ?? from?.phone ?? '', email: u?.email ?? from?.email ?? '',
+    employeeNumber: initial?.employeeNumber ?? '', specialization: initial?.specialization ?? from?.specialty.slice(0, 100) ?? '', qualification: initial?.qualification ?? '', hireDate: initial?.hireDate?.slice(0, 10) ?? '',
     employmentStatus: initial?.employmentStatus ?? '', agreementRef: initial?.agreementRef ?? '',
   });
-  const [years, setYears] = useState(initial?.experienceYears?.toString() ?? ''), [langs, setLangs] = useState((initial?.languages ?? []).join('، ')), [stages, setStages] = useState(initial?.stages ?? []), [subjectIds, setSubjects] = useState<string[]>([]), [language, setLanguage] = useState('ar');
+  const [years, setYears] = useState((initial ?? from)?.experienceYears?.toString() ?? ''), [langs, setLangs] = useState((initial?.languages ?? []).join('، ')), [stages, setStages] = useState(initial?.stages ?? []), [subjectIds, setSubjects] = useState<string[]>([]), [language, setLanguage] = useState(from?.lang ?? 'ar');
   const [invite, setInvite] = useState(false), [saving, setSaving] = useState(false), [creds, setCreds] = useState<{ username: string; tempPassword?: string } | null>(null);
+  const [madeId, setMadeId] = useState<string | null>(null), finish = (id: string | null) => (id && onCreated ? onCreated(id) : onClose());
+  // «رياضيات» في اختصاص الطلب تختار المادة نفسها
+  useEffect(() => { if (from && subjects.data) { const bare = (t: string) => t.replace(/(^|\s)ال/g, '$1'); setSubjects(subjects.data.filter((s) => bare(from.specialty).includes(bare(s.name))).map((s) => s.id)); } }, [from, subjects.data]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const save = async () => {
     if (!f.fullName.trim()) return a.error(new Error(tx('يرجى تعبئة الحقول الإلزامية')));
@@ -48,16 +55,17 @@ export function TeacherForm({ initial, onClose, onSaved }: { initial?: TeacherRo
         await api.patch(`/teachers/${initial.id}`, body);
         a.success(tx('تم حفظ بيانات الأستاذ')); onSaved(); onClose();
       } else {
-        const r = await api.post<{ credentials: { username: string; tempPassword?: string }; invitation: Sent }>('/teachers', { ...body, subjectIds, language, invite });
+        const r = await api.post<{ teacher: { id: string }; credentials: { username: string; tempPassword?: string }; invitation: Sent }>('/teachers', { ...body, subjectIds, language, invite, ...(from ? { applicationId: from.id } : {}) });
+        setMadeId(r.teacher.id);
         onSaved();
-        if (r.invitation) { if (r.invitation.sent) a.success(r.invitation.message); else a.error(new Error(r.invitation.message)); onClose(); }
+        if (r.invitation) { if (r.invitation.sent) a.success(r.invitation.message); else a.error(new Error(r.invitation.message)); finish(r.teacher.id); }
         else { a.success(tx('تمت إضافة الأستاذ وإنشاء حسابه')); setCreds(r.credentials); }
       }
     } catch (e) { a.error(e); } finally { setSaving(false); }
   };
-  if (creds) return <CredentialsModal creds={creds} onClose={onClose} />;
+  if (creds) return <CredentialsModal creds={creds} onClose={() => finish(madeId)} />;
   return (
-    <Modal open onClose={onClose} title={initial ? tx('تعديل بيانات الأستاذ') : tx('إضافة أستاذ')} size="lg" footer={<><Button onClick={save} loading={saving} disabled={!initial && invite && !f.email}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
+    <Modal open onClose={onClose} title={initial ? tx('تعديل بيانات الأستاذ') : from ? tx('حساب معلم من طلب {0}', from.fullName) : tx('إضافة أستاذ')} size="lg" footer={<><Button onClick={save} loading={saving} disabled={!initial && invite && !f.email}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={tx('الاسم الكامل')} required><Input value={f.fullName} onChange={set('fullName')} /></Field>
         {!initial && <Field label={tx('اسم المستخدم')} hint={tx('أحرف لاتينية/أرقام. يُولّد تلقائياً إن تُرك فارغاً')}><Input value={f.username} onChange={set('username')} dir="ltr" /></Field>}

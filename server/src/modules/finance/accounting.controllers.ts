@@ -126,6 +126,9 @@ class SignContractDto {
   @IsOptional() @IsString() @MinLength(40, { message: 'ارسم توقيعك كاملاً' }) @MaxLength(40000) @Matches(/^M[ML0-9. ]+$/) path?: string;
   @Equals(true, { message: 'وافق على العقد قبل توقيعه' }) agree: boolean;
 }
+class DraftQuery {
+  @IsUUID() teacherId: string;
+}
 class ContractQuery {
   @IsOptional() @IsUUID() teacherId?: string;
 }
@@ -136,6 +139,8 @@ export class ContractsController {
   constructor(private s: ContractsService) {}
   /** المعلم يرى عقوده، والإدارة بصلاحيتها. التحقق في الخدمة */
   @Get() list(@CurrentUser() u: AuthUser, @Query() q: ContractQuery) { return this.s.list(u, q.teacherId); }
+  /** بيانات المعلم جاهزة لعقد جديد */
+  @Get('draft') @RequirePermissions('contracts.manage') draft(@Query() q: DraftQuery) { return this.s.draft(q.teacherId); }
   @Get(':id') @RequirePermissions('contracts.manage') one(@Param('id', ParseUUIDPipe) id: string) { return this.s.one(id); }
   @Post() @RequirePermissions('contracts.manage') add(@CurrentUser() u: AuthUser, @Body() d: ContractDto) { return this.s.save(u, null, d); }
   @Put(':id') @RequirePermissions('contracts.manage') edit(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: ContractDto) { return this.s.save(u, id, d); }

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
+import { ConflictException, BadRequestException, Body, Controller, Delete, Get, HttpCode, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InquiryStatus } from '@prisma/client';
@@ -7,6 +7,7 @@ import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
+import { linkApplication } from '../../core/applications';
 import { NotifyService } from '../../core/notify.service';
 import { MailService, mailText } from '../../core/mail.service';
 import { CurrentUser, Public, RequirePermissions } from '../../common/decorators';
@@ -56,6 +57,9 @@ class StageQuery {
 }
 class RequestMessageDto {
   @Trim() @IsString() @IsNotEmpty({ message: 'اكتب الرسالة' }) @MaxLength(2000) text: string;
+}
+class LinkAccountDto {
+  @IsUUID() teacherId: string;
 }
 class InquiryQuery {
   @IsOptional() @IsEnum(InquiryStatus) status?: InquiryStatus;
@@ -226,12 +230,36 @@ export class SiteService {
     return done;
   }
 
-  async applications(q: InquiryQuery) {
-    const [items, groups] = await Promise.all([
-      this.prisma.teacherApplication.findMany({ where: q.status ? { status: q.status } : {}, include: { emails: LAST_EMAILS }, orderBy: { createdAt: 'desc' }, take: 300 }),
+  async applications(user: AuthUser, q: InquiryQuery) {
+    const [rows, groups] = await Promise.all([
+      this.prisma.teacherApplication.findMany({ where: q.status ? { status: q.status } : {}, include: { emails: LAST_EMAILS, user: { select: { id: true, fullName: true, role: true, adminRole: true, teacher: { select: { id: true, archivedAt: true, contracts: { where: { status: { not: 'ENDED' } }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, number: true, status: true } } } } } } }, orderBy: { createdAt: 'desc' }, take: 300 }),
       this.prisma.teacherApplication.groupBy({ by: ['status'], _count: true }),
     ]);
+    // معلم مسجل بالبريد أو الهاتف نفسه ولا طلب مربوط بحسابه: يُقترح ربطه بدل حساب ثانٍ
+    const waiting = rows.filter((r) => r.status === 'ENROLLED' && !r.user), emails = waiting.flatMap((r) => (r.email ? [r.email] : []));
+    const known = waiting.length ? await this.prisma.user.findMany({ where: { role: 'TEACHER', closedAt: null, application: null, teacher: { archivedAt: null }, OR: [{ phone: { in: waiting.map((r) => r.phone) } }, ...emails.map((email) => ({ email: { equals: email, mode: 'insensitive' as const } }))] }, select: { fullName: true, phone: true, email: true, teacher: { select: { id: true } } } }) : [];
+    const contracts = user.permissions.includes('contracts.manage');
+    const items = rows.map(({ user: account, ...r }) => {
+      const same = !account && r.status === 'ENROLLED' ? known.find((k) => k.phone === r.phone || (!!r.email && k.email?.toLowerCase() === r.email.toLowerCase())) : undefined;
+      return {
+        ...r,
+        account: account && { id: account.id, fullName: account.fullName, role: account.role, adminRole: account.adminRole, teacherId: account.teacher?.id ?? null, archived: !!account.teacher?.archivedAt, contract: contracts ? (account.teacher?.contracts[0] ?? null) : null },
+        match: same ? { teacherId: same.teacher!.id, fullName: same.fullName } : null,
+      };
+    });
     return { items, counts: Object.fromEntries(groups.map((g) => [g.status, g._count])) };
+  }
+
+  /** معلم أُضيف يدوياً قبل ربط الطلبات بالحسابات */
+  async linkTeacher(user: AuthUser, id: string, teacherId: string) {
+    const t = await this.prisma.teacher.findUnique({ where: { id: teacherId }, select: { userId: true, user: { select: { application: { select: { id: true } } } } } });
+    if (!t) throw new NotFoundException('الأستاذ غير موجود');
+    if (t.user.application) throw new ConflictException('هذا الحساب مربوط بطلب آخر');
+    await this.prisma.$transaction(async (tx) => {
+      await linkApplication(tx, id, t.userId);
+      await this.audit.log({ userId: user.id, action: 'APPLICATION_LINKED', entity: 'TeacherApplication', entityId: id, details: { teacherId } }, tx);
+    });
+    return { message: 'رُبط الطلب بحساب المعلم' };
   }
 
   async updateApplication(user: AuthUser, id: string, dto: UpdateInquiryDto) {
@@ -287,7 +315,9 @@ export class SiteController {
   createApplication(@Body() dto: CreateApplicationDto, @Req() req: Request) { return this.s.createApplication(dto, siteLang(req)); }
 
   @Get('applications') @RequirePermissions('teachers.manage')
-  applications(@Query() q: InquiryQuery) { return this.s.applications(q); }
+  applications(@CurrentUser() u: AuthUser, @Query() q: InquiryQuery) { return this.s.applications(u, q); }
+  @Post('applications/:id/link') @HttpCode(200) @RequirePermissions('teachers.manage')
+  linkTeacher(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: LinkAccountDto) { return this.s.linkTeacher(u, id, d.teacherId); }
   @Patch('applications/:id') @RequirePermissions('teachers.manage')
   updateApplication(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateInquiryDto) { return this.s.updateApplication(u, id, dto); }
   @Get('applications/:id/message') @RequirePermissions('teachers.manage')

@@ -3,7 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AdminRole, Role } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { IsUUID, ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { CurrentUser, Public, RecentPassword, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { IsPhone } from '../../common/phone';
@@ -38,6 +38,8 @@ class CreateAdminDto {
   @IsOptional() @IsIn(LANGS) language?: string;
   @IsOptional() @IsEnum(AdminRole) adminRole?: AdminRole;
   @IsOptional() @IsBoolean() invite?: boolean;
+  /** طلب الانضمام المقبول الذي يُنشأ منه الحساب */
+  @IsOptional() @IsUUID() applicationId?: string;
 }
 
 class UpdateUserDto {

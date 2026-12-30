@@ -7,21 +7,34 @@ import { fmtDate, fmtDateTime } from '@/lib/format';
 import type { Contract } from './contracts';
 import { Money } from './finance';
 import { useAction } from './learning/action';
+import { PhoneText } from './phone';
 import { PrintSheets } from './print';
 import { Button, Checkbox, Field, Input, Modal, cn } from './ui';
 
 export interface Signature { party: 'TEACHER' | 'PLATFORM'; name: string; title: string | null; path: string | null; signedAt: string; ip?: string | null }
 /** النص المجمّد الذي وُقّع أو يُوقّع */
-export interface SignedContent { number: string | null; title: string; teacher: string; startsOn: string; endsOn: string | null; payModel: string; monthlyMinor: number | null; rateMinor: number | null; rateUnit: string | null; currency: string; weeklyHours: number | null; weeklyLessons: number | null; subjects: string[]; sections: string[]; terms: string | null }
+export interface TeacherParty { phone: string | null; email: string | null; specialization: string | null; qualification: string | null; experienceYears: number | null }
+export interface SignedContent { number: string | null; title: string; teacher: string; /** لا توجد في عقد جُمّد قبل إضافتها */ party?: TeacherParty; startsOn: string; endsOn: string | null; payModel: string; monthlyMinor: number | null; rateMinor: number | null; rateUnit: string | null; currency: string; weeklyHours: number | null; weeklyLessons: number | null; subjects: string[]; sections: string[]; terms: string | null }
 export interface Signing { sentAt: string; content: SignedContent; hash: string; intact: boolean; complete: boolean; signatures: Signature[] }
 
 export const PAY: Record<string, string> = { MONTHLY: tx('راتب شهري ثابت'), PER_LESSON: tx('مبلغ لكل حصة'), PER_HOUR: tx('مبلغ لكل ساعة'), MIXED: tx('راتب ثابت مع أجر الحصص') };
 export const PayText = ({ c }: { c: Pick<Contract, 'payModel' | 'monthlyMinor' | 'rateMinor' | 'rateUnit' | 'currency'> }) => <>{(c.payModel === 'MONTHLY' || c.payModel === 'MIXED') && <><Money v={c.monthlyMinor ?? 0} c={c.currency} /> {tx('شهرياً')}</>}{c.payModel === 'MIXED' && ' + '}{c.payModel !== 'MONTHLY' && <><Money v={c.rateMinor ?? 0} c={c.currency} /> {(c.payModel === 'PER_HOUR' || c.rateUnit === 'PER_HOUR') ? tx('للساعة') : tx('للحصة')}</>}</>;
-const live = (c: Contract): SignedContent => ({ ...c, teacher: c.teacher.fullName, subjects: c.subjects.map((x) => x.name), sections: c.sections.map((x) => x.name) });
+const live = (c: Contract): SignedContent => ({ ...c, teacher: c.teacher.fullName, party: c.teacher, subjects: c.subjects.map((x) => x.name), sections: c.sections.map((x) => x.name) });
 
 const SignatureImage = ({ s, className }: { s: Pick<Signature, 'path' | 'name'>; className?: string }) => s.path
   ? <svg viewBox="0 0 600 200" role="img" aria-label={tx('توقيع {0}', s.name)} className={className}><path d={s.path} fill="none" stroke="#1b2f8f" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
   : <span className={cn('grid place-items-center font-display text-2xl font-bold text-[#1b2f8f]', className)}>{s.name}</span>;
+
+/** بيانات المعلم من ملفه. ما لم يُكتب في الملف لا يظهر */
+export function PartyTable({ name, p }: { name: string; p: TeacherParty }) {
+  const items = ([[tx('الاسم'), name], [tx('الاختصاص'), p.specialization], [tx('الهاتف'), p.phone && <PhoneText value={p.phone} />], [tx('البريد الإلكتروني'), p.email && <bdi dir="ltr" className="break-all">{p.email}</bdi>], [tx('المؤهل العلمي'), p.qualification], [tx('سنوات الخبرة'), p.experienceYears]] as [string, ReactNode][]).filter(([, v]) => v != null && v !== '');
+  return (
+    <>
+      <h3 className="mb-2 mt-5 font-display text-lg font-bold text-brand-700">{tx('بيانات المعلم')}</h3>
+      <dl className="grid border-s border-t border-[#cdd6f4] sm:grid-cols-2 print:grid-cols-2">{items.map(([k, v]) => <div key={k} className="grid grid-cols-[7.5rem_1fr] border-b border-e border-[#cdd6f4]"><dt className="bg-[#eef2ff] px-3 py-1.5 font-semibold">{k}</dt><dd className="px-3 py-1.5">{v}</dd></div>)}</dl>
+    </>
+  );
+}
 
 /** العقد كما يُقرأ ويُطبع. إن أُرسل للتوقيع يُعرض نصه المجمّد لا بياناته الحالية */
 export function ContractDocument({ c }: { c: Contract }) {
@@ -47,9 +60,10 @@ export function ContractDocument({ c }: { c: Contract }) {
       </header>
       <h2 className="mt-3 text-center font-display text-2xl font-extrabold" dir="auto">{d.title}</h2>
       <p className="mt-4">{tx('أُبرم هذا العقد بين منصة حرف التعليمية، ويُشار إليها بـ«المنصة»، وبين {0}، ويُشار إليه بـ«المعلم»، وفق البيانات والشروط الآتية.', d.teacher)}</p>
+      {d.party && <PartyTable name={d.teacher} p={d.party} />}
       <h3 className="mb-2 mt-5 font-display text-lg font-bold text-brand-700">{tx('بيانات العقد')}</h3>
       <table className="w-full border-collapse"><tbody>
-        {row(tx('المعلم'), d.teacher)}{row(tx('المدة'), d.endsOn ? tx('من {0} إلى {1}', fmtDate(d.startsOn), fmtDate(d.endsOn)) : tx('من {0}، دون تاريخ انتهاء', fmtDate(d.startsOn)))}{row(tx('طريقة الأجر'), PAY[d.payModel])}{row(tx('الأجر'), <PayText c={d} />)}
+        {!d.party && row(tx('المعلم'), d.teacher)}{row(tx('المدة'), d.endsOn ? tx('من {0} إلى {1}', fmtDate(d.startsOn), fmtDate(d.endsOn)) : tx('من {0}، دون تاريخ انتهاء', fmtDate(d.startsOn)))}{row(tx('طريقة الأجر'), PAY[d.payModel])}{row(tx('الأجر'), <PayText c={d} />)}
         {d.weeklyHours != null && row(tx('الساعات الأسبوعية'), d.weeklyHours)}{d.weeklyLessons != null && row(tx('الحصص الأسبوعية'), d.weeklyLessons)}{!!d.subjects.length && row(tx('المواد'), d.subjects.join('، '))}{!!d.sections.length && row(tx('الشعب'), d.sections.join('، '))}
       </tbody></table>
       {d.terms && <><h3 className="mb-2 mt-5 font-display text-lg font-bold text-brand-700">{tx('الشروط')}</h3><div dir="auto" className="space-y-1.5">{d.terms.split('\n').filter((x) => x.trim()).map((x, i) => <p key={i} style={{ breakInside: 'avoid' }}>{x}</p>)}</div></>}

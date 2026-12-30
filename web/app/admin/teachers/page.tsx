@@ -2,14 +2,14 @@
 import { tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { useState } from 'react';
-import { ListChecks, Plus } from 'lucide-react';
+import { FileSignature, ListChecks, Plus } from 'lucide-react';
 import { qs } from '@/lib/api';
 import { useApi, useDebounced } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { fmtDateTime } from '@/lib/format';
 import { TeacherForm, TeacherRow } from '@/components/teacher-form';
 import { TeacherAssignModal } from '@/components/teacher-assign';
-import { Badge, Button, Card, Checkbox, DataState, PageHeader, SearchInput, Table, Td, Th } from '@/components/ui';
+import { Badge, Button, Card, Checkbox, DataState, LinkButton, PageHeader, SearchInput, Table, Td, Th } from '@/components/ui';
 import { sectionLabel } from '@/components/pickers';
 
 export default function TeachersPage() {
@@ -20,7 +20,7 @@ export default function TeachersPage() {
   const q = useApi<TeacherRow[]>(`/teachers${qs({ search: ds, archived: archived ? 'true' : undefined })}`);
   const [creating, setCreating] = useState(false);
   const [assigning, setAssigning] = useState<TeacherRow | null>(null);
-  const canAssign = can('assignments.manage');
+  const canAssign = can('assignments.manage'), contracts = can('contracts.manage');
   return (
     <div>
       <PageHeader
@@ -61,6 +61,7 @@ export default function TeachersPage() {
                         {t.user.fullName}
                       </Link>
                       {t.employeeNumber && <div className="text-xs text-slate-400">{t.employeeNumber}</div>}
+                      {contracts && !t.archivedAt && <LinkButton size="sm" className="mt-1.5" href={`/admin/contracts?new=${t.id}`}><FileSignature className="h-3.5 w-3.5" /> {tx('إنشاء عقد')}</LinkButton>}
                     </Td>
                     <Td className="text-slate-500" >
                       <span dir="ltr">{t.user.username}</span>

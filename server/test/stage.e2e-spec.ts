@@ -325,6 +325,67 @@ describe('Building stage: grades, registration, prices and accounting (e2e)', ()
     expect((await admin.get(`/api/contracts/${id}`).expect(200)).body.signing.intact).toBe(false);
   });
 
+  it('sells weekly, monthly and yearly plans for whole periods and shows the note on the site', async () => {
+    const math = S('MATH')[0], plan = (d: object) => admin.post('/api/finance/plans', { name: 'باقة مدة', months: 1, kind: 'SUBJECT', subjectIds: [math], showOnSite: true, isActive: true, ...d });
+    const month = (await plan({ priceMinor: 1801, period: 'MONTH', note: 'وفّر 10%', noteEn: 'Save 10%' }).expect(201)).body;
+    expect(month).toMatchObject({ weeks: 4, months: 1, period: 'MONTH', note: 'وفّر 10%' });
+    // سعر الشهر لا يسري على أسبوع أو ستة، ويسري على شهرين بلا فرق تقريب
+    expect(await quote({ subjectIds: [math], siblingNo: 1 })).toMatchObject({ subtotalMinor: 500 });
+    expect(await quote({ subjectIds: [math], weeks: 6, siblingNo: 1 })).toMatchObject({ subtotalMinor: 3000 });
+    expect(await quote({ subjectIds: [math], weeks: 4, siblingNo: 1 })).toMatchObject({ subtotalMinor: 1801 });
+    expect(await quote({ planId: month.id, siblingNo: 1 })).toMatchObject({ weeks: 4, subtotalMinor: 1801 });
+    expect(await quote({ planId: month.id, weeks: 8, siblingNo: 1 })).toMatchObject({ subtotalMinor: 3602 });
+    await admin.post('/api/finance/pricing/quote', { planId: month.id, weeks: 5 }).expect(400);
+    const year = (await plan({ priceMinor: 20000, period: 'YEAR', kind: 'BUNDLE', subjectIds: S('MATH', 'AR') }).expect(201)).body;
+    expect(year).toMatchObject({ weeks: 52, months: 12, period: 'YEAR' });
+    expect(await quote({ planId: year.id, siblingNo: 1 })).toMatchObject({ weeks: 52, subtotalMinor: 20000 });
+    // إصدار أقدم يرسل الأشهر وحدها: باقة شهرية لا خطأ
+    const old = (await plan({ priceMinor: 9900, months: 3, weeks: null }).expect(201)).body;
+    expect(old).toMatchObject({ weeks: 12, period: 'MONTH' });
+    await plan({ priceMinor: 100, period: 'WEEK' }).expect(400);
+    await plan({ priceMinor: 100, period: 'MONTH', note: 'ط'.repeat(61) }).expect(400);
+    const shown = (await client(app).get('/api/public/site').expect(200)).body.pricing.plans.find((x: { id: string }) => x.id === month.id);
+    expect(shown).toMatchObject({ note: 'وفّر 10%', noteEn: 'Save 10%', period: 'MONTH' });
+    expect((await admin.put(`/api/finance/plans/${month.id}`, { name: 'باقة مدة', months: 1, priceMinor: 1801, period: 'MONTH', kind: 'SUBJECT', subjectIds: [math], note: '' }).expect(200)).body.note).toBeNull();
+    for (const p of [month, year, old]) await admin.del(`/api/finance/plans/${p.id}`).expect(200);
+  });
+
+  it('turns an accepted application into one account and fills the contract from it', async () => {
+    const make = (x: object = {}) => prisma.teacherApplication.create({ data: { fullName: 'سلمى الخطيب', phone: '+40711222333', email: `${randomUUID().slice(0, 8)}@example.com`, specialty: 'رياضيات', experienceYears: 4, ...x } });
+    const a = await make(), body = { fullName: a.fullName, phone: a.phone, email: a.email, specialization: a.specialty, experienceYears: 4, subjectIds: S('MATH'), employmentStatus: 'PART_TIME', applicationId: a.id };
+    // الطلب غير المقبول لا ينشئ حساباً، ولا يبقى حساب بلا طلبه
+    await admin.post('/api/teachers', body).expect(400);
+    expect(await prisma.user.count({ where: { email: a.email } })).toBe(0);
+    await prisma.teacherApplication.update({ where: { id: a.id }, data: { status: 'ENROLLED' } });
+    const two = await Promise.all([0, 1].map(() => admin.post('/api/teachers', body)));
+    expect(two.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await prisma.user.count({ where: { email: a.email } })).toBe(1);
+    const teacherId = two.find((r) => r.status === 201)!.body.teacher.id as string;
+    const find = async (id: string) => (await admin.get('/api/applications?status=ENROLLED').expect(200)).body.items.find((x: { id: string }) => x.id === id);
+    expect(await find(a.id)).toMatchObject({ account: { teacherId, role: 'TEACHER', contract: null }, match: null });
+    // بيانات العقد تأتي من ملفه، والعقد المجمّد يحملها
+    const d = (await admin.get(`/api/contracts/draft?teacherId=${teacherId}`).expect(200)).body;
+    expect(d).toMatchObject({ teacher: { fullName: a.fullName, phone: a.phone, email: a.email, specialization: 'رياضيات', experienceYears: 4 }, startsOn: t, subjectIds: S('MATH'), sectionIds: [], pay: null, active: null });
+    await t1.get(`/api/contracts/draft?teacherId=${teacherId}`).expect(403);
+    const c = (await admin.post('/api/contracts', { teacherId, title: 'عقد تدريس', startsOn: d.startsOn, payModel: 'PER_LESSON', rateMinor: 500, subjectIds: d.subjectIds }).expect(201)).body;
+    expect((await admin.post(`/api/contracts/${c.id}/send`).expect(200)).body.signing.content.party).toEqual({ phone: a.phone, email: a.email, specialization: 'رياضيات', qualification: null, experienceYears: 4 });
+    expect((await find(a.id)).account.contract).toMatchObject({ id: c.id, status: 'DRAFT' });
+    expect((await admin.get(`/api/contracts/draft?teacherId=${teacherId}`).expect(200)).body.pay).toMatchObject({ payModel: 'PER_LESSON', rateMinor: 500 });
+    // معلم أُضيف يدوياً: يُقترح حسابه بدل حساب ثانٍ
+    const b = await make({ status: 'ENROLLED', email: null, phone: '+40711222444' });
+    const t2 = await prisma.user.create({ data: { username: 'byhand', role: 'TEACHER', fullName: 'سلمى الخطيب', phone: b.phone, passwordHash: 'x', teacher: { create: {} } }, include: { teacher: true } });
+    expect((await find(b.id)).match).toEqual({ teacherId: t2.teacher!.id, fullName: t2.fullName });
+    await t1.post(`/api/applications/${b.id}/link`, { teacherId: t2.teacher!.id }).expect(403);
+    await admin.post(`/api/applications/${b.id}/link`, { teacherId }).expect(409);
+    await admin.post(`/api/applications/${b.id}/link`, { teacherId: t2.teacher!.id }).expect(200);
+    await admin.post(`/api/applications/${b.id}/link`, { teacherId: t2.teacher!.id }).expect(409);
+    // وظيفة إدارية من طلب مقبول
+    const h = await make({ status: 'ENROLLED', phone: '+40711222555' });
+    const made = (await boss.post('/api/users', { fullName: h.fullName, email: h.email, adminRole: 'SUPPORT', applicationId: h.id }).expect(201)).body;
+    expect(await find(h.id)).toMatchObject({ account: { id: made.user.id, role: 'ADMIN', adminRole: 'SUPPORT', teacherId: null } });
+    await boss.post('/api/users', { fullName: h.fullName, adminRole: 'SUPPORT', applicationId: h.id }).expect(409);
+  });
+
   // ------------------------------------------------------------------ حصص الأرباح
   it('shows indicators for the chosen period and by permission', async () => {
     const k = (await boss.get(`/api/dashboard/kpis?from=${t}&to=${t}`).expect(200)).body;

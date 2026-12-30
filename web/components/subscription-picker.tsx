@@ -4,16 +4,17 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { isoDate } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
+import { planSpan } from '@/lib/plans';
 import { fmtMoney } from '@/lib/money';
 import { Money } from './finance';
 import { Checkbox, cn, Field, Input, Select } from './ui';
 
-export interface PlanLite { id: string; name: string; description: string | null; priceMinor: number; months: number; weeks: number | null; kind: string; subjectIds: string[]; gradeLevelIds: string[]; isActive: boolean }
+export interface PlanLite { id: string; name: string; description: string | null; priceMinor: number; months: number; weeks: number | null; period: string; note: string | null; kind: string; subjectIds: string[]; gradeLevelIds: string[]; isActive: boolean }
 export interface SubscriptionValue { by: 'subjects' | 'plan'; planId: string; subjectIds: string[]; weeks: number; startsOn: string; code: string }
 export const emptySubscription = (): SubscriptionValue => ({ by: 'subjects', planId: '', subjectIds: [], weeks: 4, startsOn: isoDate(), code: '' });
 /** ما يُرسل إلى الخادم */
 export const subscriptionBody = (v: SubscriptionValue, plan?: PlanLite) => ({ ...(v.by === 'plan' ? { planId: v.planId, ...(plan?.weeks ? { weeks: v.weeks } : {}) } : { subjectIds: v.subjectIds, weeks: v.weeks }), ...(v.code.trim() ? { discountCode: v.code.trim() } : {}) });
-interface Quote { currency: string; items: { name: string; priceMinor: number }[]; weeks: number | null; weeklyMinor: number | null; subtotalMinor: number; discountMinor: number; totalMinor: number; capped: boolean; codeIgnored: boolean; discounts: { label: string; percent: number | null; amountMinor: number }[] }
+interface Quote { currency: string; items: { name: string; priceMinor: number; period: string; weeks: number | null; months: number }[]; weeks: number | null; weeklyMinor: number | null; subtotalMinor: number; discountMinor: number; totalMinor: number; capped: boolean; codeIgnored: boolean; discounts: { label: string; percent: number | null; amountMinor: number }[] }
 
 export const usePlans = () => useApi<PlanLite[]>('/finance/plans');
 
@@ -49,18 +50,19 @@ export function SubscriptionPicker({ value: v, onChange, who, onReady }: { value
           {plans.data && subjects.data && !options.length && <p className="text-sm text-amber-800">{tx('لا أسعار مواد مفعّلة. أضف باقة لكل مادة من تبويب «الباقات».')}</p>}
         </fieldset>
       ) : (
-        <Field label={tx('الباقة')} required><Select value={v.planId} onChange={(e) => set({ planId: e.target.value })} placeholder={tx('اختر الباقة')} options={active.map((p) => ({ value: p.id, label: `${p.name} — ${fmtMoney(p.priceMinor, q?.currency ?? '')}` }))} /></Field>
+        <Field label={tx('الباقة')} required><Select value={v.planId} onChange={(e) => { const p = active.find((x) => x.id === e.target.value); set({ planId: e.target.value, ...(p?.weeks ? { weeks: p.weeks } : {}) }); }} placeholder={tx('اختر الباقة')} options={active.map((p) => ({ value: p.id, label: `${p.name} — ${fmtMoney(p.priceMinor, q?.currency ?? '')} / ${planSpan(p)}${p.note ? ` · ${p.note}` : ''}` }))} /></Field>
       )}
       <div className="grid gap-3 sm:grid-cols-3">
-        {(v.by === 'subjects' || plan?.weeks) && <Field label={tx('عدد الأسابيع')} required><Input type="number" min={1} max={52} value={v.weeks || ''} onChange={(e) => set({ weeks: Math.min(52, Number(e.target.value)) })} /></Field>}
+        {v.by === 'plan' && plan?.weeks && plan.period === 'MONTH' && <Field label={tx('عدد الأشهر')} hint={tx('الشهر أربعة أسابيع')} required><Select value={String(v.weeks)} onChange={(e) => set({ weeks: Number(e.target.value) })} options={Array.from({ length: Math.floor(52 / plan.weeks) }, (_, i) => (i + 1) * plan.weeks!).map((w) => ({ value: String(w), label: planSpan(plan, w / plan.weeks!) }))} /></Field>}
+        {(v.by === 'subjects' || (plan?.weeks && plan.period === 'WEEK')) && <Field label={tx('عدد الأسابيع')} required><Input type="number" min={1} max={52} value={v.weeks || ''} onChange={(e) => set({ weeks: Math.min(52, Number(e.target.value)) })} /></Field>}
         <Field label={tx('تاريخ البداية')} required><Input type="date" value={v.startsOn} onChange={(e) => set({ startsOn: e.target.value })} /></Field>
         <Field label={tx('رمز خصم')}><Input dir="ltr" value={v.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} /></Field>
       </div>
       {err && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
       {q && (
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-          {q.items.map((x, i) => <div key={i} className="flex justify-between gap-4 py-1 text-slate-600"><span>{tr(x.name)}</span><Money v={x.priceMinor} c={q.currency} /></div>)}
-          {!!q.weeks && row(tx('{0} أسبوع × {1}', q.weeks, fmtMoney(q.weeklyMinor ?? 0, q.currency)), q.subtotalMinor, 'text-slate-600')}
+          {q.items.map((x, i) => <div key={i} className="flex justify-between gap-4 py-1 text-slate-600"><span>{tr(x.name)} / {planSpan(x)}</span><Money v={x.priceMinor} c={q.currency} /></div>)}
+          {!!q.weeks && row(tx('مدة الاشتراك: {0}', q.items.every((x) => x.period === 'MONTH') ? planSpan({ period: 'MONTH', months: 1, weeks: q.weeks }) : q.items[0]?.period === 'YEAR' ? planSpan(q.items[0]) : planSpan({ period: 'WEEK', months: 1, weeks: q.weeks })), q.subtotalMinor, 'text-slate-600')}
           {q.discounts.map((d) => row(`${tr(d.label)}${d.percent ? ` (${d.percent}%)` : ''}`, -d.amountMinor, 'text-emerald-800'))}
           {row(tx('المبلغ على الفاتورة'), q.totalMinor, 'mt-1 border-t border-slate-300 pt-2 text-base font-bold text-slate-900')}
           {q.codeIgnored && <p className="mt-1 text-xs text-amber-800">{tx('العرض القائم أنفع من الرمز، فلم يُستعمل الرمز.')}</p>}
