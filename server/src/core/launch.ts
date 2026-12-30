@@ -24,7 +24,7 @@ const SLOTS = [['10:00', '10:45'], ['10:50', '11:35'], ['11:40', '12:25'], ['12:
 const WEEK_PRICE = 500, BUNDLE_PRICE = 1500;
 const LINKS = {
   email: 'info@harfp.online', facebookUrl: 'https://www.facebook.com/profile.php?id=61597869371901', instagramUrl: 'https://www.instagram.com/harf.platform/',
-  youtubeUrl: 'https://www.youtube.com/@harfplatform1', tiktokUrl: 'https://www.tiktok.com/@harf.platform', whatsapp: '+40771060949', slogan: 'حرف... لكل طفل موهبة تستحق أن تنمو',
+  youtubeUrl: 'https://www.youtube.com/@harf.platform', tiktokUrl: 'https://www.tiktok.com/@harf.platform', whatsapp: '+40771060949', slogan: 'حرف... لكل طفل موهبة تستحق أن تنمو',
 };
 
 /**
@@ -93,7 +93,7 @@ export async function launchStage(tx: Tx) {
 }
 
 /** رقم القناة الرسمية، تُقرأ به خلاصتها المفتوحة */
-const YOUTUBE_ID = 'UCPMBb9x3JKnxRra0RLN14vQ';
+const YOUTUBE_ID = 'UCq_DL9rx2Y0gb1dJ35yGMbw';
 
 /** الشارات والشهادات التي طلبتها الإدارة لبداية المرحلة. النصوص والشروط تُعدَّل من لوحة الإدارة */
 async function rewards(tx: Tx, idOf: (code: string) => string) {

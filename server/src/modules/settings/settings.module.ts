@@ -79,6 +79,9 @@ export class SettingsService {
   async update(actor: AuthUser, dto: SettingsDto) {
     await this.get();
     const s = await this.prisma.schoolSettings.update({ where: { id: 1 }, data: dto });
+    // قنوات المكتبة تتبع روابط المنصة. رقم قناة يوتيوب يخص القناة القديمة، فيُكتب من جديد
+    for (const [source, url] of [['YOUTUBE', dto.youtubeUrl], ['FACEBOOK', dto.facebookUrl], ['INSTAGRAM', dto.instagramUrl], ['TIKTOK', dto.tiktokUrl]] as const)
+      if (url) await this.prisma.libraryChannel.updateMany({ where: { source, url: { not: url } }, data: { url, ...(source === 'YOUTUBE' ? { externalId: null, syncedAt: null, lastError: null } : {}) } });
     this.schedule.touch();
     await this.audit.log({ userId: actor.id, action: 'SETTINGS_UPDATED', entity: 'SchoolSettings', entityId: '1', details: { ...dto } });
     return s;

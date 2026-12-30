@@ -168,6 +168,11 @@ describe('Homework, announcements, library, trial and make-up lessons (e2e)', ()
     expect((await admin.post(`/api/library/channels/${ch.id}/sync`).expect(200)).body.added).toBe(0);
     expect(await prisma.libraryItem.findFirstOrThrow({ where: { externalId: 'xnP4-pk5QvU' } })).toMatchObject({ title: 'جديد & جميل', isPublished: false });
     expect((await prisma.libraryItem.findUniqueOrThrow({ where: { id: a.id } })).title).toBe('الأشكال');
+    // تغيير رابط المنصة ينقل قناة المكتبة، ولا تبقى خلاصة القناة القديمة
+    await admin.put('/api/settings', { youtubeUrl: 'https://www.youtube.com/@x' }).expect(200);
+    expect((await prisma.libraryChannel.findUniqueOrThrow({ where: { id: ch.id } })).externalId).toBe(ch.externalId);
+    await admin.put('/api/settings', { youtubeUrl: 'https://www.youtube.com/@y' }).expect(200);
+    expect(await prisma.libraryChannel.findUniqueOrThrow({ where: { id: ch.id } })).toMatchObject({ url: 'https://www.youtube.com/@y', externalId: null, syncedAt: null });
     // الموقع يعرض ما اختير له فقط
     const site = async () => (await client(app).get('/api/public/library').expect(200)).body.length;
     expect(await site()).toBe(0);
