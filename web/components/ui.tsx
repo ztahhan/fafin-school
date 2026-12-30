@@ -3,7 +3,7 @@ import { useT } from '@/lib/lang';
 import { tx } from '@/lib/i18n';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Inbox, Loader2, Search, X } from 'lucide-react';
-import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, useEffect, useRef } from 'react';
+import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes, TextareaHTMLAttributes, useEffect, useRef } from 'react';
 
 export function cn(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(' ');
@@ -68,7 +68,7 @@ const sized = (c?: string) => (/(^|\s)!?w-/.test(c ?? '') ? inputCls.replace('w-
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cn(sized(props.className), props.className)} />;
 }
-export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
   return <textarea rows={3} {...props} className={cn(inputCls, props.className)} />;
 }
 export function Select({ options, placeholder, className, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { options: { value: string; label: string }[]; placeholder?: string }) {

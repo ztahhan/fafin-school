@@ -1,22 +1,26 @@
 'use client';
 import { LangSwitch, useT } from '@/lib/lang';
-import Link from 'next/link';
+import Link from '@/components/site/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { homeFor, type Role } from '@/lib/session';
+import { stripLang } from '@/lib/site-paths';
 
-export function SiteHeader({ hasPrograms, hasPrices }: { hasPrograms: boolean; hasPrices?: boolean }) {
+export function SiteHeader({ hasPrograms, hasPrices, hasBlog }: { hasPrograms: boolean; hasPrices?: boolean; hasBlog?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [home, setHome] = useState<string | null>(null);
-  const pathname = usePathname();
+  const pathname = stripLang(usePathname());
   const links = [
-    { href: '/#follow', label: t('متابعة الأهل') },
-    { href: '/#grades', label: t('الصفوف والمواد') },
+    { href: '/stages/binaa', label: t('الصفوف والمواد') },
     ...(hasPrices ? [{ href: '/#prices', label: t('الأسعار') }] : []),
     ...(hasPrograms ? [{ href: '/programs', label: t('الدورات') }] : []),
-    { href: '/#faq', label: t('أسئلة شائعة') },
+    ...(hasBlog ? [{ href: '/blog', label: t('المدونة') }] : []),
+    { href: '/about', label: t('من نحن') },
+    { href: '/teachers', label: t('المعلمون') },
+    { href: '/faq', label: t('أسئلة شائعة') },
+    { href: '/contact', label: t('اتصل بنا') },
   ];
 
   useEffect(() => setOpen(false), [pathname]);
@@ -42,8 +46,9 @@ export function SiteHeader({ hasPrograms, hasPrices }: { hasPrograms: boolean; h
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/harf/logo.svg" alt={t('منصة حرف التعليمية')} width={640} height={366} className="h-14 w-auto" />
         </Link>
-        <nav className="hidden flex-1 gap-7 font-medium text-ink lg:flex">
-          {links.map((l) => <Link key={l.href} href={l.href} className="whitespace-nowrap underline-offset-8 hover:underline">{l.label}</Link>)}
+        <nav className="hidden flex-1 gap-6 font-medium text-ink lg:flex">
+          {/* أربعة تتسع في السطر باللغتين. البقية في قائمة الهاتف وأسفل الصفحة */}
+          {links.slice(0, 4).map((l) => <Link key={l.href} href={l.href} className="whitespace-nowrap underline-offset-8 hover:underline">{l.label}</Link>)}
         </nav>
         <div className="hidden items-center gap-2 lg:flex"><LangSwitch className="px-2 py-2 font-medium text-ink hover:underline" />{portal}{join}</div>
         <button type="button" className="ms-auto grid h-11 w-11 place-items-center rounded-full bg-white text-ink lg:hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? t('إغلاق القائمة') : t('فتح القائمة')}>

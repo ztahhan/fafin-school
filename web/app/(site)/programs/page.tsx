@@ -1,12 +1,14 @@
 import { getT } from '@/lib/i18n-server';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/site/link';
 import { ProgramCard } from '@/components/site/program-card';
+import { seo } from '@/lib/seo';
 import { getSite } from '@/lib/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return { title: t('الدورات'), description: t('الدورات المتاحة حالياً في منصة حرف التعليمية') };
+  // صفحة بلا دورات لا تفيد من يبحث
+  return seo('/programs', { title: `${t('الدورات')} | ${t('منصة حرف التعليمية')}`, description: t('الدورات المتاحة حالياً للأطفال في منصة حرف التعليمية إلى جانب الدروس الأسبوعية: الموعد والفئة العمرية وطلب التسجيل.'), index: !!(await getSite())?.programs.length });
 }
 
 export default async function ProgramsPage() {

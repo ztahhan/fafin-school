@@ -1,5 +1,7 @@
 import { LEGAL } from '@/lib/legal';
+import { MeasureChoice } from '@/components/site/measure-choice';
 import { getLang, getT } from '@/lib/i18n-server';
+import { GA_ID } from '@/lib/measure';
 
 export async function Legal({ doc }: { doc: keyof typeof LEGAL }) {
   const [lang, t] = await Promise.all([getLang(), getT()]), d = LEGAL[doc][lang];
@@ -14,6 +16,7 @@ export async function Legal({ doc }: { doc: keyof typeof LEGAL }) {
         </section>
       ))}
       <p className="mt-10 text-sm text-slate-500">{t('آخر تحديث: {0}', d.updated)}</p>
+      {doc === 'privacy' && GA_ID && <MeasureChoice />}
     </article>
   );
 }

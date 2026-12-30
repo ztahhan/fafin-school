@@ -11,7 +11,7 @@ export const SENDERS = {
 const FONT = "'IBM Plex Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif";
 const T = {
   ar: { dir: 'rtl', side: 'right', name: 'منصة حرف التعليمية', motto: 'نقطة واحدة تغيّر الحرف.', site: 'الموقع', wa: 'واتساب', fb: 'فيسبوك', ig: 'إنستغرام', cities: 'حلب · تيميشوارا · يوتبوري' },
-  en: { dir: 'ltr', side: 'left', name: 'Harf Learning Platform', motto: 'One dot changes the letter.', site: 'Website', wa: 'WhatsApp', fb: 'Facebook', ig: 'Instagram', cities: 'Aleppo · Timișoara · Gothenburg' },
+  en: { dir: 'ltr', side: 'left', name: 'HARF Educational Platform', motto: 'One dot changes the letter.', site: 'Website', wa: 'WhatsApp', fb: 'Facebook', ig: 'Instagram', cities: 'Aleppo · Timișoara · Gothenburg' },
 };
 const LINKS = { site: 'https://harfp.online', wa: 'https://wa.me/40771060949', fb: 'https://www.facebook.com/profile.php?id=61597869371901', ig: 'https://www.instagram.com/harf.platform/' };
 const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

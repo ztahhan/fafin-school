@@ -35,10 +35,10 @@ export class InvitationsService {
     const resent = await this.prisma.invitation.updateMany({ where: { userId, ...this.open }, data: { revokedAt: new Date() } });
     const row = await this.prisma.invitation.create({ data: { userId, email: u.email.toLowerCase(), tokenHash: hash(token), expiresAt: new Date(Date.now() + INVITE_DAYS * DAY), createdById: actor.id } });
     const as = u.role === 'ADMIN' ? (ar ? ADMIN_ROLES[u.adminRole ?? 'ADMIN'] : ROLE_EN[u.adminRole ?? 'ADMIN']) : u.role === 'TEACHER' ? (ar ? 'معلم' : 'teacher') : ar ? 'ولي أمر' : 'parent';
-    const title = ar ? 'دعوة إلى منصة حرف التعليمية' : 'Your invitation to Harf Learning Platform', button = ar ? 'تفعيل الحساب' : 'Activate my account';
+    const title = ar ? 'دعوة إلى منصة حرف التعليمية' : 'Your invitation to HARF Educational Platform', button = ar ? 'تفعيل الحساب' : 'Activate my account';
     const body = ar
       ? `مرحباً ${u.fullName}،\n\nأنشأنا لك حساباً في منصة حرف التعليمية بصفة: ${as}.\nاسم المستخدم: ${u.username}\n\nاضغط الزر لاختيار كلمة مرورك. يعمل مرة واحدة خلال ${INVITE_DAYS} أيام.\n\nإن لم تكن تتوقع هذه الرسالة فتجاهلها، ولن يُفعّل الحساب.`
-      : `Hello ${u.fullName},\n\nWe created an account for you on Harf Learning Platform as: ${as}.\nUsername: ${u.username}\n\nPress the button to choose your password. It works once, within ${INVITE_DAYS} days.\n\nIf you did not expect this email, ignore it and the account will stay inactive.`;
+      : `Hello ${u.fullName},\n\nWe created an account for you on HARF Educational Platform as: ${as}.\nUsername: ${u.username}\n\nPress the button to choose your password. It works once, within ${INVITE_DAYS} days.\n\nIf you did not expect this email, ignore it and the account will stay inactive.`;
     // الرمز بعد # فلا يصل إلى سجلات الخوادم ولا إلى ترويسة Referer
     const error = await this.mail.send(row.email, title, { lang, from: 'no-reply', title, body, button: { text: button, url: `${siteUrl()}/invitation#${token}` }, closing: ar ? 'فريق منصة حرف التعليمية' : 'The Harf team' }, row.id);
     if (error) await this.prisma.invitation.update({ where: { id: row.id }, data: { error } });

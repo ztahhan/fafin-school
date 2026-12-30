@@ -7,12 +7,14 @@ import { resetDb } from './reset-db';
 
 const PUBLIC = [
   'GET /api/health', 'GET /api/app/config', 'GET /api/public/site', 'GET /api/public/library', 'POST /api/public/inquiries', 'POST /api/public/applications', 'POST /api/public/zoom/webhook', 'GET /api/public/certificates/{serial}',
+  // المقالات المنشورة وصورها فقط (المسودات يفحصها blog)
+  'GET /api/public/articles', 'GET /api/public/articles/{slug}', 'GET /api/public/articles/images/{id}',
   'POST /api/auth/login', 'POST /api/auth/logout', 'POST /api/auth/mobile-login', 'POST /api/auth/teacher-mobile-login', 'POST /api/auth/app-login',
   'POST /api/auth/forgot', 'POST /api/auth/reset', 'POST /api/auth/verify-email', 'POST /api/auth/invitation', 'POST /api/auth/invitation/accept',
 ];
 const NIL = '00000000-0000-4000-8000-000000000000';
 /** ما لا يجوز لولي أمر أن يصل إليه مهما كانت الصلاحيات الافتراضية */
-const STAFF = /\/(finance|payroll|marketing|zoom|users|audit|privacy|moderation|settings|dashboard\/admin|dashboard\/teacher|analytics\/platform|analytics\/teachers|certificates\/templates|exams\/bank|exams\/options|inquiries|applications)(\/|$)/;
+const STAFF = /\/(finance|payroll|marketing|zoom|users|audit|privacy|moderation|settings|dashboard\/admin|dashboard\/teacher|analytics\/platform|analytics\/teachers|certificates\/templates|exams\/bank|exams\/options|inquiries|applications|articles)(\/|$)/;
 
 describe('Every API route (e2e)', () => {
   let app: NestExpressApplication;

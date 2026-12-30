@@ -22,7 +22,7 @@ export async function sendExcel(res: Response, filename: string, sheets: Sheet[]
   const en = res.req.cookies?.harf_lang === 'en';
   const L = <V>(v: V): V => (en && typeof v === 'string' ? (excelEn(v) as V) : v);
   const wb = new ExcelJS.Workbook();
-  wb.creator = en ? 'Harf Learning Platform' : 'منصة حرف التعليمية';
+  wb.creator = en ? 'HARF Educational Platform' : 'منصة حرف التعليمية';
   wb.created = new Date();
   for (const s of sheets) {
     const ws = wb.addWorksheet(L(s.name).slice(0, 31), { views: [{ rightToLeft: !en, state: 'frozen', ySplit: s.title ? 3 : 1 }] });

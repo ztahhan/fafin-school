@@ -1,6 +1,6 @@
 'use client';
 import { useT } from '@/lib/lang';
-import Link from 'next/link';
+import Link from '@/components/site/link';
 import { FormEvent, ReactNode, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 
@@ -22,6 +22,10 @@ export function PublicForm({ path, children }: { path: string; children: ReactNo
     try {
       await api.post(path, body);
       setState('done');
+      // للقياس إن وافق الزائر: اسم الحدث فقط، بلا أي حقل من النموذج
+      const sent = (name: string) => window.dispatchEvent(new CustomEvent('harf:sent', { detail: name }));
+      sent(path.includes('inquiries') ? 'submit_registration' : 'submit_teacher');
+      if (body.wantsTrial) sent('request_trial');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('تعذر إرسال الطلب، حاول مجدداً'));
       setState('idle');

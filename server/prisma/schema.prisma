@@ -59,6 +59,7 @@ model User {
   conversations       ConversationParticipant[]
   messages            Message[]
   attachments         Attachment[]
+  articles            Article[]
   approvedAssessments Assessment[]              @relation("AssessmentApprover")
   attendanceTaken     AttendanceSession[]
   approvedLessons     Lesson[]
@@ -1022,6 +1023,31 @@ model Program {
   inquiries   Inquiry[]
 }
 
+/// مقال في المدونة العامة. المجدول: منشور وموعده لم يأتِ بعد
+model Article {
+  id             String       @id @default(uuid())
+  slug           String       @unique
+  title          String
+  excerpt        String
+  body           String
+  category       String?
+  tags           String[]     @default([])
+  author         String
+  seoTitle       String?
+  seoDescription String?
+  coverUrl       String?
+  coverAlt       String?
+  isPublished    Boolean      @default(false)
+  publishAt      DateTime?
+  createdById    String?
+  createdBy      User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  images         Attachment[]
+
+  @@index([isPublished, publishAt])
+}
+
 enum InquiryStatus {
   NEW
   CONTACTED
@@ -1153,7 +1179,10 @@ model Attachment {
   expense        Expense?
   contract       TeacherContract?
   libraryItem    LibraryItem?
+  articleId      String?
+  article        Article?              @relation(fields: [articleId], references: [id], onDelete: Cascade)
 
+  @@index([articleId])
   @@index([submissionId])
   @@index([announcementId])
 }

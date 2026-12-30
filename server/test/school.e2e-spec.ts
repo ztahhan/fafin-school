@@ -655,7 +655,7 @@ describe('Fafin school platform (e2e)', () => {
         // المعلم بالإنجليزية، وحد رسائل الاستلام لكل بريد
         await request(app.getHttpServer()).post('/api/public/applications').set('Cookie', 'harf_lang=en').send({ fullName: 'Sara', phone: '+40711000111', specialty: 'Math', email: 'sara@example.com' }).expect(200);
         await until(4);
-        expect(sent[3]).toMatchObject({ from: 'Harf Learning Platform <no-reply@harfp.online>', subject: 'We received your application to teach at Harf' });
+        expect(sent[3]).toMatchObject({ from: 'HARF Educational Platform <no-reply@harfp.online>', subject: 'We received your application to teach at Harf' });
         await prisma.requestEmail.createMany({ data: [1, 2, 3].map(() => ({ stage: 'NEW' as const, to: 'flood@example.com', subject: 'x' })) });
         await client(app).post('/api/public/applications', { fullName: 'ضحية', phone: '+40711000222', specialty: 'x', email: 'flood@example.com' }).expect(200);
         await new Promise((r) => setTimeout(r, 400));

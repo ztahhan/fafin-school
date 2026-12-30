@@ -3,10 +3,11 @@ import type { Metadata } from 'next';
 import { PhoneInput } from '@/components/phone';
 import { input, Row } from '@/components/site/field';
 import { PublicForm } from '@/components/site/public-form';
+import { seo } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return { title: t('انضم كمعلم'), description: t('قدّم طلب انضمام إلى معلمي منصة حرف التعليمية') };
+  return seo('/teach', { title: t('انضم كمعلم أونلاين للأطفال | منصة حرف التعليمية'), description: t('علّم الرياضيات أو العربية أو الإنجليزية أو القرآن الكريم للأطفال من 6 إلى 9 سنوات في حصص مباشرة. قدّم طلبك وتتواصل معك إدارة منصة حرف.') });
 }
 
 export default async function TeachPage() {

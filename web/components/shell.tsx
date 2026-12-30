@@ -109,7 +109,7 @@ const NAV: Record<Role, NavGroup[]> = {
         { href: '/admin/marketing', label: tx('التسويق والخصومات'), perm: 'marketing.manage' },
       ],
     },
-    { label: tx('دورات وإعلانات الموقع'), icon: I(Globe), items: [{ href: '/admin/programs', label: tx('دورات وإعلانات الموقع'), perm: 'settings.manage' }] },
+    { label: tx('دورات وإعلانات الموقع'), icon: I(Globe), items: [{ href: '/admin/programs', label: tx('دورات وإعلانات الموقع'), perm: 'settings.manage' }, { href: '/admin/articles', label: tx('المدونة'), perm: 'settings.manage' }] },
     { label: tx('التقارير'), icon: I(FileBarChart), items: [{ href: '/admin/reports', label: tx('التقارير وكشوف العلامات'), perm: 'reports.view' }, { href: '/admin/analytics', label: tx('التحليلات'), perm: 'reports.view' }] },
     {
       label: tx('الإعدادات'),

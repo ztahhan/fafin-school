@@ -1,5 +1,5 @@
 import { CalendarClock, Check, Gift, Users } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/site/link';
 import type { T } from '@/lib/i18n';
 import { tr } from '@/lib/i18n';
 import { getLang, getT } from '@/lib/i18n-server';

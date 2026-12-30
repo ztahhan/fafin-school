@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { AuthUser } from '../common/auth-user';
 
-const LINKS = { homeworkId: null, messageId: null, lessonId: null, submissionId: null, announcementId: null, recitation: { is: null }, quranAudio: { is: null }, designAsset: { is: null }, paymentProof: { is: null }, paymentAccount: { is: null }, expense: { is: null }, contract: { is: null }, libraryItem: { is: null } } as const;
+const LINKS = { homeworkId: null, messageId: null, lessonId: null, submissionId: null, announcementId: null, recitation: { is: null }, quranAudio: { is: null }, designAsset: { is: null }, paymentProof: { is: null }, paymentAccount: { is: null }, expense: { is: null }, contract: { is: null }, libraryItem: { is: null }, articleId: null } as const;
 
 /** ملف رفعه صاحب الطلب ولم يُستعمل في مكان آخر. يمنع ربط ملف شخص بسجل شخص غيره بمعرفة معرّفه */
 export async function ownFiles(tx: Prisma.TransactionClient, user: AuthUser, ids: string[], o: { images?: boolean } = {}) {

@@ -1,11 +1,12 @@
 import { getT } from '@/lib/i18n-server';
 import type { Metadata } from 'next';
 import { JoinForm } from '@/components/site/join-form';
+import { seo } from '@/lib/seo';
 import { getSite } from '@/lib/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return { title: t('طلب تسجيل'), description: t('أرسل طلب تسجيل طفلك في منصة حرف التعليمية') };
+  return seo('/join', { title: t('طلب تسجيل طفل في دروس أونلاين | منصة حرف التعليمية'), description: t('سجّل طفلك من عمر 6 إلى 9 سنوات في حصص مباشرة: رياضيات وعربية وإنجليزية وقرآن كريم. أرسل الطلب بلا حساب، وتتصل بك الإدارة.') });
 }
 
 export default async function JoinPage({ searchParams }: { searchParams: Promise<{ grade?: string; program?: string; ref?: string; c?: string }> }) {

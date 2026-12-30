@@ -1,5 +1,5 @@
 import { getT } from '@/lib/i18n-server';
-import Link from 'next/link';
+import Link from '@/components/site/link';
 import { CalendarDays, Users } from 'lucide-react';
 import type { SiteProgram } from '@/lib/site';
 

@@ -21,7 +21,7 @@ export class MailService {
         method: 'POST',
         headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': key },
         body: JSON.stringify({
-          from: `${m.lang === 'en' ? 'Harf Learning Platform' : 'منصة حرف التعليمية'} <${m.from}@harfp.online>`,
+          from: `${m.lang === 'en' ? 'HARF Educational Platform' : 'منصة حرف التعليمية'} <${m.from}@harfp.online>`,
           to: [to],
           reply_to: `${m.from === 'info' ? 'info' : 'support'}@harfp.online`,
           subject,

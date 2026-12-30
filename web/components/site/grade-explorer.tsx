@@ -1,6 +1,6 @@
 'use client';
 import { useT } from '@/lib/lang';
-import Link from 'next/link';
+import Link from '@/components/site/link';
 import { useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import type { T } from '@/lib/i18n';

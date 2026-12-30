@@ -32,6 +32,7 @@ import { CommunicationModule } from './modules/communication/communication.modul
 import { FilesModule } from './modules/files/files.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { SiteModule } from './modules/site/site.module';
+import { BlogModule } from './modules/blog/blog.module';
 import { CurriculumModule } from './modules/learning/curriculum.module';
 import { LearningModule } from './modules/learning/learning.module';
 import { QuranModule } from './modules/learning/quran.module';
@@ -79,6 +80,7 @@ import { HealthController } from './health.controller';
     ReportsModule,
     DashboardModule,
     SiteModule,
+    BlogModule,
     CurriculumModule,
     LearningModule,
     QuranModule,

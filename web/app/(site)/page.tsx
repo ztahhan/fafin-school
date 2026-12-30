@@ -1,12 +1,16 @@
-import { getT } from '@/lib/i18n-server';
-import Link from 'next/link';
+import type { Metadata } from 'next';
+import { getLang, getT } from '@/lib/i18n-server';
+import Link from '@/components/site/link';
 import { BookOpenCheck, ClipboardCheck, GraduationCap, MessagesSquare } from 'lucide-react';
 import { GradeExplorer } from '@/components/site/grade-explorer';
 import { LetterPlay } from '@/components/site/letter-play';
 import { ProgramCard } from '@/components/site/program-card';
 import { SiteLibrary } from '@/components/site/library';
 import { Pricing } from '@/components/site/pricing';
+import { Questions } from '@/components/site/parts';
+import { seo } from '@/lib/seo';
 import { getSite, getSiteLibrary } from '@/lib/site';
+import { FAQ, GRADES, SUBJECT_KEYS, SUBJECTS } from '@/lib/site-content';
 
 const MOMENTS = [
   { icon: ClipboardCheck, when: 'مع كل حصة', title: 'تعرف إن حضر', text: 'يسجّل المعلم الحضور حصةً بحصة. إن غاب طفلك أو تأخر يصلك إشعار.', tone: 'bg-dot text-white' },
@@ -21,32 +25,46 @@ const STEPS = [
   { title: 'تستلم حسابك', text: 'بعد القبول تعطيك الإدارة اسم مستخدم وكلمة مرور لمتابعة طفلك.' },
 ];
 
-const FAQ = [
-  { q: 'كيف تُعطى الحصص؟', a: 'حصص مباشرة عبر الإنترنت مع معلم، في شعبة صغيرة صباحية أو مسائية. تدخل إلى الحصة من حسابك في المنصة.' },
-  { q: 'هل أستطيع اختيار مادة واحدة؟', a: 'نعم. اختر مادة أو أكثر، أو الباقة الكاملة. الأسعار الحالية في قسم الأسعار.' },
-  { q: 'هل إرسال الطلب يعني أن طفلي قُبل؟', a: 'لا. الطلب يفتح التواصل مع الإدارة، والقبول يتم معها مباشرة.' },
-  { q: 'لديّ أكثر من طفل في المنصة، هل أحتاج إلى أكثر من حساب؟', a: 'لا. تربط الإدارة أبناءك كلهم بحساب واحد، وتنتقل بينهم من داخله.' },
-  { q: 'من يستطيع رؤية علامات طفلي؟', a: 'أنت ومعلمو طفلك والإدارة. حساب أي ولي أمر آخر لا يعرض إلا أبناءه.' },
-  { q: 'نسيت كلمة المرور، ماذا أفعل؟', a: 'تواصل مع الإدارة لتعطيك كلمة مرور جديدة، وستختار غيرها عند أول دخول.' },
-  { q: 'أنا معلم في المنصة، لماذا أربط حساب Google؟', a: 'لتُنشأ روابط Google Meet لحصصك وتتغير مع مواعيدها تلقائياً. تضيف المنصة أحداث حصصك إلى تقويمك وتعدّلها وتحذفها، ولا تقرأ أحداثك الأخرى. الربط اختياري، وتستطيع فصله متى شئت.' },
-];
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return seo('/', { title: t('منصة حرف التعليمية | تعليم الأطفال أونلاين من 6 إلى 9 سنوات'), description: t('منصة حرف التعليمية تقدم تعليماً مباشراً للأطفال من عمر 6 إلى 9 سنوات في الرياضيات واللغة العربية والإنجليزية والقرآن الكريم، مع متابعة الحضور والواجبات والتقدم الدراسي.') });
+}
 
 export default async function HomePage() {
-  const [d, library, t] = await Promise.all([getSite(), getSiteLibrary(), getT()]);
-  const ages = d?.grades.map((g) => g.age) ?? [];
+  const [d, library, t, lang] = await Promise.all([getSite(), getSiteLibrary(), getT(), getLang()]);
   return (
     <>
       <section className="overflow-hidden bg-sun">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-6 md:grid-cols-[1.05fr_1fr] md:pb-24 md:pt-10">
           <div>
-            <h1 className="font-display text-[clamp(3rem,7.5vw,5.75rem)] font-extrabold leading-[1.08] text-ink">{t('نقطة واحدة تغيّر الحرف')}</h1>
-            <p className="mt-6 max-w-md text-xl leading-relaxed text-ink">{ages.length ? t('وانتباه صغير في وقته يغيّر يوم طفلك. في منصة حرف التعليمية نعلّم الأطفال من عمر {0} إلى {1} سنوات، ونتابع التفاصيل معك.', Math.min(...ages), Math.max(...ages)) : t('وانتباه صغير في وقته يغيّر يوم طفلك. في منصة حرف التعليمية نتابع التفاصيل معك.')}</p>
+            <p className="font-display text-2xl font-bold text-ink">{t('نقطة واحدة تغيّر الحرف')}</p>
+            <h1 className="mt-3 font-display text-[clamp(2.5rem,5.6vw,4.25rem)] font-extrabold leading-[1.15] text-ink text-balance">{t('تعليم مباشر أونلاين للأطفال من 6 إلى 9 سنوات')}</h1>
+            <p className="mt-6 max-w-lg text-xl leading-relaxed text-ink">{t('في منصة حرف التعليمية يتعلم طفلك الرياضيات والعربية والإنجليزية والقرآن الكريم مع معلم، وتتابع أنت حضوره وواجباته وعلاماته.')}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/join" className="site-btn site-btn-lg bg-ink text-white hover:bg-brand-800">{t('سجّل طفلك')}</Link>
               <Link href="#grades" className="site-btn site-btn-lg bg-white text-ink hover:bg-brand-50">{t('شاهد مواد عمره')}</Link>
             </div>
           </div>
           <LetterPlay />
+        </div>
+      </section>
+
+      <section id="about" className="scroll-mt-6">
+        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 md:grid-cols-[1fr_1.3fr] md:gap-16 md:py-28">
+          <div>
+            <h2 className="site-h2">{t('ما هي منصة حرف؟')}</h2>
+            <p className="mt-6 text-lg leading-relaxed">{t('منصة تعليم عن بعد للأطفال، حصصها مباشرة وليست مسجلة. يلتقي الطفل معلمه في شعبة صغيرة صباحية أو مسائية، ويسأل ويجيب كما في الصف.')}</p>
+            <p className="mt-4 text-lg leading-relaxed">{t('المفتوح الآن هو مرحلة بناء: أربعة صفوف لأعمار 6 و7 و8 و9 سنوات. تختار مادة واحدة أو أكثر.')}</p>
+            <Link href="/about" className="mt-6 inline-block py-1 font-semibold text-brand-700 underline underline-offset-8">{t('اقرأ عنا أكثر')}</Link>
+          </div>
+          <div>
+            <h3 className="font-display text-2xl font-bold">{t('المواد')}</h3>
+            <ul className="mt-4 divide-y-2 divide-brand-100">
+              {SUBJECT_KEYS.map((k) => <li key={k} className="py-4"><Link href={`/subjects/${k}`} className="font-display text-xl font-bold underline decoration-brand-300 underline-offset-8 hover:decoration-ink">{SUBJECTS[k].name[lang]}</Link><p className="mt-2 leading-relaxed text-slate-600">{SUBJECTS[k].why[0][lang]}</p></li>)}
+            </ul>
+            <h3 className="mt-8 font-display text-2xl font-bold">{t('الصفوف بحسب العمر')}</h3>
+            <ul className="mt-4 flex flex-wrap gap-3">{GRADES.map((g) => <li key={g.slug}><Link href={`/grades/${g.slug}`} className="site-btn bg-sun text-ink hover:bg-brand-100">{g.name[lang]} · {t('عمر {0}', g.age)}</Link></li>)}</ul>
+          </div>
         </div>
       </section>
 
@@ -121,18 +139,11 @@ export default async function HomePage() {
 
       <section id="faq" className="scroll-mt-6">
         <div className="mx-auto grid max-w-6xl gap-10 px-5 py-20 md:grid-cols-[1fr_1.6fr] md:py-28">
-          <h2 className="site-h2">{t('يسألنا الأهل')}</h2>
-          <div className="divide-y-2 divide-brand-100">
-            {FAQ.map((f) => (
-              <details key={f.q} className="group py-5 first:pt-0">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-xl font-bold text-ink [&::-webkit-details-marker]:hidden">
-                  {t(f.q)}
-                  <span className="h-4 w-4 shrink-0 rounded-full bg-brand-200 transition group-open:scale-150 group-open:bg-dot" aria-hidden />
-                </summary>
-                <p className="mt-3 max-w-xl leading-relaxed text-slate-600">{t(f.a)}</p>
-              </details>
-            ))}
+          <div>
+            <h2 className="site-h2">{t('يسألنا الأهل')}</h2>
+            <Link href="/faq" className="mt-6 inline-block py-1 font-semibold text-brand-700 underline underline-offset-8">{t('كل الأسئلة')}</Link>
           </div>
+          <Questions items={FAQ.slice(1, 6)} />
         </div>
       </section>
 
@@ -144,7 +155,7 @@ export default async function HomePage() {
             <Link href="/teach" className="site-btn site-btn-lg mt-8 bg-ink text-white hover:bg-brand-800">{t('قدّم طلب انضمام')}</Link>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/harf/nuqta.svg" alt="" width={120} height={120} className="hidden h-56 w-56 md:block" />
+          <img src="/brand/harf/nuqta.svg" alt="" loading="lazy" width={120} height={120} className="hidden h-56 w-56 md:block" />
         </div>
       </section>
     </>

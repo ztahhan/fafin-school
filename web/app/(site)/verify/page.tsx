@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { getT } from '@/lib/i18n-server';
+import { seo } from '@/lib/seo';
 import { VerifyForm } from './form';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return { title: t('التحقق من شهادة') };
+  return seo('/verify', { title: `${t('التحقق من شهادة')} | ${t('منصة حرف التعليمية')}`, description: t('اكتب رقم الشهادة الصادرة عن منصة حرف التعليمية لتتأكد من صحتها.') });
 }
 export default async function VerifyPage() {
   const t = await getT();
