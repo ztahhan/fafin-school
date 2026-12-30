@@ -6,7 +6,9 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 
-export const UPGRADE = '20270114090000_blog', BACKUP = 'backup_before_blog';
+export const UPGRADE = '20270115090000_textbooks', BACKUP = 'backup_before_textbooks';
+/** صفحات الكتب ثابتة وأصلها محفوظ خارج القاعدة: نسخها يضاعف الحجم بلا فائدة */
+const SKIP = `tablename <> 'TextbookPage'`;
 const MAX_BYTES = 220 * 1024 * 1024; // نسخ قاعدة أكبر قد يملأ سعة الاستضافة
 
 async function main() {
@@ -17,9 +19,9 @@ async function main() {
     if (!has.t) return console.log('• قاعدة جديدة — لا شيء لنسخه');
     if ((await rows(`select 1 from public._prisma_migrations where migration_name = '${UPGRADE}' and finished_at is not null`)).length) return console.log('• الترقية مطبّقة — تخطّي النسخة');
     if ((await rows(`select 1 from pg_namespace where nspname = '${BACKUP}'`)).length) return console.log('• النسخة موجودة من قبل');
-    const [{ b }] = await rows<{ b: number }>(`select sum(pg_total_relation_size(quote_ident(schemaname) || '.' || quote_ident(tablename)))::float8 b from pg_tables where schemaname = 'public'`);
+    const [{ b }] = await rows<{ b: number }>(`select sum(pg_total_relation_size(quote_ident(schemaname) || '.' || quote_ident(tablename)))::float8 b from pg_tables where schemaname = 'public' and ${SKIP}`);
     if (b > MAX_BYTES) throw new Error(`حجم البيانات ${Math.round(b / 1048576)} م.ب: خذ نسخة من لوحة الاستضافة أولاً`);
-    const tables = (await rows<{ t: string }>(`select tablename::text t from pg_tables where schemaname = 'public' order by 1`)).map((x) => x.t);
+    const tables = (await rows<{ t: string }>(`select tablename::text t from pg_tables where schemaname = 'public' and ${SKIP} order by 1`)).map((x) => x.t);
     const total = await prisma.$transaction(async (tx) => {
       await tx.$executeRawUnsafe('set transaction isolation level repeatable read');
       await tx.$executeRawUnsafe(`create schema "${BACKUP}"`);

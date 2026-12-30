@@ -1,6 +1,6 @@
 'use client';
 import { tr, tx } from '@/lib/i18n';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ExternalLink, FileText, Pencil, Play, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { api, downloadFile, qs } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
@@ -26,7 +26,7 @@ function Cover({ i }: { i: Item }) {
 }
 
 /** المكتبة المركزية: يتصفحها الجميع، وتديرها الإدارة */
-export function LibraryView() {
+export function LibraryView({ top }: { top?: ReactNode }) {
   const { can } = useSession(), manage = can('library.manage'), a = useAction();
   const [f, setF] = useState({ q: '', type: '', subjectId: '', levelId: '' }), [tab, setTab] = useState('items');
   const q = useApi<Data>(`/library${qs(f)}`);
@@ -39,6 +39,7 @@ export function LibraryView() {
     <div>
       <PageHeader title={tx('المكتبة التعليمية')} subtitle={tx('فيديوهات وأوراق عمل وأنشطة مرتبة بحسب المادة والصف')} actions={manage && <Button onClick={() => setForm('new')}><Plus className="h-4 w-4" /> {tx('إضافة مادة')}</Button>} />
       {manage && <Tabs value={tab} onChange={setTab} tabs={[{ value: 'items', label: tx('المواد') }, { value: 'channels', label: tx('القنوات') }]} />}
+      {tab === 'items' && top}
       {tab === 'channels' && manage ? <DataState {...q}>{(d) => <Channels list={d.channels} reload={q.reload} />}</DataState> : (
         <>
           <div className="no-print mb-4 flex flex-wrap gap-2">

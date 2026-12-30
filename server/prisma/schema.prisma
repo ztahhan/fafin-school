@@ -343,6 +343,7 @@ model Section {
   /// أيام الشعبة: 0=الأحد. فارغة: أيام الدوام في الإعدادات
   weekdays          Int[]               @default([])
   isActive          Boolean             @default(true)
+  textbookPermits   TextbookPermit[]
 
   @@unique([yearId, gradeLevelId, name])
 }
@@ -3227,4 +3228,51 @@ model MeetingSettings {
   passcode        Boolean  @default(true)
   muteOnEntry     Boolean  @default(true)
   updatedAt       DateTime @updatedAt
+}
+
+/// كتاب من كتب المنهاج، محفوظ صفحات خفيفة. لا يُعرض لزائر الموقع
+model Textbook {
+  id        String           @id @default(uuid())
+  code      String           @unique
+  /// رقم الصف المدرسي: 1 لعمر 6 سنوات
+  grade     Int
+  /// رمز المادة (Subject.code)
+  subject   String
+  title     String
+  part      String           @default("")
+  order     Int              @default(0)
+  pages     Int
+  size      Int
+  width     Int
+  height    Int
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  pageData  TextbookPage[]
+  permits   TextbookPermit[]
+
+  @@index([grade, order])
+}
+
+model TextbookPage {
+  textbookId String
+  textbook   Textbook @relation(fields: [textbookId], references: [id], onDelete: Cascade)
+  no         Int
+  width      Int
+  height     Int
+  data       Bytes
+
+  @@id([textbookId, no])
+}
+
+/// سماح المعلم لشعبة من شعبه بتنزيل الكتاب. بلا سطر: قراءة داخل المنصة فقط
+model TextbookPermit {
+  textbookId  String
+  textbook    Textbook @relation(fields: [textbookId], references: [id], onDelete: Cascade)
+  sectionId   String
+  section     Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  grantedById String?
+  createdAt   DateTime @default(now())
+
+  @@id([textbookId, sectionId])
+  @@index([sectionId])
 }
