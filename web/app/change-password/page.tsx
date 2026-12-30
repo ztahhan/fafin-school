@@ -39,6 +39,13 @@ export default function ChangePasswordPage() {
     }
   };
 
+  // كلمة مؤقتة: لا صفحة سابقة يعود إليها، فالإلغاء يخرج من الحساب ويفتح صفحة الدخول
+  const cancel = async () => {
+    if (!me!.mustChangePassword) return router.back();
+    await api.post('/auth/logout').catch(() => {});
+    window.location.href = '/login';
+  };
+
   if (!me) return <Loading />;
   return (
     <div className="platform flex min-h-screen flex-col bg-canvas">
@@ -50,11 +57,12 @@ export default function ChangePasswordPage() {
           </div>
           <div>
             <h1 className="text-lg font-bold">{tx('تغيير كلمة المرور')}</h1>
-            <p className="text-sm text-slate-500">{me.mustChangePassword ? tx('يجب تعيين كلمة مرور جديدة قبل المتابعة') : me.fullName}</p>
+            <p className="text-sm text-slate-500">{me.fullName}</p>
+            {me.mustChangePassword && <p className="text-sm text-slate-500">{tx('يجب تعيين كلمة مرور جديدة قبل المتابعة')}</p>}
           </div>
         </div>
         <form onSubmit={submit} className="space-y-4">
-          <Field label={tx('كلمة المرور الحالية')} required>
+          <Field label={tx('كلمة المرور الحالية')} required hint={me.mustChangePassword ? tx('الكلمة المؤقتة التي دخلت بها') : undefined}>
             <Input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} dir="ltr" autoComplete="current-password" required />
           </Field>
           <Field label={tx('كلمة المرور الجديدة')} required hint={tx('8 أحرف على الأقل، تحتوي على حروف وأرقام')}>
@@ -68,11 +76,9 @@ export default function ChangePasswordPage() {
             <Button type="submit" loading={loading}>
               {tx('حفظ كلمة المرور')}
             </Button>
-            {!me.mustChangePassword && (
-              <Button type="button" variant="secondary" onClick={() => router.back()}>
-                {tx('إلغاء')}
-              </Button>
-            )}
+            <Button type="button" variant="secondary" disabled={loading} onClick={cancel}>
+              {me.mustChangePassword ? tx('إلغاء والخروج') : tx('إلغاء')}
+            </Button>
           </div>
         </form>
       </div>

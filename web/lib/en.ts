@@ -2218,6 +2218,8 @@ export const EN: Record<string, string> = {
   "تغيير كلمة المرور": "Change password",
   "يجب تعيين كلمة مرور جديدة قبل المتابعة": "You must set a new password before continuing",
   "كلمة المرور الحالية": "Current password",
+  "الكلمة المؤقتة التي دخلت بها": "The temporary password you signed in with",
+  "إلغاء والخروج": "Cancel and sign out",
   "كلمة المرور الجديدة": "New password",
   "8 أحرف على الأقل، تحتوي على حروف وأرقام": "At least 8 characters, with letters and numbers",
   "تأكيد كلمة المرور الجديدة": "Confirm new password",
