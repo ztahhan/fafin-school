@@ -38,7 +38,7 @@ const STAGE_COLORS = ['bg-brand-600', 'bg-dot', 'bg-mint'];
 function Todo({ t }: { t: AdminDash['work']['todo'] }) {
   const items = ([[t.inquiries, tx('طلبات تسجيل جديدة: {0}', t.inquiries), '/admin/inquiries'], [t.applications, tx('طلبات معلمين جديدة: {0}', t.applications), '/admin/applications'], [t.exams, tx('اختبارات للتصحيح: {0}', t.exams), '/admin/exams'], [t.reports, tx('بلاغات عن رسائل: {0}', t.reports), '/admin/moderation'], [t.deletions, tx('طلبات حذف حساب: {0}', t.deletions), '/admin/privacy']] as [number, string, string][]).filter((x) => x[0] > 0);
   if (!items.length) return null;
-  return <nav aria-label={tx('بانتظارك')} className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm"><span className="font-semibold text-amber-950">{tx('بانتظارك')}</span>{items.map((x) => <Link key={x[2]} href={x[2]} className="rounded-lg bg-white px-3 py-1.5 font-medium text-amber-950 hover:underline">{x[1]}</Link>)}</nav>;
+  return <nav data-doc-keep aria-label={tx('بانتظارك')} className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm"><span className="font-semibold text-amber-950">{tx('بانتظارك')}</span>{items.map((x) => <Link key={x[2]} href={x[2]} className="rounded-lg bg-white px-3 py-1.5 font-medium text-amber-950 hover:underline">{x[1]}</Link>)}</nav>;
 }
 
 export default function AdminDashboard() {

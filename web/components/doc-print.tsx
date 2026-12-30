@@ -18,7 +18,7 @@ const css = (brand: string, contacts: string) => `
 .harf-doc table{min-width:0!important;width:100%!important;font-size:11px}
 .harf-doc td,.harf-doc th{white-space:normal!important;padding:5px 7px!important}
 .harf-doc thead{display:table-header-group}
-.harf-doc tr,.harf-doc li,.harf-doc h2{break-inside:avoid}
+.harf-doc tr,.harf-doc li,.harf-doc h2,.harf-doc .grid>span,.harf-doc .grid>.relative{break-inside:avoid}
 .harf-doc h2{break-after:avoid}
 .harf-doc section{box-shadow:none!important;margin-bottom:12px}
 .harf-doc .fixed,.harf-doc .sticky{position:static!important}
@@ -38,10 +38,11 @@ function snapshot(main: HTMLElement) {
     el.replaceWith(span);
   });
   box.querySelectorAll('[data-pagination]').forEach((el) => { const p = document.createElement('p'); p.className = 'px-3 py-2 text-xs text-slate-500'; p.textContent = el.querySelector('span')?.textContent ?? ''; el.replaceWith(p); });
-  box.querySelectorAll('.no-print,script,style,svg.lucide,audio,video,iframe').forEach((el) => el.remove());
+  box.querySelectorAll('.no-print,[data-screen],script,style,svg.lucide,audio,video,iframe').forEach((el) => el.remove());
   box.querySelectorAll('h1').forEach((el) => el.remove());
   box.querySelectorAll('a,button').forEach((el) => {
-    const text = (el.textContent ?? '').trim(), name = el.closest('td,li,h2,h3,dd') && text;
+    // زر داخل جدول («عرض»، «التفاصيل») ليس معلومة. الاسم القابل للضغط يبقى نصاً
+    const text = (el.textContent ?? '').trim(), name = !el.hasAttribute('data-btn') && el.closest('td,li,h2,h3,dd,[data-doc-keep]') && text;
     if (!name && !el.querySelector('table,h2,h3,p,div')) return el.remove();
     const s = document.createElement('span'); s.innerHTML = el.innerHTML; s.className = 'font-medium'; el.replaceWith(s);
   });

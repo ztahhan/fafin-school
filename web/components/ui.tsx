@@ -23,6 +23,7 @@ const variants: Record<Variant, string> = {
 export function Button({ variant = 'primary', size = 'md', loading, className, children, disabled, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md'; loading?: boolean }) {
   return (
     <button
+      data-btn
       {...rest}
       disabled={disabled || loading}
       className={cn(
@@ -40,7 +41,7 @@ export function Button({ variant = 'primary', size = 'md', loading, className, c
 
 export function LinkButton({ href, children, variant = 'secondary', size = 'md', className }: { href: string; children: ReactNode; variant?: Variant; size?: 'sm' | 'md'; className?: string }) {
   return (
-    <Link href={href} className={cn('inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors whitespace-nowrap', size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-4 py-2 text-sm', variants[variant], className)}>
+    <Link href={href} data-btn className={cn('inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors whitespace-nowrap', size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-4 py-2 text-sm', variants[variant], className)}>
       {children}
     </Link>
   );
@@ -119,7 +120,7 @@ export function Card({ children, className, title, actions, padded = true }: { c
 export function PageHeader({ title, subtitle, actions, back, hero }: { title: string; subtitle?: ReactNode; actions?: ReactNode; back?: string; hero?: boolean }) {
   if (hero)
     return (
-      <div className="relative flex items-center gap-4 overflow-hidden rounded-3xl bg-brand-700 px-5 py-6 text-white sm:px-8 sm:py-7">
+      <div data-screen className="relative flex items-center gap-4 overflow-hidden rounded-3xl bg-brand-700 px-5 py-6 text-white sm:px-8 sm:py-7">
         <span aria-hidden className="absolute -top-12 end-24 h-28 w-28 rounded-full bg-sun max-sm:end-16 max-sm:h-20 max-sm:w-20" />
         <span aria-hidden className="absolute -bottom-10 end-48 h-20 w-20 rounded-full bg-mint max-sm:hidden" />
         <span aria-hidden className="absolute -bottom-24 -end-10 h-52 w-52 rounded-full bg-brand-600" />
@@ -174,8 +175,8 @@ export function StatCard({ label, value, icon, color = 'brand', href, hint }: { 
   const [card, chip, dot] = STAT_COLORS[color];
   const body = (
     <div className={cn('relative flex h-full items-center gap-3 overflow-hidden rounded-2xl border p-4 transition max-sm:flex-col max-sm:items-start max-sm:gap-2 max-sm:p-3', card, href && 'hover:-translate-y-0.5 hover:shadow-md motion-reduce:transform-none')}>
-      <span aria-hidden className={cn('absolute -end-5 -top-6 h-12 w-12 rounded-full', dot)} />
-      {icon && <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl [&>svg]:h-5 [&>svg]:w-5', chip)}>{icon}</div>}
+      <span aria-hidden data-screen className={cn('absolute -end-5 -top-6 h-12 w-12 rounded-full', dot)} />
+      {icon && <div data-screen className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl [&>svg]:h-5 [&>svg]:w-5', chip)}>{icon}</div>}
       <div className="relative min-w-0">
         <div className="text-xl font-bold text-ink tabular sm:text-2xl">{value}</div>
         <div className="text-sm leading-snug text-slate-600">{label}</div>
