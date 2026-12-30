@@ -11,7 +11,7 @@ import { Invoice, InvoiceModal, InvoiceState, Money, Subscription, SubState } fr
 import { ProofForm } from '@/components/payments';
 import { Badge, Button, Card, DataState, Empty, Input, PageHeader } from '@/components/ui';
 
-interface Mine { subscriptions: Subscription[]; invoices: (Invoice & { proof: { status: string; rejectReason: string | null } | null })[]; creditMinor: number; credits: { id: string; amountMinor: number; reason: string; createdAt: string }[]; currency: string; paymentInstructions: string | null; referral: { code: string; rewardMinor: number; minPaidMinor: number; items: { id: string; status: string; rewardMinor: number | null; createdAt: string }[] } | null }
+interface Mine { subscriptions: Subscription[]; invoices: (Invoice & { proof: { status: string; rejectReason: string | null; kind: string } | null })[]; creditMinor: number; credits: { id: string; amountMinor: number; reason: string; createdAt: string }[]; currency: string; paymentInstructions: string | null; referral: { code: string; rewardMinor: number; minPaidMinor: number; items: { id: string; status: string; rewardMinor: number | null; createdAt: string }[] } | null }
 const REF: Record<string, [string, 'amber' | 'green' | 'gray']> = { PENDING: [tx('بانتظار أول دفعة'), 'amber'], QUALIFIED: [tx('استُحقت المكافأة'), 'green'], REJECTED: [tx('غير محتسبة'), 'gray'] };
 
 export default function BillingPage() {
@@ -33,8 +33,8 @@ export default function BillingPage() {
                   {d.paymentInstructions && <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{d.paymentInstructions}</p>}
                   <ul className="mt-3 space-y-2">{due.map((i) => (
                     <li key={i.id}>
-                      {i.proof?.status === 'REJECTED' && <p className="mb-2 rounded-lg bg-red-50 p-3 text-sm text-red-800">{tx('رُفض الإثبات')}: {tr(i.proof.rejectReason ?? '')}</p>}
-                      {i.proof?.status === 'PENDING' ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{tx('إثباتك قيد المراجعة')} · <bdi>{i.number}</bdi></p> : <Button onClick={() => setPay(i)}>{tx('دفع الفاتورة {0}', i.number)}</Button>}
+                      {i.proof?.status === 'REJECTED' && <p className="mb-2 rounded-lg bg-red-50 p-3 text-sm text-red-800">{i.proof.kind === 'CASH' ? tx('لم تؤكد الإدارة الاستلام') : tx('رُفض الإثبات')}: {tr(i.proof.rejectReason ?? '')}</p>}
+                      {i.proof?.status === 'PENDING' ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{i.proof.kind === 'CASH' ? tx('بانتظار تأكيد الإدارة استلام المبلغ نقداً') : tx('إثباتك قيد المراجعة')} · <bdi>{i.number}</bdi></p> : <Button onClick={() => setPay(i)}>{tx('دفع الفاتورة {0}', i.number)}</Button>}
                     </li>
                   ))}</ul>
                 </Card>

@@ -202,6 +202,31 @@ describe('Building stage: grades, registration, prices and accounting (e2e)', ()
     await admin.post(`/api/finance/invoices/${invoice.id}/void`, { reason: 'تجربة' }).expect(400);
   });
 
+  it('takes cash without a picture and records it only once the office confirms it', async () => {
+    await admin.post('/api/finance/accounts', { kind: 'SHAM_CASH', name: 'بلا رقم' }).expect(400);
+    const cash = (await admin.post('/api/finance/accounts', { kind: 'CASH', name: 'نقداً', number: 'يُهمل', instructions: 'سلّم المبلغ للإدارة' }).expect(201)).body;
+    expect(cash).toMatchObject({ kind: 'CASH', number: '', qrId: null });
+    const inv = await prisma.invoice.create({ data: { number: `CASH-${randomUUID().slice(0, 8)}`, guardianId: family, billTo: 'x', lines: [], currency: 'USD', subtotalMinor: 5000, totalMinor: 5000, issuedOn: new Date(t), dueOn: new Date(t) } });
+    const body = { accountId: cash.id, amountMinor: 2000, paidOn: t, reference: 'أمانة السر' };
+    // الصورة تبقى لازمة لكل طريقة غير النقد
+    await parent.post(`/api/finance/invoices/${inv.id}/proof`, { ...body, accountId: account }).expect(400);
+    await p1.post(`/api/finance/invoices/${inv.id}/proof`, body).expect(404);
+    const sent = (await parent.post(`/api/finance/invoices/${inv.id}/proof`, body).expect(201)).body;
+    await parent.post(`/api/finance/invoices/${inv.id}/proof`, body).expect(409);
+    // الإشعار وحده لا يسجل مالاً
+    expect(await prisma.payment.count({ where: { invoiceId: inv.id } })).toBe(0);
+    expect((await parent.get('/api/finance/my').expect(200)).body.invoices.find((x: { id: string }) => x.id === inv.id).proof).toMatchObject({ status: 'PENDING', kind: 'CASH' });
+    await parent.post(`/api/finance/proofs/${sent.id}/approve`, {}).expect(403);
+    const two = await Promise.all([0, 1].map(() => admin.post(`/api/finance/proofs/${sent.id}/approve`, {})));
+    expect(two.some((r) => r.status === 200) && two.every((r) => [200, 409].includes(r.status))).toBe(true);
+    expect(await prisma.payment.findMany({ where: { invoiceId: inv.id } })).toMatchObject([{ amountMinor: 2000, method: 'CASH', accountId: cash.id }]);
+    expect(await prisma.invoice.findUnique({ where: { id: inv.id } })).toMatchObject({ status: 'OPEN', paidMinor: 2000 });
+    // أوقفته الإدارة: لا يظهر لولي الأمر ولا يُقبل
+    await admin.put(`/api/finance/accounts/${cash.id}`, { kind: 'CASH', name: 'نقداً', isActive: false }).expect(200);
+    expect((await parent.get('/api/finance/accounts').expect(200)).body.some((x: { id: string }) => x.id === cash.id)).toBe(false);
+    await parent.post(`/api/finance/invoices/${inv.id}/proof`, body).expect(400);
+  });
+
   // ------------------------------------------------------------------ المصروفات وصافي الربح
   it('records expenses once and subtracts them from cash profit', async () => {
     const e = { requestId: randomUUID(), category: 'HOSTING', title: 'استضافة', amountMinor: 1000, spentOn: t };
@@ -212,8 +237,8 @@ describe('Building stage: grades, registration, prices and accounting (e2e)', ()
     await admin.post(`/api/finance/expenses/${extra.body.id}/void`, { reason: 'مكرر' }).expect(200);
     await admin.post(`/api/finance/expenses/${extra.body.id}/void`, { reason: 'مكرر' }).expect(409);
     const net = (await admin.get(`/api/finance/net?from=${t}&to=${t}`).expect(200)).body;
-    expect(net).toMatchObject({ collectedMinor: 6000, refundedMinor: 0, expensesMinor: 1000, payrollMinor: 0, netMinor: 5000, byCategory: { HOSTING: 1000 } });
-    expect(net.days).toEqual([{ date: t, collectedMinor: 6000, costMinor: 1000 }]);
+    expect(net).toMatchObject({ collectedMinor: 8000, refundedMinor: 0, expensesMinor: 1000, payrollMinor: 0, netMinor: 7000, byCategory: { HOSTING: 1000 } });
+    expect(net.days).toEqual([{ date: t, collectedMinor: 8000, costMinor: 1000 }]);
     await t1.post('/api/finance/expenses', e).expect(403);
     await p1.get(`/api/finance/net?from=${t}&to=${t}`).expect(403);
   });

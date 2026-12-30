@@ -18,7 +18,7 @@ export interface Invoice {
 }
 interface InvoiceFull extends Invoice {
   payments: { id: string; kind: 'PAYMENT' | 'REFUND' | 'FAILED'; method: string; amountMinor: number; receivedOn: string; reference: string | null; note: string | null; account?: { name: string } | null }[];
-  proofs?: { id: string; status: string; amountMinor: number; paidOn: string; reference: string | null; rejectReason: string | null; account: { name: string } }[];
+  proofs?: { id: string; status: string; amountMinor: number; paidOn: string; reference: string | null; rejectReason: string | null; account: { name: string; kind: string } }[];
   discounts?: { label: string; percent: number | null; amountMinor: number }[] | null;
   subscription?: { student: { fullName: string }; plan: { name: string } } | null;
   redemption: { code: { code: string } } | null; paymentInstructions: string | null; creditMinor: number;
@@ -116,6 +116,7 @@ function ReceiptSheet({ i, p, onDone }: { i: InvoiceFull; p: InvoiceFull['paymen
   );
 }
 
+const CASH_TEXT: Record<string, string> = { PENDING: tx('بانتظار تأكيد الاستلام'), APPROVED: tx('استُلم نقداً'), REJECTED: tx('لم تؤكد الإدارة الاستلام') };
 const PROOF_TEXT: Record<string, [string, 'amber' | 'green' | 'red']> = { PENDING: [tx('إثباتك قيد المراجعة'), 'amber'], APPROVED: [tx('اعتُمد الإثبات'), 'green'], REJECTED: [tx('رُفض الإثبات'), 'red'] };
 type Act = 'pay' | 'refund' | null;
 /** تفاصيل فاتورة. manage: تسجيل الدفعات والاسترداد والإلغاء */
@@ -164,7 +165,7 @@ export function InvoiceModal({ id, manage, onClose, onChanged, onPay }: { id: st
               </div>
             )}
             {!!i.proofs?.length && (
-              <ul className="space-y-2 text-sm">{i.proofs.map((p) => <li key={p.id} className="rounded-lg border border-slate-200 px-3 py-2"><Badge color={PROOF_TEXT[p.status]?.[1]}>{PROOF_TEXT[p.status]?.[0]}</Badge> <Money v={p.amountMinor} c={i.currency} className="font-semibold" /> <span className="text-slate-500">{p.account.name} · {fmtDate(p.paidOn)}</span>{p.rejectReason && <div className="mt-1 text-red-700">{tx('سبب الرفض')}: {p.rejectReason}</div>}</li>)}</ul>
+              <ul className="space-y-2 text-sm">{i.proofs.map((p) => <li key={p.id} className="rounded-lg border border-slate-200 px-3 py-2"><Badge color={PROOF_TEXT[p.status]?.[1]}>{p.account.kind === 'CASH' ? CASH_TEXT[p.status] : PROOF_TEXT[p.status]?.[0]}</Badge> <Money v={p.amountMinor} c={i.currency} className="font-semibold" /> <span className="text-slate-500">{tr(p.account.name)} · {fmtDate(p.paidOn)}</span>{p.rejectReason && <div className="mt-1 text-red-700">{tx('سبب الرفض')}: {p.rejectReason}</div>}</li>)}</ul>
             )}
             {i.status === 'OPEN' && i.paymentInstructions && <div className="rounded-lg bg-slate-50 p-3 text-sm"><b>{tx('طريقة الدفع')}</b><p className="mt-1 whitespace-pre-line text-slate-600">{i.paymentInstructions}</p></div>}
             {act ? (
@@ -172,7 +173,7 @@ export function InvoiceModal({ id, manage, onClose, onChanged, onPay }: { id: st
             ) : (
               <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                 {manage && i.status === 'OPEN' && <Button onClick={() => setAct('pay')}>{tx('تسجيل دفعة')}</Button>}
-                {onPay && i.status === 'OPEN' && !i.proofs?.some((p) => p.status === 'PENDING') && <Button onClick={() => onPay(i)}>{tx('ادفع وأرفق الإثبات')}</Button>}
+                {onPay && i.status === 'OPEN' && !i.proofs?.some((p) => p.status === 'PENDING') && <Button onClick={() => onPay(i)}>{tx('ادفع الفاتورة')}</Button>}
                 <Button variant="secondary" onClick={() => setPrinting(true)}><FileDown className="h-4 w-4" /> {tx('تنزيل PDF')}</Button>
                 {manage && i.paidMinor > i.refundedMinor && <Button variant="secondary" onClick={() => setAct('refund')}>{tx('استرداد')}</Button>}
                 {manage && i.status !== 'VOID' && i.paidMinor === i.refundedMinor && <Button variant="ghost" className="text-red-600" onClick={voidIt}>{tx('إلغاء الفاتورة')}</Button>}

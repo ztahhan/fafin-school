@@ -29,7 +29,9 @@ export class PaymentsService {
   }
 
   async saveAccount(user: AuthUser, id: string | null, d: AccountInput) {
-    if (!d.number && !d.iban && !d.qrId) throw new BadRequestException('اكتب رقم الحساب أو أضف صورة الرمز');
+    // النقد يُسلّم باليد: لا رقم حساب له ولا رمز
+    if (d.kind === 'CASH') d = { ...d, number: '', bankName: '', iban: '', swift: '', qrId: null };
+    else if (!d.number && !d.iban && !d.qrId) throw new BadRequestException('اكتب رقم الحساب أو أضف صورة الرمز');
     const old = id ? await this.prisma.paymentAccount.findUnique({ where: { id } }) : null;
     if (id && !old) throw new NotFoundException('الحساب غير موجود');
     const a = await this.prisma.$transaction(async (tx) => {
@@ -50,7 +52,7 @@ export class PaymentsService {
   }
 
   // ------------------------------------------------------------ إثبات الدفع
-  async submit(user: AuthUser, invoiceId: string, d: { accountId: string; amountMinor: number; paidOn: string; reference?: string; note?: string; attachmentId: string }) {
+  async submit(user: AuthUser, invoiceId: string, d: { accountId: string; amountMinor: number; paidOn: string; reference?: string; note?: string; attachmentId?: string }) {
     if (!user.guardianId) throw new ForbiddenException(NO_ACCESS);
     const paidOn = toDateOnly(d.paidOn);
     if (paidOn > today()) throw new BadRequestException('تاريخ الدفع في المستقبل');
@@ -61,14 +63,17 @@ export class PaymentsService {
       if (i.status !== 'OPEN') throw new BadRequestException(i.status === 'PAID' ? 'هذه الفاتورة مدفوعة' : 'الفاتورة ملغاة');
       if (d.amountMinor > i.totalMinor - i.paidMinor) throw new BadRequestException('المبلغ أكبر من المتبقي على الفاتورة');
       if (await tx.paymentProof.count({ where: { invoiceId, status: 'PENDING' } })) throw new ConflictException('أرسلت إثباتاً لهذه الفاتورة، وهو قيد المراجعة');
-      if (!(await tx.paymentAccount.count({ where: { id: d.accountId, isActive: true } }))) throw new BadRequestException('حساب الدفع المختار لم يعد متاحاً');
-      await ownFiles(tx, user, [d.attachmentId]);
-      const row = await tx.paymentProof.create({ data: { invoiceId, guardianId: user.guardianId!, accountId: d.accountId, amountMinor: d.amountMinor, paidOn, reference: d.reference || null, note: d.note || null, attachmentId: d.attachmentId }, include: proofInclude });
-      await this.audit.log({ userId: user.id, action: 'PAYMENT_PROOF_SENT', entity: 'PaymentProof', entityId: row.id, details: { invoice: row.invoice.number, amount: d.amountMinor } }, tx);
+      const account = await tx.paymentAccount.findFirst({ where: { id: d.accountId, isActive: true } });
+      if (!account) throw new BadRequestException('حساب الدفع المختار لم يعد متاحاً');
+      if (!d.attachmentId && account.kind !== 'CASH') throw new BadRequestException('أرفق صورة الإثبات');
+      if (d.attachmentId) await ownFiles(tx, user, [d.attachmentId]);
+      const row = await tx.paymentProof.create({ data: { invoiceId, guardianId: user.guardianId!, accountId: d.accountId, amountMinor: d.amountMinor, paidOn, reference: d.reference || null, note: d.note || null, attachmentId: d.attachmentId ?? null }, include: proofInclude });
+      await this.audit.log({ userId: user.id, action: 'PAYMENT_PROOF_SENT', entity: 'PaymentProof', entityId: row.id, details: { invoice: row.invoice.number, amount: d.amountMinor, account: account.name } }, tx);
       return row;
     });
-    await this.notify.notify(await this.notify.adminUserIds('payments.approve'), { type: 'PAYMENT_PROOF', title: 'إثبات دفع بانتظار المراجعة', body: `${p.guardian.user.fullName} — ${p.invoice.number} — ${money(p.amountMinor, p.invoice.currency)}`, link: '/admin/finance?tab=proofs' });
-    return { message: 'وصل إثبات الدفع. سنخبرك بعد مراجعته', id: p.id };
+    const cash = p.account.kind === 'CASH';
+    await this.notify.notify(await this.notify.adminUserIds('payments.approve'), { type: 'PAYMENT_PROOF', title: cash ? 'دفعة نقدية بانتظار تأكيد الاستلام' : 'إثبات دفع بانتظار المراجعة', body: `${p.guardian.user.fullName} — ${p.invoice.number} — ${money(p.amountMinor, p.invoice.currency)}`, link: '/admin/finance?tab=proofs' });
+    return { message: cash ? 'وصل إشعارك. تُسجل الدفعة حين تؤكد الإدارة استلام المبلغ' : 'وصل إثبات الدفع. سنخبرك بعد مراجعته', id: p.id };
   }
 
   async proofs(q: { status?: string; page?: number; pageSize?: number }) {
@@ -89,10 +94,11 @@ export class PaymentsService {
   /** الاعتماد يسجل دفعة رقم طلبها معرّف الإثبات، فتكراره أو ضغطتان معاً لا يسجلان دفعتين */
   async approve(user: AuthUser, id: string, d: { amountMinor?: number }) {
     const p = await this.proof(id);
+    const cash = p.account.kind === 'CASH';
     const claimed = await this.prisma.paymentProof.updateMany({ where: { id, OR: [{ status: 'PENDING' }, { status: 'APPROVED', paymentId: null }] }, data: { status: 'APPROVED', reviewedById: user.id, reviewedAt: new Date(), rejectReason: null } });
     if (!claimed.count) throw new ConflictException(p.status === 'APPROVED' ? 'اعتُمد هذا الإثبات من قبل' : 'رُفض هذا الإثبات من قبل');
     try {
-      const inv = await this.finance.pay(user, p.invoiceId, { requestId: id, amountMinor: d.amountMinor ?? p.amountMinor, method: 'TRANSFER', receivedOn: p.paidOn.toISOString().slice(0, 10), reference: p.reference ?? undefined, note: `إثبات تحويل — ${p.account.name}`, accountId: p.accountId });
+      const inv = await this.finance.pay(user, p.invoiceId, { requestId: id, amountMinor: d.amountMinor ?? p.amountMinor, method: cash ? 'CASH' : 'TRANSFER', receivedOn: p.paidOn.toISOString().slice(0, 10), reference: p.reference ?? undefined, note: cash ? 'استُلم نقداً' : `إثبات تحويل — ${p.account.name}`, accountId: p.accountId });
       const pay = await this.prisma.payment.findUniqueOrThrow({ where: { requestId: id } });
       await this.prisma.paymentProof.update({ where: { id }, data: { paymentId: pay.id } });
       await this.audit.log({ userId: user.id, action: 'PAYMENT_PROOF_APPROVED', entity: 'PaymentProof', entityId: id, details: { invoice: p.invoice.number, amount: pay.amountMinor, sent: p.amountMinor } });
@@ -109,7 +115,7 @@ export class PaymentsService {
     const r = await this.prisma.paymentProof.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'REJECTED', rejectReason: reason, reviewedById: user.id, reviewedAt: new Date() } });
     if (!r.count) throw new ConflictException('رُوجع هذا الإثبات من قبل');
     await this.audit.log({ userId: user.id, action: 'PAYMENT_PROOF_REJECTED', entity: 'PaymentProof', entityId: id, details: { invoice: p.invoice.number, amount: p.amountMinor, reason } });
-    await this.notify.notify([p.guardian.userId], { type: 'PAYMENT', title: 'رُفض إثبات الدفع', body: `${p.invoice.number} — ${reason}`, link: '/parent/billing' });
+    await this.notify.notify([p.guardian.userId], { type: 'PAYMENT', title: p.account.kind === 'CASH' ? 'لم يُؤكد استلام المبلغ النقدي' : 'رُفض إثبات الدفع', body: `${p.invoice.number} — ${reason}`, link: '/parent/billing' });
     return { message: 'رُفض الإثبات وأُشعر ولي الأمر بالسبب' };
   }
 }

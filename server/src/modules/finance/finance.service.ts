@@ -314,8 +314,8 @@ export class FinanceService {
       this.prisma.creditEntry.findMany({ where: { guardianId }, orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, amountMinor: true, reason: true, createdAt: true } }), this.settings(),
     ]);
     // آخر إثبات لكل فاتورة مفتوحة، حتى يعرف ولي الأمر أنه قيد المراجعة أو رُفض ولماذا
-    const proofs = await this.prisma.paymentProof.findMany({ where: { invoiceId: { in: invoices.items.filter((i) => i.status === 'OPEN').map((i) => i.id) } }, orderBy: { createdAt: 'asc' }, select: { invoiceId: true, status: true, rejectReason: true } });
-    const last = new Map(proofs.map((p) => [p.invoiceId, { status: p.status, rejectReason: p.rejectReason }]));
+    const proofs = await this.prisma.paymentProof.findMany({ where: { invoiceId: { in: invoices.items.filter((i) => i.status === 'OPEN').map((i) => i.id) } }, orderBy: { createdAt: 'asc' }, select: { invoiceId: true, status: true, rejectReason: true, account: { select: { kind: true } } } });
+    const last = new Map(proofs.map((p) => [p.invoiceId, { status: p.status, rejectReason: p.rejectReason, kind: p.account.kind }]));
     return { subscriptions: subs.items, invoices: invoices.items.map((i) => ({ ...i, proof: last.get(i.id) ?? null })), creditMinor, credits, currency: s.currency, paymentInstructions: s.paymentInstructions, referral: s.referralEnabled ? await this.marketing.myReferral(guardianId, s) : null };
   }
 

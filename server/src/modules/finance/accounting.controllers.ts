@@ -23,7 +23,7 @@ class ReasonDto {
 
 // ------------------------------------------------------------ حسابات الدفع والإثباتات
 class AccountDto {
-  @IsIn(['SHAM_CASH', 'BANK']) kind: string;
+  @IsIn(['SHAM_CASH', 'BANK', 'CASH']) kind: string;
   @Trim() @IsString() @IsNotEmpty({ message: 'اسم الحساب مطلوب' }) @MaxLength(100) name: string;
   @IsOptional() @Trim() @IsString() @MaxLength(150) holder?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(100) number?: string;
@@ -42,7 +42,8 @@ class ProofDto {
   @IsDateString({}, { message: 'تاريخ الدفع مطلوب' }) paidOn: string;
   @IsOptional() @Trim() @IsString() @MaxLength(100) reference?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(500) note?: string;
-  @IsUUID('all', { message: 'أرفق صورة الإثبات' }) attachmentId: string;
+  /** تلزم لكل طريقة إلا النقد */
+  @IsOptional() @IsUUID('all', { message: 'أرفق صورة الإثبات' }) attachmentId?: string;
 }
 class ApproveProofDto {
   @IsOptional() @IsInt() @Min(1) @Max(MAX) amountMinor?: number;

@@ -2743,10 +2743,10 @@ model DiscountRule {
 }
 
 // ============================================================================ إثبات الدفع والمصروفات
-/// حساب يستقبل المدفوعات: شام كاش أو بنك. يظهر لولي الأمر مع التعليمات
+/// طريقة تستقبل المدفوعات: شام كاش أو بنك أو نقداً. يظهر لولي الأمر مع التعليمات
 model PaymentAccount {
   id           String         @id @default(uuid())
-  /// SHAM_CASH أو BANK
+  /// SHAM_CASH أو BANK أو CASH
   kind         String
   name         String
   holder       String?
@@ -2767,7 +2767,7 @@ model PaymentAccount {
   payments     Payment[]
 }
 
-/// إثبات تحويل رفعه ولي الأمر. اعتماده يسجل دفعة واحدة على الفاتورة
+/// إثبات تحويل رفعه ولي الأمر، أو إشعار بتسليم مبلغ نقداً (بلا صورة). اعتماده يسجل دفعة واحدة على الفاتورة
 model PaymentProof {
   id           String         @id @default(uuid())
   invoiceId    String
@@ -2780,8 +2780,8 @@ model PaymentProof {
   paidOn       DateTime       @db.Date
   reference    String?
   note         String?
-  attachmentId String         @unique
-  attachment   Attachment     @relation(fields: [attachmentId], references: [id], onDelete: Restrict)
+  attachmentId String?        @unique
+  attachment   Attachment?    @relation(fields: [attachmentId], references: [id], onDelete: Restrict)
   /// PENDING أو APPROVED أو REJECTED
   status       String         @default("PENDING")
   rejectReason String?
