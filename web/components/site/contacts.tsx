@@ -1,4 +1,5 @@
-import { Facebook, Instagram, LifeBuoy, Mail, MapPin, MessageCircle, Phone, Youtube } from 'lucide-react';
+import { Facebook, Instagram, LifeBuoy, Mail, MapPin, MessageCircle, Phone, Youtube, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { tr } from '@/lib/i18n';
 import { getLang, getT } from '@/lib/i18n-server';
 import { formatPhone } from '@/lib/phone';
@@ -12,22 +13,38 @@ export async function whatsappHref(s: S) {
   return wa ? `https://wa.me/${wa}?text=${encodeURIComponent(t('مرحباً، أريد الاستفسار عن منصة حرف التعليمية'))}` : null;
 }
 
-/** وسائل التواصل كما هي في إعدادات المنصة */
-export async function Contacts({ s, dark }: { s: S; dark?: boolean }) {
-  const [t, lang, wa] = await Promise.all([getT(), getLang(), whatsappHref(s)]), tone = dark ? 'text-sun' : 'text-brand-700';
+/** وسائل التواصل كما هي في إعدادات المنصة. cards لتذييل الموقع: أيقونة وعنوان لكل معلومة */
+export async function Contacts({ s, cards }: { s: S; cards?: boolean }) {
+  const [t, lang, wa] = await Promise.all([getT(), getLang(), whatsappHref(s)]);
   const rows = [
-    s?.phone && { icon: Phone, text: formatPhone(s.phone), href: `tel:${s.phone.replace(/[^\d+]/g, '')}`, ltr: true },
-    wa && { icon: MessageCircle, text: t('واتساب'), href: wa, ltr: false },
-    s?.email && { icon: Mail, text: s.email, href: `mailto:${s.email}`, ltr: true },
-    s?.supportEmail && { icon: LifeBuoy, text: s.supportEmail, href: `mailto:${s.supportEmail}`, ltr: true },
+    s?.phone && { icon: Phone, label: t('الهاتف'), text: formatPhone(s.phone), href: `tel:${s.phone.replace(/[^\d+]/g, '')}`, ltr: true },
+    wa && { icon: MessageCircle, label: t('واتساب'), text: cards ? formatPhone(s!.whatsapp!) : t('واتساب'), href: wa, ltr: !!cards },
+    s?.email && { icon: Mail, label: t('البريد الإلكتروني'), text: s.email, href: `mailto:${s.email}`, ltr: true },
+    s?.supportEmail && { icon: LifeBuoy, label: t('الدعم الفني'), text: s.supportEmail, href: `mailto:${s.supportEmail}`, ltr: true },
   ].filter((x) => !!x);
+  const places = s?.address?.split('\n').map((a) => tr(a, lang)).filter((a) => a.trim()) ?? [];
+  if (cards) return (
+    <ul className="space-y-3">
+      {rows.map((c) => (
+        <Row key={c.href} icon={c.icon} label={c.label}><a href={c.href} className="inline-block break-words py-0.5 hover:text-sun hover:underline"><bdi dir="ltr">{c.text}</bdi></a></Row>
+      ))}
+      {!!places.length && <Row icon={MapPin} label={t('العنوان')}>{places.map((a) => <span key={a} className="block">{a}</span>)}</Row>}
+    </ul>
+  );
   return (
     <div className="flex flex-col gap-2.5">
-      {rows.map((c) => <a key={c.href} href={c.href} className="flex items-center gap-2 hover:underline"><c.icon className={`h-4 w-4 shrink-0 ${tone}`} /> <span dir={c.ltr ? 'ltr' : undefined}>{c.text}</span></a>)}
-      {s?.address?.split('\n').map((a) => tr(a, lang)).filter((a) => a.trim()).map((a) => <p key={a} className="flex items-start gap-2"><MapPin className={`mt-1 h-4 w-4 shrink-0 ${tone}`} /> {a}</p>)}
+      {rows.map((c) => <a key={c.href} href={c.href} className="flex items-center gap-2 hover:underline"><c.icon className="h-4 w-4 shrink-0 text-brand-700" /> <span dir={c.ltr ? 'ltr' : undefined}>{c.text}</span></a>)}
+      {places.map((a) => <p key={a} className="flex items-start gap-2"><MapPin className="mt-1 h-4 w-4 shrink-0 text-brand-700" /> {a}</p>)}
     </div>
   );
 }
+
+const Row = ({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) => (
+  <li className="flex items-start gap-3">
+    <span aria-hidden className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10 text-sun"><Icon className="h-4 w-4" /></span>
+    <div className="min-w-0"><span className="block text-xs text-slate-300">{label}</span>{children}</div>
+  </li>
+);
 
 export async function Social({ s, dark, labels }: { s: S; dark?: boolean; labels?: boolean }) {
   const t = await getT();
