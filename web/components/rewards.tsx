@@ -10,8 +10,8 @@ import { useSession } from '@/lib/session';
 import { DesignThumb, stageOptions, Template } from './design-studio';
 import { useAction } from './learning/action';
 import { StudentPicker } from './pickers';
-import { ART, Face, RewardArt, rewardName, rewardText } from './reward-art';
-import { Badge, Button, Card, Checkbox, DataState, Empty, Field, Input, Modal, Pagination, SearchInput, Select, StatCard, Table, Td, Th, cn } from './ui';
+import { ART, Face, RewardArt, rewardName, rewardText, themeOf, THEMES } from './reward-art';
+import { Badge, Button, Card, Checkbox, DataState, Empty, Field, Input, Modal, Pagination, SearchInput, Select, Table, Td, Th, cn } from './ui';
 
 interface Achievement extends Face { id: string; stage: string | null; rule: string; target: number; subjectId: string | null; curriculumId: string | null; examId: string | null; skill: string | null; startsOn: string | null; endsOn: string | null; isActive: boolean; needsApproval: boolean; maxAwards: number; designIds: string[]; sortOrder: number; _count: { awards: number } }
 const RULES: Record<string, string> = {
@@ -30,11 +30,31 @@ interface Gallery {
   locked: (Face & { id: string; value: number; next: number; endsOn: string | null })[]; upcoming: (Face & { id: string; startsOn: string })[];
 }
 /** شكل المعرض لكل عمر: ألوانه وعنوانه */
-const LOOK: Record<string, { box: string; title: string; text: string; size: number }> = {
-  FOUNDATION: { box: 'bg-gradient-to-br from-amber-100 via-orange-50 to-pink-100', title: tx('خزانة مفاجآتي'), text: tx('كل نجمة هنا جمعتها بنفسك!'), size: 150 },
-  DEVELOPMENT: { box: 'bg-gradient-to-br from-sky-100 via-indigo-50 to-violet-100', title: tx('رحلة المستكشف'), text: tx('كل محطة تفتح لك كوكباً جديداً.'), size: 132 },
-  MASTERY: { box: 'bg-gradient-to-br from-stone-100 via-amber-50 to-teal-50', title: tx('سجل التميز'), text: tx('ما وصلت إليه بعملك ومثابرتك.'), size: 120 },
+const LOOK: Record<string, { box: string; title: string; text: string; dark: boolean }> = {
+  FOUNDATION: { box: 'bg-gradient-to-br from-[#ffdc6b] via-sun to-[#ffb53c]', title: tx('خزانة مفاجآتي'), text: tx('كل نجمة هنا جمعتها بنفسك!'), dark: false },
+  DEVELOPMENT: { box: 'bg-gradient-to-br from-[#4a6bf0] via-brand-700 to-[#1b2fa0]', title: tx('رحلة المستكشف'), text: tx('كل محطة تفتح لك كوكباً جديداً.'), dark: true },
+  MASTERY: { box: 'bg-gradient-to-br from-ink via-[#24307a] to-brand-700', title: tx('سجل التميز'), text: tx('ما وصلت إليه بعملك ومثابرتك.'), dark: true },
 };
+/** قصاصات بألوان الهوية خلف بطاقة المعرض: زينة لا يقرؤها قارئ الشاشة */
+export const Party = ({ dark }: { dark?: boolean }) => (
+  <svg aria-hidden viewBox="0 0 600 160" preserveAspectRatio="xMidYMin slice" className="absolute inset-x-0 top-0 h-40 w-full">
+    <circle cx="20" cy="10" r="58" fill={dark ? '#46c7a5' : '#f2503b'} opacity=".9" /><circle cx="590" cy="150" r="44" fill={dark ? '#f2503b' : '#2b4bd8'} opacity=".9" />
+    {([[120, 24, '#ffc93c'], [255, 9, '#ffffff'], [402, 10, '#ffc93c'], [470, 58, '#ffffff'], [530, 24, '#46c7a5'], [150, 110, '#f2503b'], [430, 118, '#46c7a5']] as const).map(([x, y, c], i) => (i % 3 === 0 ? <circle key={i} cx={x} cy={y} r="4.5" fill={!dark && c === '#ffc93c' ? '#2b4bd8' : c} /> : i % 3 === 1 ? <path key={i} d="M0-9L2.2-2.2 9 0 2.2 2.2 0 9-2.2 2.2-9 0-2.2-2.2z" transform={`translate(${x} ${y})`} fill={c} /> : <path key={i} d="M-9 0q4.5-6 9 0t9 0" transform={`translate(${x} ${y})`} fill="none" stroke={c} strokeWidth="3.5" strokeLinecap="round" />))}
+  </svg>
+);
+/** النقاط والرتبة والشهادات في شريط واحد مع الطريق إلى الرتبة التالية */
+function Rank({ d }: { d: Gallery }) {
+  const part = d.nextAt ? Math.min(100, (d.points / d.nextAt) * 100) : 100;
+  return (
+    <div className="relative mt-5 grid gap-3 rounded-2xl bg-white p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+      <div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><b className="font-display text-xl text-ink">{tr(d.rank)}</b><span className="tabular text-sm text-slate-700">{d.nextAt ? tx('الرتبة التالية عند {0} نقطة', d.nextAt) : tx('أعلى رتبة')}</span></div>
+        <div className="mt-2 h-3.5 overflow-hidden rounded-full bg-brand-50" role="progressbar" aria-label={tx('الرتبة')} aria-valuenow={d.points} aria-valuemin={0} aria-valuemax={d.nextAt ?? d.points}><div className="h-full rounded-full bg-gradient-to-l from-dot to-sun" style={{ width: `${Math.max(part, 3)}%` }} /></div>
+      </div>
+      <dl className="flex gap-2 text-center">{[[tx('النقاط'), d.points, 'bg-[#fff6da]'], [tx('الإنجازات'), d.earned.length, 'bg-[#ffece8]'], [tx('الشهادات'), d.certificates, 'bg-[#e3faf2]']].map(([k, v, c]) => <div key={k} className={cn('min-w-20 flex-1 rounded-xl px-3 py-2', c as string)}><dd className="tabular font-display text-2xl font-extrabold leading-tight text-ink">{v}</dd><dt className="text-xs text-slate-700">{k}</dt></div>)}</dl>
+    </div>
+  );
+}
 export function AchievementGallery({ studentId }: { studentId: string }) {
   const { me, can } = useSession(), q = useApi<Gallery>(`/rewards/students/${studentId}`), [give, setGive] = useState(false), a = useAction();
   const admin = me.role === 'ADMIN' && can('rewards.manage');
@@ -50,23 +70,32 @@ export function AchievementGallery({ studentId }: { studentId: string }) {
                 {admin && <Field label={tx('تصميم المكافآت')} className="w-60"><Select value={d.chosenStage ?? ''} onChange={(e) => a.run(() => api.put(`/rewards/students/${studentId}/stage`, { stage: e.target.value || null }), tx('تم الحفظ'), q.reload)} placeholder={tx('حسب عمر الطالب')} options={stageOptions} /></Field>}
               </div>
             )}
-            <section className={cn('rounded-3xl p-5 sm:p-7', l.box)}>
-              <h2 className="font-display text-2xl font-extrabold text-slate-900">{l.title}</h2><p className="text-slate-700">{l.text}</p>
-              {!d.earned.length ? <p className="mt-6 rounded-2xl bg-white/70 p-5 text-slate-700">{tx('أول إنجاز قريب. انظر إلى ما يمكنك تحقيقه الآن.')}</p> : (
-                <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-7">
-                  {d.earned.map((e) => <li key={e.id} className="w-36 text-center"><div className="mx-auto w-fit"><RewardArt {...e.snapshot} stage={e.stage} size={l.size} title={rewardName(e.snapshot)} /></div><b className="mt-2 block text-slate-900">{rewardName(e.snapshot)}{e.seq > 1 && <span dir="ltr"> ×{e.seq}</span>}</b><span className="block text-sm text-slate-700">{e.note || rewardText(e.snapshot)}</span><span className="block text-xs text-slate-600">{CATEGORIES[e.snapshot.category]} · {fmtDate(e.grantedAt)}</span></li>)}
+            <section className={cn('relative overflow-hidden rounded-3xl p-5 sm:p-7', l.box)}>
+              <Party dark={l.dark} />
+              <div className="relative flex items-center gap-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/brand/harf/nuqta.svg" alt="" className="h-16 w-16 shrink-0 rounded-full border-4 border-white shadow-md sm:h-20 sm:w-20" />
+                <div className="min-w-0"><h2 className={cn('font-display text-2xl font-extrabold sm:text-3xl', l.dark ? 'text-white' : 'text-ink')}>{l.title}</h2><p className={l.dark ? 'text-white/90' : 'text-ink'}>{l.text}</p></div>
+              </div>
+              <Rank d={d} />
+              {!d.earned.length ? <p className="relative mt-5 rounded-2xl bg-white p-5 font-medium text-ink">{tx('أول إنجاز قريب. انظر إلى ما يمكنك تحقيقه الآن.')}</p> : (
+                <ul className="relative mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
+                  {d.earned.map((e) => <li key={e.id} className="flex flex-col items-center rounded-3xl bg-white p-3 pb-4 text-center shadow-sm sm:p-4"><RewardArt {...e.snapshot} stage={e.stage} size={124} title={rewardName(e.snapshot)} /><b className="mt-2 block font-display text-lg leading-tight text-ink">{rewardName(e.snapshot)}{e.seq > 1 && <span dir="ltr"> ×{e.seq}</span>}</b><span className="mt-1 block text-sm text-slate-700">{e.note || rewardText(e.snapshot)}</span><span className="mt-auto block pt-2 text-xs text-slate-600">{CATEGORIES[e.snapshot.category]} · {fmtDate(e.grantedAt)}</span></li>)}
                 </ul>
               )}
             </section>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3"><StatCard label={tx('النقاط')} value={d.points} hint={d.nextAt ? tx('الرتبة التالية عند {0} نقطة', d.nextAt) : undefined} /><StatCard label={tx('الرتبة')} value={tr(d.rank)} /><StatCard label={tx('الشهادات')} value={d.certificates} /></div>
             {!!d.locked.length && (
               <Card title={tx('الإنجازات القادمة')}>
-                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {d.locked.map((x) => (
-                    <li key={x.id} className="flex items-center gap-3"><div className="shrink-0"><RewardArt {...x} stage={d.stage} size={72} locked title={rewardName(x)} /></div>
-                      <div className="min-w-0 flex-1"><b className="text-sm">{rewardName(x)}</b><p className="text-xs text-slate-600">{rewardText(x)}</p><div className="mt-1.5 h-2 rounded-full bg-slate-200" role="progressbar" aria-label={rewardName(x)} aria-valuenow={x.value} aria-valuemin={0} aria-valuemax={x.next}><div className="h-2 rounded-full bg-brand-600" style={{ width: `${Math.min(100, (x.value / x.next) * 100)}%` }} /></div><span className="tabular text-xs text-slate-600">{tx('{0} من {1}', x.value, x.next)}{x.endsOn && ` · ${tx('حتى {0}', fmtDate(x.endsOn))}`}</span></div>
-                    </li>
-                  ))}
+                <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {/* الأقرب إلى التحقق أولاً */}
+                  {[...d.locked].sort((x, y) => y.value / y.next - x.value / x.next).map((x) => {
+                    const t = THEMES[themeOf(x.icon)];
+                    return (
+                      <li key={x.id} className="flex items-center gap-3 rounded-2xl p-3" style={{ background: t.secondary }}><div className="shrink-0"><RewardArt {...x} stage={d.stage} size={78} locked title={rewardName(x)} /></div>
+                        <div className="min-w-0 flex-1"><b className="text-sm text-ink">{rewardName(x)}</b><p className="text-xs text-slate-700">{rewardText(x)}</p><div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white" role="progressbar" aria-label={rewardName(x)} aria-valuenow={x.value} aria-valuemin={0} aria-valuemax={x.next}><div className="h-full rounded-full" style={{ width: `${Math.min(100, (x.value / x.next) * 100)}%`, background: t.primary }} /></div><span className="tabular mt-1 block text-xs font-medium text-slate-700">{tx('{0} من {1}', x.value, x.next)}{x.endsOn && ` · ${tx('حتى {0}', fmtDate(x.endsOn))}`}</span></div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </Card>
             )}
@@ -112,14 +141,17 @@ export function AchievementsAdmin() {
         {(all) => {
           const rows = all.filter((x) => (!stage || !x.stage || x.stage === stage) && (!rule || x.rule === rule));
           return !rows.length ? <Empty text={tx('لا إنجازات بعد. أضف المجموعة المقترحة ثم عدّلها كما تشاء.')} /> : (
-            <ul className="divide-y divide-slate-100">
-              {rows.map((x) => (
-                <li key={x.id} className="flex flex-wrap items-center gap-4 px-4 py-3">
-                  <RewardArt {...x} stage={x.stage ?? 'DEVELOPMENT'} size={64} title={rewardName(x)} />
-                  <div className="min-w-56 flex-1 text-sm"><b>{rewardName(x)}</b> <Badge color={x.isActive ? 'green' : 'gray'}>{x.isActive ? tx('فعّال') : tx('متوقف')}</Badge>{x.needsApproval && <> <Badge color="amber">{tx('باعتماد الإدارة')}</Badge></>}<div className="text-slate-600">{x.rule === 'MANUAL' ? RULES.MANUAL : `${RULES[x.rule]}: ${x.target}`} · {KINDS[x.kind]}{x.tier && ` ${TIERS[x.tier]}`}</div><div className="text-xs text-slate-500">{CATEGORIES[x.category]} · {x.stage ? STAGE_LABELS[x.stage] : tx('كل الأعمار')} · {tx('مُنح {0} مرة', x._count.awards)}</div></div>
-                  <div className="flex gap-1"><Button size="sm" variant="secondary" onClick={() => toggle(x)}>{x.isActive ? tx('إيقاف') : tx('تفعيل')}</Button><Button size="sm" variant="ghost" aria-label={tx('تعديل')} onClick={() => setEdit(x)}><Pencil className="h-4 w-4" /></Button>{!x._count.awards && <Button size="sm" variant="ghost" className="text-red-600" onClick={async () => { if (await a.confirm({ title: tx('حذف الإنجاز'), message: rewardName(x), danger: true })) a.run(() => api.del(`/rewards/${x.id}`), tx('تم الحذف'), q.reload); }}>{tx('حذف')}</Button>}</div>
-                </li>
-              ))}
+            <ul className="grid gap-4 p-4 pt-0 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {rows.map((x) => {
+                const t = THEMES[themeOf(x.icon)];
+                return (
+                  <li key={x.id} className={cn('flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white', !x.isActive && 'opacity-75')}>
+                    <div className="relative grid place-items-center py-4" style={{ background: `radial-gradient(circle at 50% 42%, #ffffff 0 34%, ${t.secondary} 34% 100%)` }}><RewardArt {...x} stage={x.stage ?? 'DEVELOPMENT'} size={128} title={rewardName(x)} /><span className="absolute start-3 top-3"><Badge color={x.isActive ? 'green' : 'gray'}>{x.isActive ? tx('فعّال') : tx('متوقف')}</Badge></span></div>
+                    <div className="flex-1 px-4 pt-3 text-sm"><b className="font-display text-lg text-ink">{rewardName(x)}</b><p className="text-slate-700">{x.rule === 'MANUAL' ? RULES.MANUAL : `${RULES[x.rule]}: ${x.target}`} · {KINDS[x.kind]}{x.tier && ` ${TIERS[x.tier]}`}</p><p className="mt-0.5 text-xs text-slate-600">{CATEGORIES[x.category]} · {x.stage ? STAGE_LABELS[x.stage] : tx('كل الأعمار')} · {tx('مُنح {0} مرة', x._count.awards)}</p>{x.needsApproval && <div className="mt-1.5"><Badge color="amber">{tx('باعتماد الإدارة')}</Badge></div>}</div>
+                    <div className="flex flex-wrap gap-1 p-3"><Button size="sm" variant="secondary" onClick={() => toggle(x)}>{x.isActive ? tx('إيقاف') : tx('تفعيل')}</Button><Button size="sm" variant="ghost" onClick={() => setEdit(x)}><Pencil className="h-4 w-4" /> {tx('تعديل')}</Button>{!x._count.awards && <Button size="sm" variant="ghost" className="text-red-600" onClick={async () => { if (await a.confirm({ title: tx('حذف الإنجاز'), message: rewardName(x), danger: true })) a.run(() => api.del(`/rewards/${x.id}`), tx('تم الحذف'), q.reload); }}>{tx('حذف')}</Button>}</div>
+                  </li>
+                );
+              })}
             </ul>
           );
         }}
@@ -157,7 +189,7 @@ function AchievementForm({ x, onClose, onSaved }: { x: Achievement | null; onClo
           <div className="space-y-2 sm:col-span-2"><Checkbox label={tx('فعّال: يبدأ منحه للطلاب')} checked={!!f.isActive} onChange={(isActive) => set({ isActive })} /><br /><Checkbox label={tx('لا يُمنح إلا بعد اعتماد الإدارة')} checked={!!f.needsApproval} onChange={(needsApproval) => set({ needsApproval })} /></div>
         </div>
         <div className="space-y-4">
-          <div className="grid place-items-center rounded-xl bg-slate-50 p-4"><RewardArt kind={f.kind!} tier={f.tier ?? null} icon={f.icon!} stage={f.stage ?? 'DEVELOPMENT'} design={designs.data?.find((d) => f.designIds?.includes(d.id))?.design as Face['design']} size={150} title={f.nameAr || tx('المعاينة')} /></div>
+          <div className="grid place-items-center rounded-2xl bg-brand-50 p-4"><RewardArt kind={f.kind!} tier={f.tier ?? null} icon={f.icon!} stage={f.stage ?? 'DEVELOPMENT'} design={designs.data?.find((d) => f.designIds?.includes(d.id))?.design as Face['design']} size={150} title={f.nameAr || tx('المعاينة')} /></div>
           <Field label={tx('الرسم')}><Select value={f.icon} onChange={(e) => set({ icon: e.target.value })} options={Object.entries(ART).map(([value, r]) => ({ value, label: r.label }))} /></Field>
           <div><div className="mb-1 text-sm font-medium text-slate-700">{tx('تصاميم من الاستوديو')}</div><p className="mb-2 text-xs text-slate-500">{tx('اختر تصميماً لكل عمر. وبلا اختيار يُستعمل التصميم الأساسي للعمر.')}</p><div className="grid grid-cols-3 gap-2">{(designs.data ?? []).map((t) => <button key={t.id} type="button" title={t.name} aria-pressed={f.designIds?.includes(t.id)} onClick={() => set({ designIds: f.designIds?.includes(t.id) ? f.designIds.filter((i) => i !== t.id) : [...(f.designIds ?? []), t.id].slice(0, 12) })} className={cn('overflow-hidden rounded-lg border p-1', f.designIds?.includes(t.id) ? 'border-brand-700 bg-brand-50' : 'border-slate-200')}><DesignThumb t={t} /></button>)}</div></div>
         </div>

@@ -1,8 +1,8 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
-import { CurrentUser, RequirePermissions } from '../../common/decorators';
+import { ArrayMaxSize, IsArray, Equals, IsBoolean, IsDateString, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { CurrentUser, RecentPassword, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { ContractsService } from './contracts.service';
 import { EXPENSE_CATEGORIES, ExpensesService } from './expenses.service';
@@ -116,6 +116,15 @@ class ContractDto {
 class EndContractDto extends ReasonDto {
   @IsDateString() endsOn: string;
 }
+class SignContractDto {
+  /** بصمة النص الذي عُرض على الموقّع */
+  @IsString() @Matches(/^[0-9a-f]{64}$/) hash: string;
+  @Trim() @IsString() @MinLength(3, { message: 'اكتب اسمك الكامل' }) @MaxLength(120) name: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(120) title?: string;
+  /** أوامر حركة وخط وأرقام وحدها */
+  @IsOptional() @IsString() @MinLength(40, { message: 'ارسم توقيعك كاملاً' }) @MaxLength(40000) @Matches(/^M[ML0-9. ]+$/) path?: string;
+  @Equals(true, { message: 'وافق على العقد قبل توقيعه' }) agree: boolean;
+}
 class ContractQuery {
   @IsOptional() @IsUUID() teacherId?: string;
 }
@@ -130,6 +139,10 @@ export class ContractsController {
   @Post() @RequirePermissions('contracts.manage') add(@CurrentUser() u: AuthUser, @Body() d: ContractDto) { return this.s.save(u, null, d); }
   @Put(':id') @RequirePermissions('contracts.manage') edit(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: ContractDto) { return this.s.save(u, id, d); }
   @Post(':id/activate') @HttpCode(200) @RequirePermissions('contracts.manage') activate(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.activate(u, id); }
+  @Post(':id/send') @HttpCode(200) @RequirePermissions('contracts.manage') send(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.send(u, id); }
+  /** المعلم عن نفسه، وصاحب صلاحية العقود عن المنصة. التحقق في الخدمة */
+  @Post(':id/sign') @HttpCode(200) @RecentPassword() sign(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: SignContractDto, @Headers('user-agent') userAgent?: string) { return this.s.sign(u, id, { ...d, userAgent }); }
+  @Post(':id/withdraw') @HttpCode(200) withdraw(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: ReasonDto) { return this.s.withdraw(u, id, d.reason); }
   @Post(':id/end') @HttpCode(200) @RequirePermissions('contracts.manage') end(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: EndContractDto) { return this.s.end(u, id, d); }
   @Delete(':id') @RequirePermissions('contracts.manage') remove(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.remove(u, id); }
 }

@@ -7,7 +7,7 @@ export interface Colors { primary: string; secondary: string; accent: string }
 export interface RewardDesign { v: 1; art: string; shape: string; pattern: string; ribbon: boolean; sparkle: boolean; colors: Colors; assetId: string | null }
 export interface Face { kind: string; tier: string | null; icon: string; nameAr: string; nameEn: string; descriptionAr: string; descriptionEn: string; category: string; design?: RewardDesign | null }
 
-const INK = '#17323a';
+const INK = '#1b2350';
 type Draw = (c: Colors, kid: boolean) => ReactNode;
 /** عينان وابتسامة: تظهر على الرسوم في تصميم 4–6 سنوات فقط */
 const face = (kid: boolean, x = 50, y = 50, s = 1) => kid && <g transform={`translate(${x} ${y}) scale(${s})`} fill={INK}><circle cx="-8" cy="-3" r="2.8" /><circle cx="8" cy="-3" r="2.8" /><path d="M-7 5q7 7 14 0" fill="none" stroke={INK} strokeWidth="2.6" strokeLinecap="round" /><circle cx="-14" cy="4" r="3" fill="#ff9aa8" opacity=".7" /><circle cx="14" cy="4" r="3" fill="#ff9aa8" opacity=".7" /></g>;
@@ -44,6 +44,8 @@ export const ART: Record<string, { label: string; draw: Draw }> = {
   quran: { label: tx('مصحف'), draw: () => <><path d="M24 10h50a6 6 0 0 1 6 6v68a6 6 0 0 1-6 6H24a8 8 0 0 1-8-8V18a8 8 0 0 1 8-8z" fill="#0f5c46" /><path d="M24 78h56v6a6 6 0 0 1-6 6H24a6 6 0 0 1 0-12z" fill="#fff8e1" stroke="#0f5c46" strokeWidth="2" /><rect x="25" y="17" width="47" height="54" rx="3" fill="none" stroke="#e3b341" strokeWidth="2.5" /><g transform="translate(48.5 44)" fill="none" stroke="#e3b341" strokeWidth="2.5"><rect x="-12" y="-12" width="24" height="24" /><rect x="-12" y="-12" width="24" height="24" transform="rotate(45)" /><circle r="6" fill="#e3b341" stroke="none" /></g></> },
   check: { label: tx('نجاح'), draw: (c) => <><circle cx="50" cy="50" r="38" fill={c.primary} stroke={c.accent} strokeWidth="4" /><path d="M31 52l13 14 26-31" fill="none" stroke="#fff" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" /></> },
   pencil: { label: tx('قلم'), draw: (c, k) => <g transform="rotate(40 50 50)"><path d="M36 68h28L50 96z" fill="#f6d7b0" /><path d="M46 88h8l-4 8z" fill={INK} /><rect x="36" y="18" width="28" height="51" fill={c.primary} /><path d="M45.3 18v51M54.7 18v51" stroke={c.accent} strokeOpacity=".5" strokeWidth="2" /><rect x="36" y="12" width="28" height="8" fill="#cbd5e1" /><path d="M36 12V9a7 7 0 0 1 7-7h14a7 7 0 0 1 7 7v3z" fill="#ff9aa8" />{face(k, 50, 42, 0.8)}</g> },
+  nuqta: { label: tx('نقطة، شخصية حرف'), draw: () => <><circle cx="50" cy="50" r="44" fill="#f2503b" /><path d="M18 38a35 35 0 0 1 22-21" fill="none" stroke="#fff" strokeOpacity=".5" strokeWidth="5" strokeLinecap="round" /><ellipse cx="36" cy="43" rx="9.5" ry="12" fill="#fff" /><ellipse cx="64" cy="43" rx="9.5" ry="12" fill="#fff" /><circle cx="38.5" cy="46" r="5.5" fill={INK} /><circle cx="66.5" cy="46" r="5.5" fill={INK} /><path d="M37 64q13 14 26 0" fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" /></> },
+  seal: { label: tx('ختم التميز'), draw: (c) => <><path d="M33 60L22 98l14-6 9 8 7-32zM67 60l11 38-14-6-9 8-7-32z" fill="#2b4bd8" /><path d="M40 66l-9 30 5-4 6 6 8-30zM60 66l9 30-5-4-6 6-8-30z" fill="#46c7a5" /><path d={shapePath('burst', 37)} transform="translate(50 40)" fill={c.primary} /><circle cx="50" cy="40" r="28" fill="#fff" fillOpacity=".35" stroke="#fff" strokeWidth="2" /><path d={STAR} transform="translate(28 17) scale(.44)" fill="#fff" stroke="#f2503b" strokeWidth="5" strokeLinejoin="round" /></> },
   scroll: { label: tx('وثيقة'), draw: (c) => <><rect x="20" y="16" width="60" height="62" fill="#fffaf0" stroke={INK} strokeWidth="2.5" /><rect x="13" y="10" width="74" height="12" rx="6" fill={c.primary} /><rect x="13" y="72" width="74" height="12" rx="6" fill={c.primary} /><path d="M31 34h38M31 44h38M31 54h20" stroke={INK} strokeWidth="3" strokeLinecap="round" /><circle cx="66" cy="60" r="9" fill={c.accent} /><path d="M61 67l-3 14 8-5 8 5-3-14z" fill={c.accent} /></> },
 };
 export const artLabel = (k: string) => ART[k]?.label ?? k;
@@ -71,51 +73,81 @@ function shapePath(name: string, r: number) {
   return Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 - Math.PI / 2, d = r * at(i); return `${i ? 'L' : 'M'}${(Math.cos(a) * d).toFixed(2)} ${(Math.sin(a) * d).toFixed(2)}`; }).join('') + 'Z';
 }
 
+/** يمزج لوناً مع آخر: k=0 الأول كما هو */
+export const mix = (a: string, b: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`;
+/** ألوان هوية حرف الأربعة، ولكل رسم لونه: فيبدو المعرض ملوّناً لا بلون واحد */
+export const THEMES = {
+  blue: { primary: '#3d5fea', secondary: '#eaf0ff', accent: '#1b2350' }, red: { primary: '#f2503b', secondary: '#ffece8', accent: '#9a2415' },
+  sun: { primary: '#ffb81f', secondary: '#fff6da', accent: '#b5450b' }, mint: { primary: '#35b893', secondary: '#e3faf2', accent: '#0b5c48' },
+} satisfies Record<string, Colors>;
+const ICON_THEME: Record<keyof typeof THEMES, string[]> = {
+  sun: ['star', 'sun', 'lion', 'crown', 'lamp', 'abacus', 'scroll', 'seal'], red: ['heart', 'balloon', 'flower', 'pencil', 'compass', 'book', 'cat'],
+  mint: ['calendar', 'flask', 'globe', 'laurel', 'check', 'quran', 'rabbit', 'planet', 'nuqta'], blue: [],
+};
+export const themeOf = (icon: string) => (Object.entries(ICON_THEME).find(([, l]) => l.includes(icon))?.[0] ?? 'blue') as keyof typeof THEMES;
 /** تصميم كل عمر حين لا تختار الإدارة تصميماً من الاستوديو */
 export const STAGE_DESIGN: Record<Stage, Omit<RewardDesign, 'art'>> = {
-  FOUNDATION: { v: 1, shape: 'flower', pattern: 'dots', ribbon: false, sparkle: true, colors: { primary: '#ffb02e', secondary: '#fff4d2', accent: '#e8590c' }, assetId: null },
-  DEVELOPMENT: { v: 1, shape: 'hexagon', pattern: 'stars', ribbon: false, sparkle: true, colors: { primary: '#5b6ee1', secondary: '#e9f4ff', accent: '#1b2a6b' }, assetId: null },
-  MASTERY: { v: 1, shape: 'octagram', pattern: 'geo', ribbon: true, sparkle: false, colors: { primary: '#1f6f78', secondary: '#fbf7ea', accent: '#b8862b' }, assetId: null },
+  FOUNDATION: { v: 1, shape: 'flower', pattern: 'dots', ribbon: true, sparkle: true, colors: THEMES.sun, assetId: null },
+  DEVELOPMENT: { v: 1, shape: 'hexagon', pattern: 'stars', ribbon: true, sparkle: true, colors: THEMES.blue, assetId: null },
+  MASTERY: { v: 1, shape: 'octagram', pattern: 'geo', ribbon: true, sparkle: true, colors: THEMES.red, assetId: null },
 };
-const TIERS: Record<string, [string, string, string]> = { GOLD: ['#fff0b8', '#f0b429', '#9a6206'], SILVER: ['#ffffff', '#b9c5cf', '#5b6b7a'], BRONZE: ['#f9d9bb', '#cd7f43', '#7a4218'] };
+const STAGE_SHAPES: Record<Stage, Record<keyof typeof THEMES, string>> = {
+  FOUNDATION: { sun: 'flower', red: 'circle', mint: 'flower', blue: 'circle' }, DEVELOPMENT: { sun: 'burst', red: 'flower', mint: 'hexagon', blue: 'hexagon' }, MASTERY: { sun: 'octagram', red: 'burst', mint: 'octagram', blue: 'shield' },
+};
+const TIERS: Record<string, [string, string, string]> = { GOLD: ['#fff3b0', '#ffc02e', '#a85f00'], SILVER: ['#ffffff', '#bccbe6', '#54648a'], BRONZE: ['#ffdcc0', '#e08a4c', '#7f3d12'] };
 const SPARK = 'M0-9L2.2-2.2 9 0 2.2 2.2 0 9-2.2 2.2-9 0-2.2-2.200z';
+const BRAND = ['#2b4bd8', '#f2503b', '#ffc93c', '#46c7a5'];
+/** لمعان بألوان الهوية حول الجائزة: [س، ص، الحجم، نجمة؟] */
+const PARTY: [number, number, number, boolean][] = [[17, 44, 1.2, true], [183, 40, 1, true], [188, 118, 4.5, false], [12, 112, 5, false], [34, 14, 4, false], [164, 12, 5, false]];
 
 /** وسام أو ميدالية أو كأس أو مقتنى. يتغير رسمه حسب عمر الطالب لا حسب طفل آخر */
 export function RewardArt({ kind, tier, icon, stage, design, size = 120, locked, title }: { kind: string; tier: string | null; icon: string; stage: string; design?: RewardDesign | null; size?: number | string; locked?: boolean; title: string }) {
-  const id = useId().replace(/:/g, ''), base = STAGE_DESIGN[stage as Stage] ?? STAGE_DESIGN.DEVELOPMENT, d = design ?? { ...base, art: icon }, c = d.colors, t = TIERS[tier ?? ''] ?? TIERS.GOLD;
+  const st = (STAGE_DESIGN[stage as Stage] ? stage : 'DEVELOPMENT') as Stage, theme = themeOf(icon);
+  const id = useId().replace(/:/g, ''), d: RewardDesign = design ?? { ...STAGE_DESIGN[st], shape: STAGE_SHAPES[st][theme], colors: THEMES[theme], art: icon }, c = d.colors, t = TIERS[tier ?? ''] ?? TIERS.GOLD;
   const art = (x: number, y: number, s: number) => (d.assetId ? <image href={`/api/files/${d.assetId}`} x={x} y={y} width={s} height={s} preserveAspectRatio="xMidYMid meet" /> : <Art name={d.art} colors={c} stage={stage} x={x} y={y} size={s} />);
-  const metal = kind === 'MEDAL' || kind === 'TROPHY';
+  const metal = kind === 'MEDAL' || kind === 'TROPHY', light = mix(c.primary, '#ffffff', 0.35), dark = mix(c.primary, c.accent, 0.45);
+  // ذيلا الشريط بلون من الهوية غير لون الوسام
+  const tail = design ? c.accent : theme === 'red' ? BRAND[0] : BRAND[1], tail2 = design ? mix(c.accent, '#ffffff', 0.3) : BRAND[2];
   return (
-    <svg viewBox="0 0 200 200" role="img" aria-label={title} style={{ width: size, height: size, ...(locked ? { filter: 'grayscale(1)', opacity: 0.45 } : {}) }}>
+    <svg viewBox="0 0 200 200" role="img" aria-label={title} style={{ width: size, height: size, ...(locked ? { filter: 'saturate(.35)', opacity: 0.55 } : {}) }}>
       <defs>
         <linearGradient id={`${id}m`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={t[0]} /><stop offset=".45" stopColor={t[1]} /><stop offset="1" stopColor={t[2]} /></linearGradient>
-        <radialGradient id={`${id}s`} cx=".35" cy=".3" r=".9"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset=".6" stopColor="#fff" stopOpacity="0" /></radialGradient>
+        <linearGradient id={`${id}c`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={light} /><stop offset=".5" stopColor={c.primary} /><stop offset="1" stopColor={dark} /></linearGradient>
+        <radialGradient id={`${id}d`} cx=".4" cy=".3" r=".9"><stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor={c.secondary} /></radialGradient>
         {d.pattern !== 'none' && <PatternDef id={`${id}p`} name={d.pattern} color={metal ? t[2] : '#ffffff'} unit={22} />}
       </defs>
+      {kind !== 'ITEM' && <ellipse cx="100" cy="192" rx={kind === 'TROPHY' ? 54 : 40} ry="5" fill={INK} opacity=".12" />}
       {kind === 'BADGE' && (
         <>
-          {d.ribbon && <path d="M62 146l-22 44 25-6 14 13 14-40zM138 146l22 44-25-6-14 13-14-40z" fill={c.accent} />}
-          <g transform="translate(100 96)"><path d={shapePath(d.shape, 90)} fill={c.primary} stroke={c.accent} strokeWidth="5" strokeLinejoin="round" />{d.pattern !== 'none' && <path d={shapePath(d.shape, 86)} fill={`url(#${id}p)`} opacity=".45" />}<circle r="58" fill={c.secondary} stroke={c.accent} strokeWidth="3" /><path d={shapePath(d.shape, 90)} fill={`url(#${id}s)`} /></g>
-          {art(58, 54, 84)}
+          {d.ribbon && <><path d="M58 138l-20 50 24-5 14 14 22-52zM142 138l20 50-24-5-14 14-22-52z" fill={tail} strokeLinejoin="round" /><path d="M70 146l-17 40 7-1.5 6 6 17-40zM130 146l17 40-7-1.5-6 6-17-40z" fill={tail2} /></>}
+          <g transform="translate(100 88)">
+            <path d={shapePath(d.shape, 82)} fill={`url(#${id}c)`} stroke="#fff" strokeWidth="7" strokeLinejoin="round" /><path d={shapePath(d.shape, 82)} fill="none" stroke={c.accent} strokeWidth="2.5" strokeLinejoin="round" />
+            {d.pattern !== 'none' && <path d={shapePath(d.shape, 79)} fill={`url(#${id}p)`} opacity=".4" />}
+            <circle r="60" fill="none" stroke="#fff" strokeOpacity=".9" strokeWidth="2.5" strokeDasharray="1 7" strokeLinecap="round" />
+            <circle r="54" fill={`url(#${id}d)`} stroke={d.colors.accent} strokeWidth="2.5" /><circle r="49" fill="none" stroke={c.primary} strokeOpacity=".45" strokeWidth="2" />
+            <path d="M-62-38A74 74 0 0 1-22-69" fill="none" stroke="#fff" strokeOpacity=".75" strokeWidth="7" strokeLinecap="round" />
+          </g>
+          {art(61, 49, 78)}
         </>
       )}
       {kind === 'MEDAL' && (
         <>
-          <path d="M58 4h34l22 62-26 12zM142 4h-34L86 66l26 12z" fill={c.accent} /><path d="M70 4h10l22 62-8 6zM130 4h-10L98 66l8 6z" fill={c.secondary} opacity=".85" />
-          <g transform="translate(100 124)"><path d={shapePath(d.shape === 'circle' ? 'burst' : d.shape, 74)} fill={`url(#${id}m)`} stroke={t[2]} strokeWidth="3" strokeLinejoin="round" />{d.pattern !== 'none' && <path d={shapePath(d.shape, 70)} fill={`url(#${id}p)`} opacity=".25" />}<circle r="49" fill={c.secondary} stroke={t[2]} strokeWidth="3" /><circle r="74" fill={`url(#${id}s)`} opacity=".5" /></g>
-          {art(65, 89, 70)}
+          <path d="M52 2h38l24 64-28 14zM148 2h-38L86 66l28 14z" fill={design ? c.accent : BRAND[0]} /><path d="M66 2h10l23 64-9 7zM134 2h-10l-23 64 9 7z" fill={design ? c.secondary : BRAND[2]} /><rect x="84" y="50" width="32" height="13" rx="6.5" fill={`url(#${id}m)`} stroke={t[2]} strokeWidth="2" />
+          <g transform="translate(100 122)"><path d={shapePath(d.shape === 'circle' || d.shape === 'hexagon' || d.shape === 'shield' ? 'burst' : d.shape, 70)} fill={`url(#${id}m)`} stroke="#fff" strokeWidth="6" strokeLinejoin="round" /><path d={shapePath(d.shape === 'circle' || d.shape === 'hexagon' || d.shape === 'shield' ? 'burst' : d.shape, 70)} fill="none" stroke={t[2]} strokeWidth="2.5" strokeLinejoin="round" /><circle r="56" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="2.5" strokeDasharray="1 6" strokeLinecap="round" /><circle r="49" fill={`url(#${id}d)`} stroke={t[2]} strokeWidth="3" /><path d="M-52-32A61 61 0 0 1-18-58" fill="none" stroke="#fff" strokeOpacity=".85" strokeWidth="6" strokeLinecap="round" /></g>
+          {art(65, 87, 70)}
         </>
       )}
       {kind === 'TROPHY' && (
         <>
-          <path d="M50 40H22c0 40 16 54 40 58M150 40h28c0 40-16 54-40 58" fill="none" stroke={`url(#${id}m)`} strokeWidth="12" strokeLinecap="round" />
-          <path d="M46 22h108c2 62-14 100-54 106C60 122 44 84 46 22z" fill={`url(#${id}m)`} stroke={t[2]} strokeWidth="3" />{d.pattern !== 'none' && <path d="M50 26h100c1 56-14 92-50 98-36-6-51-42-50-98z" fill={`url(#${id}p)`} opacity=".22" />}
-          <rect x="40" y="14" width="120" height="13" rx="6.5" fill={`url(#${id}m)`} stroke={t[2]} strokeWidth="2.5" /><path d="M90 126h20l5 30H85z" fill={`url(#${id}m)`} stroke={t[2]} strokeWidth="2.5" /><rect x="58" y="155" width="84" height="32" rx="6" fill={c.accent} /><rect x="74" y="164" width="52" height="14" rx="3" fill={c.secondary} />
-          <circle cx="100" cy="70" r="33" fill={c.secondary} stroke={t[2]} strokeWidth="2.5" />{art(76, 46, 48)}
+          <path d="M50 38H20c0 42 17 56 44 60M150 38h30c0 42-17 56-44 60" fill="none" stroke={t[2]} strokeWidth="15" strokeLinecap="round" /><path d="M50 38H20c0 42 17 56 44 60M150 38h30c0 42-17 56-44 60" fill="none" stroke={t[1]} strokeWidth="9" strokeLinecap="round" />
+          <path d="M44 22h112c2 64-14 104-56 110C58 126 42 86 44 22z" fill={`url(#${id}m)`} stroke={t[2]} strokeWidth="3" />{d.pattern !== 'none' && <path d="M48 26h104c1 58-14 95-52 102-38-7-53-44-52-102z" fill={`url(#${id}p)`} opacity=".16" />}<path d="M56 34c0 34 5 58 18 74" fill="none" stroke="#fff" strokeOpacity=".75" strokeWidth="8" strokeLinecap="round" />
+          <rect x="36" y="12" width="128" height="15" rx="7.5" fill={`url(#${id}m)`} stroke={t[2]} strokeWidth="2.5" /><path d="M89 130h22l6 28H83z" fill={`url(#${id}m)`} stroke={t[2]} strokeWidth="2.5" /><rect x="54" y="156" width="92" height="33" rx="9" fill={design ? c.accent : BRAND[0]} /><rect x="54" y="156" width="92" height="9" rx="4.5" fill="#fff" opacity=".25" /><rect x="76" y="170" width="48" height="11" rx="5.5" fill={design ? c.secondary : BRAND[2]} />
+          <circle cx="100" cy="72" r="36" fill={`url(#${id}d)`} stroke={t[2]} strokeWidth="3" />{art(74, 46, 52)}
         </>
       )}
-      {kind === 'ITEM' && <><circle cx="100" cy="100" r="88" fill={c.secondary} />{d.pattern !== 'none' && <circle cx="100" cy="100" r="88" fill={c.primary} opacity=".16" />}{d.pattern !== 'none' && <circle cx="100" cy="100" r="88" fill={`url(#${id}p)`} />}{art(36, 36, 128)}</>}
-      {d.sparkle && !locked && [[24, 34, 1.1], [178, 52, 0.8], [172, 160, 1.1], [22, 150, 0.8]].map(([x, y, s]) => <path key={`${x}`} d={SPARK} transform={`translate(${x} ${y}) scale(${s})`} fill={metal ? t[1] : c.primary} stroke="#fff" strokeWidth="1" />)}
+      {kind === 'ITEM' && <><circle cx="100" cy="100" r="86" fill={`url(#${id}c)`} stroke={c.accent} strokeWidth="2.5" />{d.pattern !== 'none' && <circle cx="100" cy="100" r="84" fill={`url(#${id}p)`} opacity=".45" />}<circle cx="100" cy="100" r="70" fill={`url(#${id}d)`} stroke="#fff" strokeWidth="5" /><path d="M36 66A74 74 0 0 1 72 32" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="7" strokeLinecap="round" />{art(46, 46, 108)}</>}
+      {d.sparkle && !locked && PARTY.map(([x, y, r, star], i) => { const fill = design ? (i % 2 ? c.accent : c.primary) : BRAND[(i + 2) % 4]; return star ? <path key={i} d={SPARK} transform={`translate(${x} ${y}) scale(${r})`} fill={fill} stroke="#fff" strokeWidth="1" /> : <circle key={i} cx={x} cy={y} r={r} fill={fill} />; })}
+      {locked && <g transform="translate(158 158)"><circle r="24" fill="#fff" stroke={INK} strokeWidth="4" /><path d="M-6-2v-5a6 6 0 0 1 12 0v5" fill="none" stroke={INK} strokeWidth="4" /><rect x="-10" y="-3" width="20" height="15" rx="3.5" fill={INK} /></g>}
     </svg>
   );
 }

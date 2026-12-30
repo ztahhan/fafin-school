@@ -252,6 +252,54 @@ describe('Building stage: grades, registration, prices and accounting (e2e)', ()
     expect((await prisma.compensationAgreement.findFirstOrThrow({ where: { contractId: made.id } })).endsOn!.toISOString().slice(0, 10)).toBe(t);
   });
 
+  it('signs a frozen contract electronically by both parties', async () => {
+    const c = { teacherId: f.teacher1.id, title: 'عقد للتوقيع', startsOn: plus(60), endsOn: plus(90), payModel: 'PER_HOUR', rateMinor: 700, terms: 'بند أول', subjectIds: S('MATH') };
+    const path = 'M10 20' + 'L30.5 40'.repeat(8), id = (await admin.post('/api/contracts', c).expect(201)).body.id as string;
+    await t1.post(`/api/contracts/${id}/send`).expect(403);
+    const sent = await Promise.all([0, 1].map(() => admin.post(`/api/contracts/${id}/send`)));
+    expect(sent.map((r) => r.status).sort()).toEqual([200, 409]);
+    const seen = async () => (await t1.get('/api/contracts').expect(200)).body.find((x: { id: string }) => x.id === id);
+    let v = await seen();
+    expect(v.signing).toMatchObject({ complete: false, intact: true, signatures: [], content: { terms: 'بند أول', rateMinor: 700, subjects: [expect.any(String)] } });
+    // تعديل قبل أي توقيع يسقط الطلب، والنص القديم لا يُوقّع
+    await admin.put(`/api/contracts/${id}`, { ...c, terms: 'بند معدل' }).expect(200);
+    expect(await seen()).toBeUndefined();
+    await admin.post(`/api/contracts/${id}/send`).expect(200);
+    const old = v.signing.hash;
+    v = await seen();
+    const sign = { hash: v.signing.hash, name: 'معلم أول', path, agree: true };
+    await t1.post(`/api/contracts/${id}/sign`, { ...sign, hash: old }).expect(409);
+    await t1.post(`/api/contracts/${id}/sign`, { ...sign, agree: false }).expect(400);
+    await t1.post(`/api/contracts/${id}/sign`, { ...sign, path: 'M10 20<script>alert(1)</script>' + '0'.repeat(40) }).expect(400);
+    await p1.post(`/api/contracts/${id}/sign`, sign).expect(403);
+    await admin.post(`/api/contracts/${id}/activate`).expect(409);
+    // كلمة المرور شرط: جلسة قديمة تُسأل عنها
+    await prisma.userSession.updateMany({ data: { elevatedUntil: null } });
+    expect((await t1.post(`/api/contracts/${id}/sign`, sign).expect(403)).body.code).toBe('PASSWORD_REQUIRED');
+    await prisma.userSession.updateMany({ data: { elevatedUntil: new Date(Date.now() + 600_000) } });
+    const two = await Promise.all([0, 1].map(() => t1.post(`/api/contracts/${id}/sign`, sign)));
+    expect(two.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await seen()).signing.signatures[0]).not.toHaveProperty('ip');
+    await t1.post(`/api/contracts/${id}/withdraw`, { reason: 'تراجعت' }).expect(409);
+    await admin.put(`/api/contracts/${id}`, { ...c, terms: 'بند ثالث' }).expect(409);
+    // سحب الطلب يُبقي التوقيع الملغى في السجل، ولا تُحذف المسودة بعده
+    await admin.post(`/api/contracts/${id}/withdraw`, { reason: 'تصحيح' }).expect(200);
+    expect(await prisma.contractSignature.findMany({ where: { contractId: id } })).toMatchObject([{ party: 'TEACHER', voidReason: 'تصحيح' }]);
+    await admin.del(`/api/contracts/${id}`).expect(409);
+    await admin.post(`/api/contracts/${id}/send`).expect(200);
+    await t1.post(`/api/contracts/${id}/withdraw`, { reason: 'أطلب تعديل المدة' }).expect(200);
+    await admin.post(`/api/contracts/${id}/send`).expect(200);
+    await t1.post(`/api/contracts/${id}/sign`, sign).expect(200);
+    await admin.post(`/api/contracts/${id}/sign`, { ...sign, name: 'مدير المنصة' }).expect(400);
+    const done = (await admin.post(`/api/contracts/${id}/sign`, { ...sign, path: undefined, name: 'مدير المنصة', title: 'مدير' }).expect(200)).body;
+    expect(done.signing).toMatchObject({ complete: true, intact: true, signatures: [{ party: 'TEACHER', path }, { party: 'PLATFORM', path: null, title: 'مدير' }] });
+    await admin.post(`/api/contracts/${id}/activate`).expect(200);
+    await admin.post(`/api/contracts/${id}/withdraw`, { reason: 'متأخر' }).expect(409);
+    // تلاعب بالنص المحفوظ يظهر
+    await prisma.teacherContract.update({ where: { id }, data: { signContent: JSON.stringify({ ...done.signing.content, rateMinor: 1 }) } });
+    expect((await admin.get(`/api/contracts/${id}`).expect(200)).body.signing.intact).toBe(false);
+  });
+
   // ------------------------------------------------------------------ حصص الأرباح
   it('shows indicators for the chosen period and by permission', async () => {
     const k = (await boss.get(`/api/dashboard/kpis?from=${t}&to=${t}`).expect(200)).body;

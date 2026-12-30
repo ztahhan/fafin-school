@@ -5,7 +5,7 @@ import { FileDown, Pencil, Plus } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { fmtDate, isoDate } from '@/lib/format';
 import { useApi, useDebounced } from '@/lib/hooks';
-import { Certificate, PrintCertificates } from '@/components/certificate';
+import { Certificate, designOf, PrintCertificates } from '@/components/certificate';
 import { CertDesign, CertificateView } from '@/components/certificate-design';
 import { DesignThumb, stageOptions, Template as Design } from '@/components/design-studio';
 import { useAction } from '@/components/learning/action';
@@ -67,21 +67,29 @@ function Issued() {
   );
 }
 
+/** القالب كما يخرج مطبوعاً، ببيانات توضيحية */
+const preview = (t: Template): Certificate => {
+  const name = tx('اسم الطالب'), put = (s: string, c: string) => s.replaceAll('{student}', name).replaceAll('{course}', c).replaceAll('{date}', isoDate());
+  return { ...t, serial: 'HARF-0000-PREVIEW', studentId: '', studentName: name, body: put(t.body, t.course), issuedOn: isoDate(), status: 'ISSUED', revokedAt: null, revokeReason: null, design: null, stage: t.usesDesign ? 'DEVELOPMENT' : null, extra: t.usesDesign ? ({ language: t.language, category: t.category, titleEn: t.titleEn, bodyEn: t.bodyEn && put(t.bodyEn, t.courseEn ?? t.course), courseEn: t.courseEn, signatoryEn: t.signatoryEn } as Certificate['extra']) : null };
+};
 function Templates() {
   const a = useAction();
-  const q = useApi<Template[]>('/certificates/templates');
+  const q = useApi<Template[]>('/certificates/templates'), designs = useApi<Design[]>('/designs?kind=CERTIFICATE&status=PUBLISHED');
   const [edit, setEdit] = useState<Template | 'new' | null>(null), [issue, setIssue] = useState<Template | null>(null);
   return (
     <Card padded={false} title={tx('قوالب الشهادات')} actions={<Button size="sm" onClick={() => setEdit('new')}><Plus className="h-4 w-4" /> {tx('قالب جديد')}</Button>}>
       <DataState {...q} empty={(d) => !d.length}>
         {(d) => (
-          <ul className="divide-y divide-slate-100">
+          <ul className="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
             {d.map((t) => (
-              <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <div className="min-w-52 flex-1"><b className="font-medium">{t.name}</b> {!t.isActive && <Badge>{tx('متوقف')}</Badge>} {t.autoIssue && <Badge color="blue">{tx('إصدار تلقائي')}</Badge>}<div className="text-xs text-slate-500">{CATEGORIES[t.category]} · {LANGS[t.language]} · {RULES[t.rule]} · {t.course} · {tx('صدر منه: {0}', t._count.certificates)}</div></div>
-                <Button size="sm" disabled={!t.isActive} onClick={() => setIssue(t)}>{tx('إصدار شهادات')}</Button>
-                <Button size="sm" variant="ghost" aria-label={tx('تعديل')} onClick={() => setEdit(t)}><Pencil className="h-4 w-4" /></Button>
-                {!t._count.certificates && <Button size="sm" variant="ghost" className="text-red-600" onClick={async () => (await a.confirm({ title: tx('حذف القالب'), message: t.name, danger: true, confirmText: tx('حذف') })) && a.run(() => api.del(`/certificates/templates/${t.id}`), tx('تم الحذف'), q.reload)}>{tx('حذف')}</Button>}
+              <li key={t.id} className={`flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white ${t.isActive ? '' : 'opacity-75'}`}>
+                <div className="grid place-items-center bg-brand-50 p-4"><CertificateView c={preview(t)} design={designOf({ ...preview(t), design: (designs.data?.find((x) => t.usesDesign && t.designIds.includes(x.id))?.design as CertDesign) ?? null })} className="max-h-60 rounded-lg shadow-md" /></div>
+                <div className="flex-1 px-4 pt-3"><b className="font-display text-lg text-ink">{t.name}</b> {!t.isActive && <Badge>{tx('متوقف')}</Badge>} {t.autoIssue && <Badge color="blue">{tx('إصدار تلقائي')}</Badge>}<div className="text-sm text-slate-700">{t.course}</div><div className="mt-0.5 text-xs text-slate-600">{CATEGORIES[t.category]} · {LANGS[t.language]} · {RULES[t.rule]} · {tx('صدر منه: {0}', t._count.certificates)}</div></div>
+                <div className="flex flex-wrap gap-1 p-3">
+                  <Button size="sm" disabled={!t.isActive} onClick={() => setIssue(t)}>{tx('إصدار شهادات')}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setEdit(t)}><Pencil className="h-4 w-4" /> {tx('تعديل')}</Button>
+                  {!t._count.certificates && <Button size="sm" variant="ghost" className="text-red-600" onClick={async () => (await a.confirm({ title: tx('حذف القالب'), message: t.name, danger: true, confirmText: tx('حذف') })) && a.run(() => api.del(`/certificates/templates/${t.id}`), tx('تم الحذف'), q.reload)}>{tx('حذف')}</Button>}
+                </div>
               </li>
             ))}
           </ul>
@@ -122,8 +130,9 @@ function TemplateForm({ t, onClose, onSaved }: { t: Template | null; onClose: ()
         {x.usesDesign && <div className="space-y-3 sm:col-span-2">
           <p className="text-sm text-slate-600">{tx('اختر من تصاميمك المنشورة، تصميماً لكل عمر إن شئت. والعمر الذي لا تختار له تصميماً يأخذ التصميم الأساسي.')}</p>
           {!!designs.data?.length && <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{designs.data.map((d) => <button key={d.id} type="button" title={d.name} aria-pressed={x.designIds.includes(d.id)} onClick={() => setX({ ...x, designIds: x.designIds.includes(d.id) ? x.designIds.filter((i) => i !== d.id) : [...x.designIds, d.id].slice(0, 12) })} className={`rounded-lg border p-1 ${x.designIds.includes(d.id) ? 'border-brand-700 bg-brand-50' : 'border-slate-200'}`}><DesignThumb t={d} /><span className="block truncate text-xs">{d.name}</span></button>)}</div>}
-          <div className="rounded-xl bg-slate-100 p-3"><Select aria-label={tx('معاينة لعمر')} className="mb-3 !w-48" value={stage} onChange={(e) => setStage(e.target.value)} options={stageOptions} /><CertificateView c={sample2} className="mx-auto max-w-xl shadow" /></div>
+          <div className="rounded-2xl bg-brand-50 p-3"><Select aria-label={tx('معاينة لعمر')} className="mb-3 !w-48" value={stage} onChange={(e) => setStage(e.target.value)} options={stageOptions} /><CertificateView c={sample2} className="mx-auto max-w-xl shadow" /></div>
         </div>}
+        {!x.usesDesign && <div className="rounded-2xl bg-brand-50 p-4 sm:col-span-2"><CertificateView c={sample2} design={designOf(sample2)} className="mx-auto max-w-xl rounded-lg shadow-md" /></div>}
         <Field label={tx('الموقّع')}><Input value={f.signatory} onChange={(e) => setF({ ...f, signatory: e.target.value })} /></Field>
         <Field label={tx('صفته')}><Input value={f.signatoryTitle} onChange={(e) => setF({ ...f, signatoryTitle: e.target.value })} /></Field>
         <Field label={tx('شرط الاستحقاق')}><Select value={f.rule} onChange={(e) => setF({ ...f, rule: e.target.value })} options={Object.entries(RULES).map(([value, label]) => ({ value, label }))} /></Field>

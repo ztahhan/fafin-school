@@ -109,7 +109,7 @@ export class FilesService {
   async assertAccess(user: AuthUser, id: string) {
     const a = await this.prisma.attachment.findUnique({
       where: { id },
-      include: { homework: true, submission: { include: { homework: { select: { sectionSubjectId: true } } } }, announcement: true, paymentProof: { select: { guardianId: true } }, paymentAccount: { select: { isActive: true } }, expense: { select: { id: true } }, contract: { select: { teacherId: true, status: true } }, libraryItem: { select: { id: true } }, message: { include: { conversation: { include: { participants: true } } } }, lesson: true, recitation: true, quranAudio: true, designAsset: true },
+      include: { homework: true, submission: { include: { homework: { select: { sectionSubjectId: true } } } }, announcement: true, paymentProof: { select: { guardianId: true } }, paymentAccount: { select: { isActive: true } }, expense: { select: { id: true } }, contract: { select: { teacherId: true, status: true, signSentAt: true } }, libraryItem: { select: { id: true } }, message: { include: { conversation: { include: { participants: true } } } }, lesson: true, recitation: true, quranAudio: true, designAsset: true },
     });
     if (!a) throw new NotFoundException('الملف غير موجود');
     // تسجيل الطفل خاص: يُتحقق منه قبل أي قاعدة أخرى، حتى لو كان المستخدم من رفعه
@@ -126,7 +126,7 @@ export class FilesService {
     }
     if (a.paymentProof) return this.only(a.paymentProof.guardianId === user.guardianId, a);
     if (a.paymentAccount) return this.only(user.role === 'PARENT' && a.paymentAccount.isActive, a);
-    if (a.contract) return this.only(!!user.teacherId && a.contract.teacherId === user.teacherId && a.contract.status !== 'DRAFT', a);
+    if (a.contract) return this.only(!!user.teacherId && a.contract.teacherId === user.teacherId && (a.contract.status !== 'DRAFT' || !!a.contract.signSentAt), a);
     if (a.expense) throw new ForbiddenException(NO_ACCESS);
     if (a.submission) {
       if (user.role === 'PARENT') await this.scope.assertStudentAccess(user, a.submission.studentId);

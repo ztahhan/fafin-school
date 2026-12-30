@@ -20,9 +20,10 @@ export const sampleCertificate = (o: Partial<CertData> = {}): CertData => ({
   extra: { language: 'AR', category: 'COURSE', titleEn: 'Certificate of Completion', bodyEn: 'HARF Educational Platform certifies that the student has successfully completed the course.', courseEn: 'Course name', signatoryEn: 'Signatory name' }, ...o,
 });
 export function DesignThumb({ t, full }: { full?: boolean; t: Pick<Template, 'kind' | 'design' | 'stage' | 'name'> }) {
-  return t.kind === 'REWARD' ? <RewardArt kind="BADGE" tier={null} icon="star" stage={t.stage ?? 'DEVELOPMENT'} design={t.design as RewardDesign} size={130} title={t.name} /> : <CertificateView c={sampleCertificate({ stage: t.stage })} design={t.design as CertDesign} className={full ? 'rounded shadow-sm' : 'max-h-40'} />;
+  return t.kind === 'REWARD' ? <RewardArt kind="BADGE" tier={null} icon="star" stage={t.stage ?? 'DEVELOPMENT'} design={t.design as RewardDesign} size={130} title={t.name} /> : <CertificateView c={sampleCertificate({ stage: t.stage })} design={t.design as CertDesign} className={full ? 'rounded shadow-sm' : 'max-h-44 rounded shadow-md'} />;
 }
 
+const READY_ART: Record<Stage, string> = { FOUNDATION: 'star', DEVELOPMENT: 'rocket', MASTERY: 'book' }, READY_BG: Record<Stage, string> = { FOUNDATION: 'bg-[#fff6da]', DEVELOPMENT: 'bg-brand-50', MASTERY: 'bg-[#e3faf2]' };
 /** استوديو التصميم: قوالب المكافآت والشهادات ومراحلها */
 export function DesignStudio() {
   const [kind, setKind] = useState<'REWARD' | 'CERTIFICATE'>('CERTIFICATE'), [edit, setEdit] = useState<Partial<Template> | null>(null), [start, setStart] = useState(false), [archived, setArchived] = useState(false);
@@ -35,6 +36,21 @@ export function DesignStudio() {
         <Tabs value={kind} onChange={(v) => setKind(v as 'REWARD')} tabs={[{ value: 'CERTIFICATE', label: tx('تصاميم الشهادات') }, { value: 'REWARD', label: tx('تصاميم المكافآت') }]} />
         <div className="flex items-center gap-3"><Checkbox label={tx('إظهار المؤرشف')} checked={archived} onChange={setArchived} /><Button onClick={() => setStart(true)}>{tx('تصميم جديد')}</Button></div>
       </div>
+      <Card title={tx('تصاميم حرف الجاهزة')}>
+        <p className="-mt-1 mb-4 text-sm text-slate-600">{tx('تُستعمل تلقائياً حسب عمر الطالب. اختر واحداً لتبني عليه تصميمك.')}</p>
+        <ul className="grid gap-4 md:grid-cols-3">
+          {(Object.keys(STAGE_DESIGN) as Stage[]).map((stage) => {
+            const design = kind === 'REWARD' ? { ...STAGE_DESIGN[stage], art: READY_ART[stage] } : defaultCertificate(stage);
+            return (
+              <li key={stage} className="flex flex-col overflow-hidden rounded-3xl border border-slate-200">
+                <div className={cn('grid flex-1 place-items-center p-4', READY_BG[stage])}>{kind === 'REWARD' ? <div className="flex items-end justify-center">{['BADGE', 'MEDAL', 'TROPHY'].map((k) => <div key={k} className="w-1/3"><RewardArt kind={k} tier="GOLD" icon={READY_ART[stage]} stage={stage} size="100%" title={STAGE_LABELS[stage]} /></div>)}</div> : <DesignThumb full t={{ kind, stage, name: STAGE_LABELS[stage], design }} />}</div>
+                <div className="flex items-center justify-between gap-2 p-3"><b className="font-display text-ink">{STAGE_LABELS[stage]}</b><Button size="sm" variant="secondary" onClick={() => setEdit({ kind, stage, design, name: '' })}>{tx('ابدأ منه')}</Button></div>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+      <h2 className="font-display text-xl font-bold text-ink">{tx('تصاميمك')}</h2>
       <DataState {...q}>
         {(all) => {
           const rows = all.filter((t) => archived || t.status !== 'ARCHIVED');
@@ -42,7 +58,7 @@ export function DesignStudio() {
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {rows.map((t) => (
                 <Card key={t.id}>
-                  <div className="grid h-44 place-items-center overflow-hidden rounded-lg bg-slate-50 p-2"><DesignThumb t={t} /></div>
+                  <div className="grid h-52 place-items-center overflow-hidden rounded-2xl bg-brand-50 p-3"><DesignThumb t={t} /></div>
                   <div className="mt-3 flex items-start justify-between gap-2"><div><b className="font-semibold">{t.name}</b><div className="text-xs text-slate-500">{t.stage ? STAGE_LABELS[t.stage] : tx('كل الأعمار')}{t.subject && ` · ${t.subject.name}`} · {fmtDate(t.updatedAt)}</div></div><Badge color={DESIGN_STATUS[t.status].color}>{DESIGN_STATUS[t.status].label}</Badge></div>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     <Button size="sm" variant="secondary" onClick={() => setEdit(t)}>{tx('تعديل')}</Button>
@@ -71,7 +87,7 @@ function StartModal({ kind, onClose, onStart }: { kind: 'REWARD' | 'CERTIFICATE'
           <Field label={tx('العمر')}><Select value={stage} onChange={(e) => setStage(e.target.value as Stage)} options={stageOptions} /></Field>
           {kind === 'CERTIFICATE' && <><Field label={tx('اللغة')}><Select value={lang} onChange={(e) => setLang(e.target.value as 'AR')} options={[{ value: 'AR', label: tx('العربية') }, { value: 'EN', label: tx('الإنجليزية') }, { value: 'BI', label: tx('اللغتان') }]} /></Field><Field label={tx('المقاس')}><Select value={size} onChange={(e) => setSize(e.target.value as 'A4L')} options={[{ value: 'A4L', label: tx('A4 عرضي') }, { value: 'A4P', label: tx('A4 طولي') }]} /></Field></>}
         </div>
-        <div className="grid place-items-center rounded-lg bg-slate-100 p-4"><div className={kind === 'CERTIFICATE' && size === 'A4P' ? 'w-56' : 'w-full max-w-md text-center'}><DesignThumb full t={{ kind, stage, name: '', design }} /></div></div>
+        <div className="grid place-items-center rounded-2xl bg-brand-50 p-4"><div className={kind === 'CERTIFICATE' && size === 'A4P' ? 'w-56' : 'w-full max-w-md text-center'}><DesignThumb full t={{ kind, stage, name: '', design }} /></div></div>
       </div>
     </Modal>
   );
@@ -115,7 +131,7 @@ function AssetPicker({ onPick, onClose }: { onPick: (id: string) => void; onClos
     </Modal>
   );
 }
-const ArtGrid = ({ value, color, stage, onPick }: { value?: string; color: string; stage?: string; onPick: (k: string) => void }) => <div className="grid grid-cols-6 gap-1.5">{Object.entries(ART).map(([k, x]) => <button key={k} type="button" title={x.label} aria-label={x.label} aria-pressed={value === k} onClick={() => onPick(k)} className={cn('rounded-lg border p-1', value === k ? 'border-brand-700 bg-brand-50' : 'border-slate-200 hover:border-brand-400')}><svg viewBox="0 0 100 100">{x.draw({ primary: color, secondary: '#fff4d2', accent: '#17494f' }, stage === 'FOUNDATION')}</svg></button>)}</div>;
+const ArtGrid = ({ value, color, stage, onPick }: { value?: string; color: string; stage?: string; onPick: (k: string) => void }) => <div className="grid grid-cols-6 gap-1.5">{Object.entries(ART).map(([k, x]) => <button key={k} type="button" title={x.label} aria-label={x.label} aria-pressed={value === k} onClick={() => onPick(k)} className={cn('rounded-lg border p-1', value === k ? 'border-brand-700 bg-brand-50' : 'border-slate-200 hover:border-brand-400')}><svg viewBox="0 0 100 100">{x.draw({ primary: color, secondary: '#fff4d2', accent: '#1b2350' }, stage === 'FOUNDATION')}</svg></button>)}</div>;
 
 function RewardEditor({ t, onClose }: { t: Partial<Template>; onClose: () => void }) {
   const [d, setD] = useState(t.design as RewardDesign), [assets, setAssets] = useState(false), { bar, stage } = useSave(t, onClose), color = (k: 'primary' | 'secondary' | 'accent') => (v: string) => setD({ ...d, colors: { ...d.colors, [k]: v } });
@@ -139,7 +155,7 @@ function RewardEditor({ t, onClose }: { t: Partial<Template>; onClose: () => voi
   );
 }
 
-const BORDERS = { none: tx('بلا إطار'), line: tx('خط'), double: tx('خطان'), dashed: tx('متقطع'), corners: tx('زوايا'), ornate: tx('مزخرف'), playful: tx('كرات ملونة') };
+const BORDERS = { none: tx('بلا إطار'), line: tx('خط'), double: tx('خطان'), dashed: tx('متقطع'), corners: tx('زوايا'), ornate: tx('مزخرف'), playful: tx('كرات ملونة'), party: tx('احتفال حرف'), space: tx('فضاء حرف'), elite: tx('أشرطة حرف') };
 const TYPES: Record<El['type'], string> = { text: tx('نص'), logo: tx('شعار حرف'), qr: tx('رمز التحقق'), art: tx('رسم'), image: tx('صورة'), line: tx('خط'), shape: tx('شكل') };
 /** يقبل الرقم وهو يُكتب إذا كان ضمن الحدود، ويضبطه عليها عند مغادرة الخانة: فلا يقفز الرقم أثناء الكتابة */
 function Num({ label, value, onChange, min = -Infinity, max = Infinity, step = 1 }: { label: string; value: number; onChange: (n: number) => void; min?: number; max?: number; step?: number }) {
@@ -185,15 +201,15 @@ function CertificateEditor({ t, onClose }: { t: Partial<Template>; onClose: () =
       {bar(d)}
       <div className="flex flex-wrap items-center gap-2">
         <Select aria-label={tx('إضافة حقل')} className="!w-56" value="" onChange={(e) => e.target.value && add(element('text', mid.x - 45, mid.y, 90, 12, { text: e.target.value, size: 16 }))} placeholder={tx('إضافة حقل متغير')} options={opts(FIELDS)} />
-        {([['text', Type, () => add(element('text', mid.x - 40, mid.y, 80, 12, { text: tx('نص جديد'), size: 16 }))], ['art', Sparkles, () => setArts(true)], ['image', ImageIcon, () => setAssets('image')], ['shape', Shapes, () => add(element('shape', mid.x - 20, mid.y - 10, 40, 20, { color: '#ffd27a', shape: 'round' }))], ['line', Minus, () => add(element('line', mid.x - 30, mid.y, 60, 0.8, { color: '#17494f' }))], ['qr', QrCode, () => add(element('qr', mid.x - 12, mid.y - 12, 24, 24))], ['logo', Square, () => add(element('logo', mid.x - 25, mid.y - 12, 50, 24))]] as const).map(([k, Icon, fn]) => <Button key={k} size="sm" variant="secondary" onClick={fn}><Icon className="h-4 w-4" /> {TYPES[k]}</Button>)}
+        {([['text', Type, () => add(element('text', mid.x - 40, mid.y, 80, 12, { text: tx('نص جديد'), size: 16 }))], ['art', Sparkles, () => setArts(true)], ['image', ImageIcon, () => setAssets('image')], ['shape', Shapes, () => add(element('shape', mid.x - 20, mid.y - 10, 40, 20, { color: '#ffc93c', shape: 'round' }))], ['line', Minus, () => add(element('line', mid.x - 30, mid.y, 60, 0.8, { color: '#1b2350' }))], ['qr', QrCode, () => add(element('qr', mid.x - 12, mid.y - 12, 24, 24))], ['logo', Square, () => add(element('logo', mid.x - 25, mid.y - 12, 50, 24))]] as const).map(([k, Icon, fn]) => <Button key={k} size="sm" variant="secondary" onClick={fn}><Icon className="h-4 w-4" /> {TYPES[k]}</Button>)}
         <Button size="sm" variant="ghost" disabled={!past.length} onClick={() => { setDesign(past[past.length - 1]); setPast(past.slice(0, -1)); }}>{tx('تراجع')}</Button>
       </div>
       <div className="grid gap-4 xl:grid-cols-[1fr_20rem]">
-        <div className="grid items-start justify-items-center self-start rounded-xl bg-slate-200 p-3 sm:p-6">
+        <div className="grid items-start justify-items-center self-start rounded-3xl bg-gradient-to-br from-brand-100 to-[#fff0bd] p-3 sm:p-6">
           <div ref={svg} dir="ltr" tabIndex={0} onKeyDown={key} onPointerDown={() => setSel(null)} onPointerMove={move} onPointerUp={() => (drag.current = null)} onPointerCancel={() => (drag.current = null)} className="w-full select-none bg-white shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-600" style={{ maxWidth: `min(100%, ${(d.page.w / d.page.h) * 78}vh)` }} aria-label={tx('لوحة التصميم. حرّك العنصر المختار بالأسهم')}>
             <CertificateView c={preview} design={d}>
-              {d.elements.map((e) => <rect key={e.id} x={e.x} y={e.y} width={e.w} height={Math.max(e.h, 3)} fill="transparent" stroke={sel === e.id ? '#0a8ea3' : 'none'} strokeWidth=".6" strokeDasharray="2 1" style={{ cursor: 'move', touchAction: 'none' }} onPointerDown={(ev) => down(ev, e)} />)}
-              {cur && <rect x={cur.x + cur.w - 2} y={cur.y + cur.h - 2} width="4" height="4" fill="#0a8ea3" stroke="#fff" strokeWidth=".5" style={{ cursor: 'nwse-resize', touchAction: 'none' }} onPointerDown={(ev) => down(ev, cur, true)} />}
+              {d.elements.map((e) => <rect key={e.id} x={e.x} y={e.y} width={e.w} height={Math.max(e.h, 3)} fill="transparent" stroke={sel === e.id ? '#2b4bd8' : 'none'} strokeWidth=".6" strokeDasharray="2 1" style={{ cursor: 'move', touchAction: 'none' }} onPointerDown={(ev) => down(ev, e)} />)}
+              {cur && <rect x={cur.x + cur.w - 2} y={cur.y + cur.h - 2} width="4" height="4" fill="#2b4bd8" stroke="#fff" strokeWidth=".5" style={{ cursor: 'nwse-resize', touchAction: 'none' }} onPointerDown={(ev) => down(ev, cur, true)} />}
             </CertificateView>
           </div>
         </div>
@@ -229,7 +245,7 @@ function CertificateEditor({ t, onClose }: { t: Partial<Template>; onClose: () =
         </div>
       </div>
       {assets && <AssetPicker onClose={() => setAssets(null)} onPick={(assetId) => { if (assets === 'page') page({ assetId }); else add(element('image', mid.x - 20, mid.y - 20, 40, 40, { assetId })); setAssets(null); }} />}
-      {arts && <Modal open size="sm" onClose={() => setArts(false)} title={tx('اختر رسماً')}><ArtGrid color="#ffb02e" stage={stage} onPick={(art) => { add(element('art', mid.x - 18, mid.y - 18, 36, 36, { art, color: '#ffb02e' })); setArts(false); }} /></Modal>}
+      {arts && <Modal open size="sm" onClose={() => setArts(false)} title={tx('اختر رسماً')}><ArtGrid color="#ffb81f" stage={stage} onPick={(art) => { add(element('art', mid.x - 18, mid.y - 18, 36, 36, { art, color: '#ffb81f' })); setArts(false); }} /></Modal>}
     </div>
   );
 }

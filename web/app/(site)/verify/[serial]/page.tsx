@@ -17,7 +17,10 @@ export default async function VerifyResult({ params }: { params: Promise<{ seria
   return (
     <div className="mx-auto max-w-6xl px-5 py-14 md:py-20">
       <h1 className="site-h2">{t('التحقق من شهادة')}</h1>
-      <div role="status" className={`mt-8 max-w-xl rounded-[2rem] p-8 text-ink ${r?.found && r.valid ? 'bg-mint' : 'bg-sun'}`}>
+      <div role="status" className={`relative mt-8 max-w-xl overflow-hidden rounded-[2rem] p-8 text-ink ${r?.found && r.valid ? 'bg-mint' : 'bg-sun'}`}>
+        <div aria-hidden className="absolute inset-x-0 top-0 flex h-2.5">{['bg-brand-700', 'bg-dot', 'bg-sun', 'bg-white'].map((c) => <span key={c} className={`flex-1 ${c}`} />)}</div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/harf/nuqta.svg" alt="" className="mb-4 h-16 w-16 rounded-full border-4 border-white" />
         <h2 className="font-display text-3xl font-extrabold">{!r ? t('تعذر التحقق الآن. حاول بعد قليل.') : !r.found ? t('لا توجد شهادة بهذا الرقم') : r.valid ? t('شهادة صحيحة') : r.state === 'CORRECTED' ? t('صدرت نسخة مصححة') : r.state === 'REISSUED' ? t('صدرت نسخة بديلة') : t('شهادة ملغاة')}</h2>
         {r?.found && !r.valid && <p className="mt-3">{r.state === 'REVOKED' ? t('ألغت المنصة هذه الشهادة، فلا يُعتد بها.') : t('هذه النسخة لم تعد سارية. اطلب من حاملها النسخة الأحدث.')}</p>}
         {r?.found && <dl className="mt-5">{row(t('الاسم'), r.holder!)}{row(t('الشهادة'), r.title!)}{row(t('الدورة'), r.course!)}{row(t('تاريخ الإصدار'), new Date(r.issuedOn!).toLocaleDateString(lang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn', { dateStyle: 'long', timeZone: 'UTC' }))}{row(t('الرقم'), r.serial!, true)}</dl>}

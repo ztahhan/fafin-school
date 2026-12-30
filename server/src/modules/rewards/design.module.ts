@@ -38,7 +38,7 @@ export function cleanDesign(kind: Kind, raw: unknown): Prisma.InputJsonObject {
   const w = num(p.w, 80, 600, 297), h = num(p.h, 80, 600, 210);
   return {
     v: 1, page: { size: pick(p.size, ['A4L', 'A4P', 'CUSTOM'], 'A4L'), w, h, color: color(p.color, '#ffffff'), color2: color(p.color2, '#ffffff'), pattern: name(p.pattern, 'none'), patternColor: color(p.patternColor, '#e8f1f2'), assetId: asset(p.assetId) ?? null },
-    border: { style: pick(b.style, ['none', 'line', 'double', 'dashed', 'corners', 'ornate', 'playful'], 'line'), color: color(b.color, '#1f6f78'), width: num(b.width, 0.2, 10, 1.5) },
+    border: { style: pick(b.style, ['none', 'line', 'double', 'dashed', 'corners', 'ornate', 'playful', 'party', 'space', 'elite'], 'line'), color: color(b.color, '#1f6f78'), width: num(b.width, 0.2, 10, 1.5) },
     elements: list.map((x, i) => {
       const e = obj(x);
       return {

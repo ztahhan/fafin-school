@@ -1,12 +1,12 @@
 /**
- * نسخة كاملة من بيانات القاعدة قبل ترقية «المنصة الموحدة»، داخل مخطط منفصل في القاعدة نفسها.
+ * نسخة كاملة من بيانات القاعدة قبل آخر ترقية لبنيتها، داخل مخطط منفصل في القاعدة نفسها.
  * تعمل مرة واحدة، قبل migrate deploy: إن طُبقت الترقية أو وُجدت النسخة فلا تفعل شيئاً.
  * أي اختلاف في العدد يوقف البناء، فيبقى الإصدار السابق عاملاً. لا تُحذف النسخة هنا أبداً.
  */
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 
-export const UPGRADE = '20270107090000_one_platform', BACKUP = 'backup_before_one_platform';
+export const UPGRADE = '20270108090000_contract_signing', BACKUP = 'backup_before_contract_signing';
 const MAX_BYTES = 220 * 1024 * 1024; // نسخ قاعدة أكبر قد يملأ سعة الاستضافة
 
 async function main() {

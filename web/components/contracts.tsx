@@ -1,13 +1,14 @@
 'use client';
 import { tx } from '@/lib/i18n';
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { FileDown, PenLine, Plus, Send } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { AUDIT_ACTIONS, fmtDate, fmtDateTime, isoDate } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { fromMinor, toMinor } from '@/lib/money';
+import { ContractDocument, PAY, PayText, PrintContract, Signing, SignModal } from './contract-document';
 import { FileChips, UploadButton, useUploadsHook } from './communication';
-import { Money, MoneyInput } from './finance';
+import { MoneyInput } from './finance';
 import { useAction } from './learning/action';
 import { FilePreview } from './payments';
 import { sectionLabel, useSections } from './pickers';
@@ -17,12 +18,29 @@ import { Badge, Button, Card, Checkbox, DataState, Empty, Field, Input, Modal, S
 export interface Contract {
   id: string; number: string | null; title: string; status: string; state: string; currency: string; startsOn: string; endsOn: string | null; payModel: string; monthlyMinor: number | null; rateMinor: number | null; rateUnit: string | null; weeklyHours: number | null; weeklyLessons: number | null; terms: string | null; endReason?: string | null;
   teacher: { id: string; fullName: string }; subjects: { id: string; name: string }[]; sections: { id: string; name: string }[]; file: { id: string; originalName: string; mimeType: string; size: number } | null;
+  signing: Signing | null;
   history?: { id: string; action: string; createdAt: string; user: { fullName: string } | null }[];
 }
 const STATES: Record<string, [string, 'green' | 'amber' | 'red' | 'gray' | 'blue']> = { DRAFT: [tx('مسودة'), 'gray'], ACTIVE: [tx('ساري'), 'green'], UPCOMING: [tx('يبدأ لاحقاً'), 'blue'], EXPIRING: [tx('ينتهي قريباً'), 'amber'], EXPIRED: [tx('منتهٍ'), 'red'], ENDED: [tx('أُنهي'), 'gray'] };
-const PAY: Record<string, string> = { MONTHLY: tx('راتب شهري ثابت'), PER_LESSON: tx('مبلغ لكل حصة'), PER_HOUR: tx('مبلغ لكل ساعة'), MIXED: tx('راتب ثابت مع أجر الحصص') };
 const State = ({ s }: { s: string }) => <Badge color={STATES[s]?.[1]}>{STATES[s]?.[0] ?? s}</Badge>;
-const PayText = ({ c }: { c: Contract }) => <>{(c.payModel === 'MONTHLY' || c.payModel === 'MIXED') && <Money v={c.monthlyMinor ?? 0} c={c.currency} />}{c.payModel === 'MIXED' && ' + '}{c.payModel !== 'MONTHLY' && <><Money v={c.rateMinor ?? 0} c={c.currency} /> {(c.payModel === 'PER_HOUR' || c.rateUnit === 'PER_HOUR') ? tx('للساعة') : tx('للحصة')}</>}</>;
+/** حال التوقيع بكلمة: من بقي توقيعه */
+const SignState = ({ s, manage }: { s: Signing | null; manage?: boolean }) => {
+  if (!s) return null;
+  if (!s.intact) return <Badge color="red">{tx('نص العقد لا يطابق ما وُقّع')}</Badge>;
+  if (s.complete) return <Badge color="green">{tx('موقّع من الطرفين')}</Badge>;
+  const teacher = s.signatures.some((x) => x.party === 'TEACHER');
+  return <Badge color="amber">{teacher ? tx('ينتظر توقيع المنصة') : manage ? tx('ينتظر توقيع المعلم') : tx('ينتظر توقيعك')}</Badge>;
+};
+/** بنود مقترحة عامة. ما بين القوسين يكتبه المدير، ولا يُرسل العقد وفيه فراغ */
+const SUGGESTED = [
+  tx('1. يحضّر المعلم دروسه ويقدّمها في مواعيد الجدول المعتمد، ويبلغ الإدارة قبل أي غياب بوقت كافٍ.'),
+  tx('2. تُعقد الحصص عبر المنصة وروابطها المعتمدة، ويبقى التواصل مع الطلاب وأسرهم داخل قنوات المنصة.'),
+  tx('3. يحافظ المعلم على خصوصية الطلاب وأسرهم، ولا يصوّر حصة ولا يسجّلها ولا ينشر منها شيئاً دون موافقة مكتوبة من المنصة.'),
+  tx('4. يسجّل المعلم الحضور والدروس والواجبات في المنصة، ويُحسب الأجر مما سُجّل واعتُمد فيها.'),
+  tx('5. تدفع المنصة الأجر المتفق عليه بعد اعتماد كشف الرواتب، في موعد أقصاه [اليوم] من كل شهر.'),
+  tx('6. لأي من الطرفين إنهاء العقد بإشعار مكتوب قبل [عدد الأيام] يوماً، ويُدفع أجر ما نُفّذ من الحصص حتى آخر يوم.'),
+  tx('7. يخضع هذا العقد لقانون [البلد]، ويُحل أي خلاف ودياً أولاً.'),
+].join('\n');
 
 /** عقود المعلمين. manage: الإدارة تنشئ وتفعّل وتنهي؛ وبدونها المعلم يقرأ عقوده */
 export function ContractsView({ manage }: { manage?: boolean }) {
@@ -32,39 +50,70 @@ export function ContractsView({ manage }: { manage?: boolean }) {
   return (
     <Card padded={false} title={tx('العقود')} actions={manage && <><Select className="w-52" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder={tx('كل المعلمين')} options={teachers} /><Button size="sm" onClick={() => setEdit('new')}><Plus className="h-4 w-4" /> {tx('عقد جديد')}</Button></>}>
       <DataState {...q}>
-        {(d) => !d.length ? <Empty text={tx('لا عقود بعد')} /> : (
+        {(d) => !d.length ? <Empty text={tx('لا عقود بعد')} /> : !manage ? (
+          <ul className="grid gap-3 p-4 lg:grid-cols-2">{d.map((c) => {
+            const mine = !!c.signing && !c.signing.signatures.some((x) => x.party === 'TEACHER') && c.status !== 'ENDED';
+            return (
+              <li key={c.id} className={`flex flex-col gap-3 rounded-2xl border p-4 ${mine ? 'border-sun bg-[#fff6da]' : 'border-slate-200 bg-white'}`}>
+                <div><b className="font-display text-lg text-ink">{c.title}</b><div className="text-xs text-slate-600"><bdi dir="ltr">{c.number}</bdi> · {fmtDate(c.startsOn)} – {c.endsOn ? fmtDate(c.endsOn) : tx('مفتوح')}</div><div className="mt-1 text-sm"><PayText c={c} /></div></div>
+                <div className="flex flex-wrap items-center gap-1.5">{c.state !== 'DRAFT' && <State s={c.state} />}<SignState s={c.signing} /></div>
+                <Button className="self-start" variant={mine ? 'primary' : 'secondary'} onClick={() => setOpen(c)}>{mine ? <><PenLine className="h-4 w-4" /> {tx('اقرأ ووقّع')}</> : tx('فتح العقد')}</Button>
+              </li>
+            );
+          })}</ul>
+        ) : (
           <Table>
-            <thead><tr><Th>{tx('العقد')}</Th>{manage && <Th>{tx('المعلم')}</Th>}<Th>{tx('المدة')}</Th><Th>{tx('الأجر')}</Th><Th>{tx('الحالة')}</Th><Th /></tr></thead>
-            <tbody>{d.map((c) => <tr key={c.id}><Td><b className="font-medium">{c.title}</b><div dir="ltr" className="text-xs text-slate-500 rtl:text-right">{c.number}</div></Td>{manage && <Td>{c.teacher.fullName}</Td>}<Td className="tabular">{fmtDate(c.startsOn)} – {c.endsOn ? fmtDate(c.endsOn) : tx('مفتوح')}</Td><Td><PayText c={c} /></Td><Td><State s={c.state} /></Td><Td><Button size="sm" variant="secondary" onClick={() => setOpen(c)}>{tx('التفاصيل')}</Button></Td></tr>)}</tbody>
+            <thead><tr><Th>{tx('العقد')}</Th><Th>{tx('المعلم')}</Th><Th>{tx('المدة')}</Th><Th>{tx('الأجر')}</Th><Th>{tx('الحالة')}</Th><Th /></tr></thead>
+            <tbody>{d.map((c) => <tr key={c.id}><Td><b className="font-medium">{c.title}</b><div dir="ltr" className="text-xs text-slate-500 rtl:text-right">{c.number}</div></Td><Td>{c.teacher.fullName}</Td><Td className="tabular">{fmtDate(c.startsOn)} – {c.endsOn ? fmtDate(c.endsOn) : tx('مفتوح')}</Td><Td><PayText c={c} /></Td><Td><div className="flex flex-wrap gap-1"><State s={c.state} /><SignState s={c.signing} manage={manage} /></div></Td><Td><Button size="sm" variant="secondary" onClick={() => setOpen(c)}>{tx('فتح العقد')}</Button></Td></tr>)}</tbody>
           </Table>
         )}
       </DataState>
-      {open && <ContractModal c={open} manage={manage} onClose={() => setOpen(null)} onEdit={(c) => { setOpen(null); setEdit(c); }} onChanged={() => { setOpen(null); q.reload(); }} />}
+      {open && <ContractModal c={open} manage={manage} onClose={() => setOpen(null)} onEdit={(c) => { setOpen(null); setEdit(c); }} onChanged={() => { setOpen(null); q.reload(); }} onReload={q.reload} />}
       {edit && <ContractForm c={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); q.reload(); }} />}
     </Card>
   );
 }
 
-function ContractModal({ c: row, manage, onClose, onEdit, onChanged }: { c: Contract; manage?: boolean; onClose: () => void; onEdit: (c: Contract) => void; onChanged: () => void }) {
+function ContractModal({ c: row, manage, onClose, onEdit, onChanged, onReload }: { c: Contract; manage?: boolean; onClose: () => void; onEdit: (c: Contract) => void; onChanged: () => void; onReload: () => void }) {
   const a = useAction();
-  const full = useApi<Contract>(manage ? `/contracts/${row.id}` : null), c = full.data ?? row;
-  const [ending, setEnding] = useState<{ endsOn: string; reason: string } | null>(null);
+  const full = useApi<Contract>(manage ? `/contracts/${row.id}` : null), [mine, setMine] = useState<Contract | null>(null), c = mine ?? full.data ?? row;
+  const [ending, setEnding] = useState<{ endsOn: string; reason: string } | null>(null), [print, setPrint] = useState(false), [signing, setSigning] = useState(false);
+  const s = c.signing, signed = s?.signatures.some((x) => x.party === (manage ? 'PLATFORM' : 'TEACHER')), ended = c.status === 'ENDED';
+  const again = () => { full.reload(); onReload(); };
+  const send = async () => {
+    if (/\[[^\]]*\]/.test(c.terms ?? '')) return a.error(new Error(tx('في الشروط فراغات بين قوسين لم تُكتب. عدّل العقد أولاً')));
+    if (await a.confirm({ title: tx('إرسال العقد للتوقيع'), message: tx('يصل إشعار إلى {0} ليقرأ العقد ويوقّعه. نص العقد يُجمّد كما هو الآن، ولتغييره بعد التوقيع تسحب الطلب.', c.teacher.fullName), confirmText: tx('إرسال') })) a.run(() => api.post(`/contracts/${c.id}/send`), tx('أُرسل العقد للتوقيع'), again);
+  };
+  const withdraw = async () => {
+    const r = await a.confirm({ title: manage ? tx('سحب طلب التوقيع') : tx('الاعتذار عن التوقيع'), message: manage ? tx('يُلغى ما وُقّع ويبقى في السجل، ثم تعدّل العقد وترسله من جديد.') : tx('تصل ملاحظتك إلى الإدارة لتعدّل العقد وترسله من جديد.'), danger: true, reason: { label: manage ? tx('السبب') : tx('ملاحظتك'), minLength: 3 } });
+    if (r) a.run(() => api.post(`/contracts/${c.id}/withdraw`, { reason: r.reason }), manage ? tx('سُحب طلب التوقيع') : tx('وصلت ملاحظتك إلى الإدارة'), manage ? again : onChanged);
+  };
   const activate = async () => { if (await a.confirm({ title: tx('تفعيل العقد'), message: tx('بعد التفعيل تُحسب رواتب المعلم من أجر هذا العقد، ويصل إليه إشعار. لا يُحذف العقد المفعّل، بل يُنهى بتاريخ.'), confirmText: tx('تفعيل') })) a.run(() => api.post(`/contracts/${c.id}/activate`), tx('أصبح العقد سارياً'), onChanged); };
   const remove = async () => { if (await a.confirm({ title: tx('حذف المسودة'), message: c.title, danger: true, confirmText: tx('حذف') })) a.run(() => api.del(`/contracts/${c.id}`), tx('حُذفت المسودة'), onChanged); };
-  const line = (label: string, v: React.ReactNode) => <div className="flex justify-between gap-6 py-2"><dt className="text-slate-500">{label}</dt><dd className="text-end font-medium">{v}</dd></div>;
+  const footer = <>
+    {s && !signed && !ended && <Button onClick={() => setSigning(true)}><PenLine className="h-4 w-4" /> {manage ? tx('التوقيع عن المنصة') : tx('توقيع العقد')}</Button>}
+    {manage && !s && !ended && <Button onClick={send}><Send className="h-4 w-4 rtl:-scale-x-100" /> {tx('إرسال للتوقيع')}</Button>}
+    {manage && c.status === 'DRAFT' && (!s || s.complete) && <Button variant={s ? 'primary' : 'secondary'} onClick={activate}>{tx('تفعيل العقد')}</Button>}
+    <Button variant="secondary" onClick={() => setPrint(true)}><FileDown className="h-4 w-4" /> {tx('طباعة أو حفظ PDF')}</Button>
+    {manage && !s?.signatures.length && <Button variant="secondary" onClick={() => onEdit(c)}>{tx('تعديل')}</Button>}
+    {s && (manage ? !(s.complete && c.status !== 'DRAFT') : !signed) && <Button variant="ghost" className="text-red-700" onClick={withdraw}>{manage ? tx('سحب طلب التوقيع') : tx('لدي ملاحظة على العقد')}</Button>}
+    {manage && c.status === 'ACTIVE' && <Button variant="ghost" className="text-red-700" onClick={() => setEnding({ endsOn: isoDate(), reason: '' })}>{tx('إنهاء العقد')}</Button>}
+    {manage && c.status === 'DRAFT' && !s && <Button variant="ghost" className="text-red-600" onClick={remove}>{tx('حذف')}</Button>}
+  </>;
   return (
-    <Modal open size="lg" onClose={onClose} title={c.title} footer={manage && !ending ? <>{c.status === 'DRAFT' && <Button onClick={activate}>{tx('تفعيل العقد')}</Button>}<Button variant="secondary" onClick={() => onEdit(c)}>{tx('تعديل')}</Button>{c.status === 'ACTIVE' && <Button variant="secondary" className="text-red-700" onClick={() => setEnding({ endsOn: isoDate(), reason: '' })}>{tx('إنهاء العقد')}</Button>}{c.status === 'DRAFT' && <Button variant="ghost" className="text-red-600" onClick={remove}>{tx('حذف')}</Button>}</> : undefined}>
-      <div className="space-y-5 text-sm">
-        <dl className="divide-y divide-slate-100">
-          {line(tx('رقم العقد'), <bdi>{c.number ?? '—'}</bdi>)}{line(tx('المعلم'), c.teacher.fullName)}{line(tx('الحالة'), <State s={c.state} />)}{line(tx('المدة'), `${fmtDate(c.startsOn)} – ${c.endsOn ? fmtDate(c.endsOn) : tx('مفتوح')}`)}{line(tx('طريقة الأجر'), PAY[c.payModel])}{line(tx('الأجر'), <PayText c={c} />)}
-          {c.weeklyHours !== null && line(tx('الساعات الأسبوعية'), c.weeklyHours)}{c.weeklyLessons !== null && line(tx('الحصص الأسبوعية'), c.weeklyLessons)}{!!c.subjects.length && line(tx('المواد'), c.subjects.map((x) => x.name).join('، '))}{!!c.sections.length && line(tx('الشعب'), c.sections.map((x) => x.name).join('، '))}{c.endReason && line(tx('سبب الإنهاء'), c.endReason)}
-        </dl>
-        {c.terms && <div><h4 className="mb-1 font-semibold">{tx('الشروط')}</h4><p className="whitespace-pre-line rounded-lg bg-slate-50 p-3 leading-7">{c.terms}</p></div>}
-        {c.file && <div><h4 className="mb-2 font-semibold">{tx('نسخة العقد')}</h4><FilePreview file={c.file} /></div>}
-        {ending && <div className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-4"><Field label={tx('آخر يوم في العقد')} required><Input type="date" value={ending.endsOn} onChange={(e) => setEnding({ ...ending, endsOn: e.target.value })} /></Field><Field label={tx('السبب')} required><Textarea rows={2} value={ending.reason} onChange={(e) => setEnding({ ...ending, reason: e.target.value })} /></Field><div className="flex gap-2"><Button variant="danger" disabled={ending.reason.trim().length < 3} onClick={() => a.run(() => api.post(`/contracts/${c.id}/end`, ending), tx('سُجلت نهاية العقد'), onChanged)}>{tx('إنهاء العقد')}</Button><Button variant="secondary" onClick={() => setEnding(null)}>{tx('تراجع')}</Button></div></div>}
-        {!!full.data?.history?.length && <div><h4 className="mb-1 font-semibold">{tx('سجل التعديلات')}</h4><ul className="divide-y divide-slate-100">{full.data.history.map((h) => <li key={h.id} className="flex justify-between gap-4 py-2"><span>{AUDIT_ACTIONS[h.action] ?? h.action}</span><span className="text-slate-500">{h.user?.fullName} · {fmtDateTime(h.createdAt)}</span></li>)}</ul></div>}
-      </div>
-    </Modal>
+    <>
+      <Modal open={!signing} size="xl" onClose={onClose} title={c.title} footer={ending ? undefined : footer}>
+        <div className="space-y-5 text-sm">
+          <div className="flex flex-wrap items-center gap-2"><State s={c.state} /><SignState s={s} manage={manage} />{s && !s.complete && <span className="text-slate-600">{tx('أُرسل للتوقيع في {0}', fmtDateTime(s.sentAt))}</span>}</div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-7"><ContractDocument c={c} /></div>
+          {c.file && <div><h4 className="mb-2 font-semibold">{tx('نسخة العقد')}</h4><FilePreview file={c.file} /></div>}
+          {ending && <div className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-4"><Field label={tx('آخر يوم في العقد')} required><Input type="date" value={ending.endsOn} onChange={(e) => setEnding({ ...ending, endsOn: e.target.value })} /></Field><Field label={tx('السبب')} required><Textarea rows={2} value={ending.reason} onChange={(e) => setEnding({ ...ending, reason: e.target.value })} /></Field><div className="flex gap-2"><Button variant="danger" disabled={ending.reason.trim().length < 3} onClick={() => a.run(() => api.post(`/contracts/${c.id}/end`, ending), tx('سُجلت نهاية العقد'), onChanged)}>{tx('إنهاء العقد')}</Button><Button variant="secondary" onClick={() => setEnding(null)}>{tx('تراجع')}</Button></div></div>}
+          {!!full.data?.history?.length && <div><h4 className="mb-1 font-semibold">{tx('سجل العقد')}</h4><ul className="divide-y divide-slate-100">{full.data.history.map((h) => <li key={h.id} className="flex justify-between gap-4 py-2"><span>{AUDIT_ACTIONS[h.action] ?? h.action}</span><span className="text-slate-500">{h.user?.fullName} · {fmtDateTime(h.createdAt)}</span></li>)}</ul></div>}
+        </div>
+      </Modal>
+      {signing && <SignModal c={c} manage={manage} onClose={() => setSigning(false)} onDone={(r) => { setSigning(false); if (manage) full.reload(); else setMine(r); onReload(); }} />}
+      {print && <PrintContract c={c} onDone={() => setPrint(false)} />}
+    </>
   );
 }
 
@@ -100,8 +149,9 @@ function ContractForm({ c, onClose, onSaved }: { c: Contract | null; onClose: ()
       </div>
       <fieldset className="mt-4"><legend className="mb-2 text-sm font-medium">{tx('المواد')}</legend><div className="flex flex-wrap gap-x-5 gap-y-2">{subjects.data?.map((x) => <Checkbox key={x.id} label={x.name} checked={f.subjectIds.includes(x.id)} onChange={() => flip('subjectIds', x.id)} />)}</div></fieldset>
       <fieldset className="mt-4"><legend className="mb-2 text-sm font-medium">{tx('الشعب')}</legend><div className="grid gap-2 sm:grid-cols-2">{sections.data?.map((x) => <Checkbox key={x.id} label={sectionLabel(x)} checked={f.sectionIds.includes(x.id)} onChange={() => flip('sectionIds', x.id)} />)}</div></fieldset>
-      <Field className="mt-4" label={tx('الشروط')}><Textarea rows={5} value={f.terms} onChange={(e) => setF({ ...f, terms: e.target.value })} /></Field>
-      <div className="mt-4 flex flex-wrap items-center gap-2"><UploadButton label={tx('نسخة العقد الموقّعة')} multiple={false} accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx" onFiles={up.add} busy={up.busy} /><FileChips files={up.files.length ? up.files.slice(-1) : c?.file ? [c.file] : []} onRemove={() => up.setFiles([])} /></div>
+      {!f.terms && <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-brand-50 p-3 text-sm"><Button size="sm" variant="secondary" onClick={() => setF({ ...f, terms: SUGGESTED })}>{tx('إضافة بنود مقترحة')}</Button><span className="text-slate-700">{tx('نص عام تعدّله كما تشاء وتكمل ما بين القوسين. راجعه مع مختص قانوني قبل اعتماده.')}</span></div>}
+      <Field className="mt-4" label={tx('الشروط')} hint={tx('كل سطر بند')}><Textarea rows={8} value={f.terms} onChange={(e) => setF({ ...f, terms: e.target.value })} /></Field>
+      <div className="mt-4 flex flex-wrap items-center gap-2"><UploadButton label={tx('نسخة ورقية موقّعة (اختياري)')} multiple={false} accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx" onFiles={up.add} busy={up.busy} /><FileChips files={up.files.length ? up.files.slice(-1) : c?.file ? [c.file] : []} onRemove={() => up.setFiles([])} /></div>
     </Modal>
   );
 }

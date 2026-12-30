@@ -2847,13 +2847,41 @@ model TeacherContract {
   activatedAt      DateTime?
   endedAt          DateTime?
   expiryNotifiedAt DateTime?
+  /// أُرسل للتوقيع الإلكتروني، ونصه مجمّد كما أُرسل: ما يُوقَّع لا يتغير بعد إرساله
+  signSentAt       DateTime?
+  signContent      String?
   createdById      String?
   createdAt        DateTime                @default(now())
   updatedAt        DateTime                @updatedAt
   agreements       CompensationAgreement[]
+  signatures       ContractSignature[]
 
   @@index([teacherId])
   @@index([status, endsOn])
+}
+
+/// توقيع طرف على نسخة بعينها من العقد. لا يُحذف: يُسحب بسبب ويبقى في السجل
+model ContractSignature {
+  id          String          @id @default(uuid())
+  contractId  String
+  contract    TeacherContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  /// TEACHER أو PLATFORM
+  party       String
+  userId      String
+  signerName  String
+  signerTitle String?
+  /// مسار SVG للتوقيع المرسوم في مساحة 600×200. فارغ: وقّع باسمه المكتوب
+  path        String?
+  /// النص الذي وُقّع حرفياً، وبصمته SHA-256
+  content     String
+  contentHash String
+  ip          String?
+  userAgent   String?
+  signedAt    DateTime        @default(now())
+  voidedAt    DateTime?
+  voidReason  String?
+
+  @@index([contractId])
 }
 
 // ============================================================================ حصص الأرباح
