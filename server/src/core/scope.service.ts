@@ -49,7 +49,7 @@ export class ScopeService {
     return rows.map((r) => r.sectionSubjectId);
   }
 
-  /** المستويات التي يدرّس فيها الأستاذ أو يكون مشرفها */
+  /** الصفوف التي يدرّس فيها الأستاذ أو يكون مشرفها */
   async teacherSectionIds(teacherId: string, yearId?: string) {
     const [assigned, homeroom] = await Promise.all([
       this.prisma.sectionSubject.findMany({
@@ -82,13 +82,13 @@ export class ScopeService {
 
   // ------------------------------------------------------------ التحقق
 
-  /** الوصول إلى مادة في مستوى. الكتابة للأستاذ المسند فقط أو الإدارة */
+  /** الوصول إلى مادة في صف. الكتابة للأستاذ المسند فقط أو الإدارة */
   async assertSectionSubjectAccess(user: AuthUser, sectionSubjectId: string, mode: 'read' | 'write' = 'read') {
     const ss = await this.prisma.sectionSubject.findUnique({
       where: { id: sectionSubjectId },
       include: { section: { include: { gradeLevel: true } }, subject: true },
     });
-    if (!ss) throw new NotFoundException('المادة غير موجودة في هذا المستوى');
+    if (!ss) throw new NotFoundException('المادة غير موجودة في هذا الصف');
     if (user.role === 'ADMIN') return ss;
     if (user.role === 'TEACHER') {
       const a = await this.prisma.teachingAssignment.findFirst({
@@ -109,7 +109,7 @@ export class ScopeService {
       where: { id: sectionId },
       include: { gradeLevel: true, year: true },
     });
-    if (!section) throw new NotFoundException('المستوى غير موجود');
+    if (!section) throw new NotFoundException('الصف غير موجود');
     if (user.role === 'ADMIN' && ['classes.view', 'students.view', 'timetable.view'].some((p) => user.permissions.includes(p))) return section;
     if (user.role === 'TEACHER') {
       const ids = await this.teacherSectionIds(user.teacherId!);
@@ -122,7 +122,7 @@ export class ScopeService {
     throw new ForbiddenException(NO_ACCESS);
   }
 
-  /** حصة بعينها: الإدارة، ومعلمها، وولي أمر طالب فيها. الحصة الفردية لا يراها بقية أولياء أمور المستوى */
+  /** حصة بعينها: الإدارة، ومعلمها، وولي أمر طالب فيها. الحصة الفردية لا يراها بقية أولياء أمور الصف */
   async assertLessonAccess(user: AuthUser, l: { id: string; teacherId: string; sectionId: string; kind: LessonKind }) {
     if (user.role === 'ADMIN' && user.permissions.includes('timetable.view')) return;
     if (user.role === 'TEACHER' && l.teacherId === user.teacherId) return;
@@ -179,7 +179,7 @@ export class ScopeService {
     return { id: '__none__' };
   }
 
-  /** المستوى الحالي للطالب في سنة معينة */
+  /** الصف الحالي للطالب في سنة معينة */
   async studentEnrollment(studentId: string, yearId?: string) {
     const yid = yearId ?? (await this.prisma.academicYear.findFirst({ where: { isCurrent: true } }))?.id;
     if (!yid) return null;
@@ -187,5 +187,34 @@ export class ScopeService {
       where: { studentId_yearId: { studentId, yearId: yid } },
       include: { section: { include: { gradeLevel: true } } },
     });
+  }
+
+  /** الإعلانات التي يراها المستخدم الآن: الموجهة إليه، المفعّلة، وضمن مدة نشرها */
+  async announcementWhere(user: AuthUser): Promise<Prisma.AnnouncementWhereInput> {
+    if (user.role === 'ADMIN') return {};
+    const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true } }), now = new Date();
+    const sectionIds = user.role === 'TEACHER' ? await this.teacherSectionIds(user.teacherId!, year?.id) : await this.parentSectionIds(user.guardianId!, year?.id);
+    const sections = await this.prisma.section.findMany({ where: { id: { in: sectionIds } }, select: { gradeLevelId: true } });
+    return {
+      OR: [
+        { authorId: user.id },
+        {
+          isActive: true,
+          AND: [
+            { OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+            { OR: [{ audience: 'ALL' }, { audience: user.role === 'TEACHER' ? 'TEACHERS' : 'PARENTS' }, { audience: 'SECTION', sectionId: { in: sectionIds } }, { audience: 'GRADE', gradeLevelId: { in: sections.map((s) => s.gradeLevelId) } }] },
+          ],
+        },
+      ],
+    };
+  }
+
+  /** عناصر المكتبة: المنشور منها، ولولي الأمر ما يناسب صفوف أبنائه أو ما هو للجميع */
+  async libraryWhere(user: AuthUser): Promise<Prisma.LibraryItemWhereInput> {
+    if (user.permissions.includes('library.manage')) return {};
+    if (user.role !== 'PARENT') return { isPublished: true };
+    const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true } }), ids = await this.parentSectionIds(user.guardianId!, year?.id);
+    const levels = await this.prisma.gradeLevel.findMany({ where: { sections: { some: { id: { in: ids } } } }, select: { learningLevelId: true } });
+    return { isPublished: true, OR: [{ levelId: null }, { levelId: { in: levels.flatMap((l) => l.learningLevelId ?? []) } }] };
   }
 }

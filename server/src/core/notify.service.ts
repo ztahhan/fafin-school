@@ -15,11 +15,12 @@ export interface NotifyPayload {
 
 /** أنواع الإشعارات مجمعة كما تظهر في التفضيلات. نوع بلا مجموعة لا يمكن إيقافه */
 const GROUPS: Record<string, string> = {
-  LESSON: 'LESSON', REMINDER: 'REMINDER', MESSAGE: 'MESSAGE', ANNOUNCEMENT: 'ANNOUNCEMENT', ATTENDANCE: 'ATTENDANCE', GRADES_PUBLISHED: 'GRADES', HOMEWORK_NEW: 'HOMEWORK', HOMEWORK_MISSING: 'HOMEWORK',
-  NOTE: 'NOTE', LEARNING: 'LEARNING', QUIZ: 'LEARNING', QURAN: 'LEARNING', EXAM: 'EXAM', REPORT: 'REPORT', ACHIEVEMENT: 'ACHIEVEMENT', CERTIFICATE: 'CERTIFICATE', INVOICE: 'BILLING', PAYMENT: 'BILLING', SUBSCRIPTION: 'BILLING', REFERRAL: 'MARKETING', MARKETING: 'MARKETING',
+  LESSON: 'LESSON', REMINDER: 'REMINDER', MESSAGE: 'MESSAGE', ANNOUNCEMENT: 'ANNOUNCEMENT', ATTENDANCE: 'ATTENDANCE', GRADES_PUBLISHED: 'GRADES', HOMEWORK_NEW: 'HOMEWORK', HOMEWORK_MISSING: 'HOMEWORK', HOMEWORK_SUBMITTED: 'HOMEWORK', HOMEWORK_GRADED: 'HOMEWORK', HOMEWORK_DUE: 'HOMEWORK',
+  NOTE: 'NOTE', LEARNING: 'LEARNING', QUIZ: 'LEARNING', QURAN: 'LEARNING', EXAM: 'EXAM', REPORT: 'REPORT', ACHIEVEMENT: 'ACHIEVEMENT', CERTIFICATE: 'CERTIFICATE', INVOICE: 'BILLING', PAYMENT: 'BILLING', PAYMENT_PROOF: 'BILLING', INVOICE_DUE: 'BILLING', CONTRACT: 'WORK', PAYROLL: 'WORK', SUBSCRIPTION: 'BILLING', REFERRAL: 'MARKETING', MARKETING: 'MARKETING',
 };
 /** نص البريد وإشعار الهاتف عام لكل نوع: لا أسماء أطفال ولا درجات خارج المنصة */
 const EMAIL_TITLES: Record<string, string> = {
+  WORK: 'تحديث في العقود والمستحقات',
   LESSON: 'تغيير في مواعيد الحصص', REMINDER: 'تذكير بحصة قريبة', MESSAGE: 'رسالة جديدة في المنصة', ANNOUNCEMENT: 'إعلان جديد', ATTENDANCE: 'تحديث في الحضور', GRADES: 'علامات جديدة', HOMEWORK: 'تحديث في الواجبات',
   NOTE: 'ملاحظة جديدة', LEARNING: 'تحديث في التعلم', EXAM: 'تحديث في الاختبارات', REPORT: 'تقرير حصة جديد', ACHIEVEMENT: 'إنجاز جديد', CERTIFICATE: 'شهادة جديدة', BILLING: 'تحديث في الفواتير والاشتراك', MARKETING: 'خبر من برنامج الإحالة',
 };
@@ -58,13 +59,13 @@ export class NotifyService {
     return rows.filter((r) => r.guardian.user.isActive).map((r) => r.guardian.userId);
   }
 
-  /** أولياء أمور طلاب مستوى معين في سنة */
+  /** أولياء أمور طلاب صف معين في سنة */
   async sectionGuardianUserIds(sectionId: string) {
     const enr = await this.prisma.enrollment.findMany({ where: { sectionId }, select: { studentId: true } });
     return this.guardianUserIds(enr.map((e) => e.studentId));
   }
 
-  /** أولياء أمور طلاب حصة: المستوى كله، أو طلابها المختارون وحدهم */
+  /** أولياء أمور طلاب حصة: الصف كله، أو طلابها المختارون وحدهم */
   async lessonGuardianUserIds(l: { id: string; kind: LessonKind; sectionId: string }) {
     if (l.kind === 'CLASS') return this.sectionGuardianUserIds(l.sectionId);
     return this.guardianUserIds((await this.prisma.lessonStudent.findMany({ where: { lessonId: l.id }, select: { studentId: true } })).map((x) => x.studentId));

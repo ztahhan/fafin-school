@@ -69,7 +69,7 @@ export function LessonCalendar({ filter, actions }: Props) {
       {open && (
         <div className="mb-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-3">
           <Select aria-label={tx('الحالة')} value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} placeholder={tx('كل الحالات')} options={Object.entries(STATE).filter(([value]) => !parent || !STAFF_STATES.includes(value)).map(([value, s]) => ({ value, label: s.label }))} />
-          <Select aria-label={tx('نوع الحصة')} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} placeholder={tx('كل أنواع الحصص')} options={[{ value: 'CLASS', label: tx('المستوى كله') }, { value: 'GROUP', label: tx('مجموعة مختارة') }, { value: 'INDIVIDUAL', label: tx('فردية') }]} />
+          <Select aria-label={tx('نوع الحصة')} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} placeholder={tx('كل أنواع الحصص')} options={[{ value: 'CLASS', label: tx('الصف كله') }, { value: 'GROUP', label: tx('مجموعة مختارة') }, { value: 'INDIVIDUAL', label: tx('فردية') }]} />
           {!parent && <SectionFilters f={f} set={(p) => setF({ ...f, ...p })} admin={admin} />}
           {admin && <AdminFilters f={f} set={(p) => setF({ ...f, ...p })} />}
           {!parent && (student ? <button type="button" onClick={() => setStudent(null)} className="rounded-lg border border-brand-600 bg-brand-50 px-3 py-2 text-start text-sm">{tx('الطالب: {0}', student.fullName)} ✕</button> : <StudentPicker onPick={setStudent} />)}
@@ -104,7 +104,7 @@ function SectionFilters({ f, set, admin }: { f: FilterState; set: (p: Partial<Fi
   return (
     <>
       {admin && <Select aria-label={tx('المرحلة')} value={f.stage} onChange={(e) => set({ stage: e.target.value, sectionId: '' })} placeholder={tx('كل المراحل')} options={stages.map(([value, label]) => ({ value, label }))} />}
-      <Select aria-label={tx('المستوى')} value={f.sectionId} onChange={(e) => set({ sectionId: e.target.value })} placeholder={tx('كل المستويات')} options={rows.map((s) => ({ value: s.id, label: sectionLabel(s) }))} />
+      <Select aria-label={tx('الصف')} value={f.sectionId} onChange={(e) => set({ sectionId: e.target.value })} placeholder={tx('كل الصفوف')} options={rows.map((s) => ({ value: s.id, label: sectionLabel(s) }))} />
     </>
   );
 }

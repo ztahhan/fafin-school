@@ -4,22 +4,18 @@ import Link from 'next/link';
 import { use, useState } from 'react';
 import { CalendarDays, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { api } from '@/lib/api';
+import { withConfirm } from '@/lib/confirm-codes';
 import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { GENDER_LABELS, STUDENT_STATUS } from '@/lib/format';
 import { useFeedback } from '@/components/feedback';
 import { sectionLabel, StudentPicker } from '@/components/pickers';
-import { SectionForm } from '@/components/section-form';
+import { SectionEdit, SectionForm, SHIFTS } from '@/components/section-form';
 import { SubjectTeachersCell, useSectionStaff } from '@/components/section-teachers';
 import { Badge, Button, Card, DataState, Field, Input, LinkButton, Modal, PageHeader, Select, StatCard, Table, Tabs, Td, Th } from '@/components/ui';
 
-interface SectionFull {
-  id: string;
-  name: string;
-  capacity: number;
-  room: string | null;
+interface SectionFull extends SectionEdit {
   gradeLevelId: string;
-  homeroomTeacherId: string | null;
   gradeLevel: { id: string; name: string };
   year: { id: string; name: string; status: string; isCurrent: boolean };
   homeroomTeacher: { user: { fullName: string } } | null;
@@ -74,11 +70,11 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
             <PageHeader
               back="/admin/classes"
               title={sectionLabel(s)}
-              subtitle={tx('السنة {0} · مشرف المستوى: {1}{2}', s.year.name, s.homeroomTeacher?.user.fullName ?? tx('غير محدد'), s.room ? tx(' · القاعة {0}', s.room) : '')}
+              subtitle={tx('السنة {0} · مشرف الصف: {1}{2}', s.year.name, s.homeroomTeacher?.user.fullName ?? tx('غير محدد'), [s.shift && SHIFTS[s.shift], s.startTime].filter(Boolean).map((x) => ` · ${x}`).join(''))}
               actions={
                 <>
                   <LinkButton href={`/admin/timetable?section=${s.id}`}>
-                    <CalendarDays className="h-4 w-4" /> {tx('جدول المستوى')}
+                    <CalendarDays className="h-4 w-4" /> {tx('جدول الصف')}
                   </LinkButton>
                   {manage && (
                     <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -115,7 +111,7 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
                     </div>
                   )
                 }
-                title={tx('مواد المستوى')}
+                title={tx('مواد الصف')}
               >
                 <Table>
                   <thead>
@@ -174,7 +170,7 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
                                     className="text-red-600"
                                     aria-label={tx('إزالة')}
                                     onClick={async () => {
-                                      if (!(await fb.confirm({ title: tx('إزالة المادة'), message: tx('إزالة {0} من المستوى؟ لا يمكن إزالة مادة لها تقييمات أو واجبات.', ss.subject.name), danger: true, confirmText: tx('إزالة') }))) return;
+                                      if (!(await fb.confirm({ title: tx('إزالة المادة'), message: tx('إزالة {0} من الصف؟ لا يمكن إزالة مادة لها تقييمات أو واجبات.', ss.subject.name), danger: true, confirmText: tx('إزالة') }))) return;
                                       run(() => api.del(`/section-subjects/${ss.id}`), tx('تمت الإزالة'));
                                     }}
                                   >
@@ -192,7 +188,7 @@ export default function SectionPage({ params }: { params: Promise<{ id: string }
               </Card>
             )}
             {tab === 'students' && (
-              <Card padded={false} title={tx('طلاب المستوى')} actions={can('students.manage') && writable && <Button size="sm" onClick={() => setEnrollOpen(true)}><Plus className="h-3.5 w-3.5" /> {tx('تسجيل طلاب')}</Button>}>
+              <Card padded={false} title={tx('طلاب الصف')} actions={can('students.manage') && writable && <Button size="sm" onClick={() => setEnrollOpen(true)}><Plus className="h-3.5 w-3.5" /> {tx('تسجيل طلاب')}</Button>}>
                 <DataState {...students} empty={(d) => d.length === 0}>
                   {(rows) => (
                     <Table>
@@ -256,7 +252,7 @@ function AddSubject({ sectionId, options, onClose, onSaved }: { sectionId: strin
   const save = async () => {
     try {
       await api.post(`/sections/${sectionId}/subjects`, f);
-      fb.success(tx('تمت إضافة المادة للمستوى'));
+      fb.success(tx('تمت إضافة المادة للصف'));
       onSaved();
       onClose();
     } catch (e) {
@@ -264,7 +260,7 @@ function AddSubject({ sectionId, options, onClose, onSaved }: { sectionId: strin
     }
   };
   return (
-    <Modal open onClose={onClose} title={tx('إضافة مادة للمستوى')} footer={<><Button onClick={save} disabled={!f.subjectId}>{tx('إضافة')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
+    <Modal open onClose={onClose} title={tx('إضافة مادة للصف')} footer={<><Button onClick={save} disabled={!f.subjectId}>{tx('إضافة')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label={tx('المادة')} required className="sm:col-span-3">
           <Select value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })} placeholder={tx('اختر المادة')} options={options.map((o) => ({ value: o.id, label: o.name }))} />
@@ -287,7 +283,8 @@ function EnrollModal({ sectionId, yearName, onClose, onSaved }: { sectionId: str
   const save = async () => {
     setSaving(true);
     try {
-      const r = await api.post<{ message: string }>('/enrollments', { sectionId, studentIds: picked.map((p) => p.id) });
+      const r = await withConfirm(fb.confirm, (flags) => api.post<{ message: string }>('/enrollments', { sectionId, studentIds: picked.map((p) => p.id), ...flags }));
+      if (!r) return;
       fb.success(r.message);
       onSaved();
       onClose();
@@ -298,9 +295,9 @@ function EnrollModal({ sectionId, yearName, onClose, onSaved }: { sectionId: str
     }
   };
   return (
-    <Modal open onClose={onClose} title={tx('تسجيل طلاب في المستوى')} size="lg" footer={<><Button onClick={save} loading={saving} disabled={!picked.length}>{tx('تسجيل ({0})', picked.length)}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
+    <Modal open onClose={onClose} title={tx('تسجيل طلاب في الصف')} size="lg" footer={<><Button onClick={save} loading={saving} disabled={!picked.length}>{tx('تسجيل ({0})', picked.length)}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="space-y-3">
-        <p className="text-sm text-slate-500">{tx('ابحث عن الطلاب وأضفهم. الطالب المسجل في مستوى آخر في سنة {0} يُنقل إلى هذا المستوى.', yearName)}</p>
+        <p className="text-sm text-slate-500">{tx('ابحث عن الطلاب وأضفهم. الطالب المسجل في صف آخر في سنة {0} يُنقل إلى هذا الصف.', yearName)}</p>
         <StudentPicker exclude={picked.map((p) => p.id)} onPick={(s) => setPicked([...picked, s])} />
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {picked.map((p) => (

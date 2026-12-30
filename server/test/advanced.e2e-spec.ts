@@ -26,7 +26,7 @@ describe('Advanced systems (e2e)', () => {
     app = await createApp();
     f = await createFixtures(prisma);
     const hash = (await prisma.user.findUniqueOrThrow({ where: { username: 'admin2' } })).passwordHash;
-    // معلم ثالث يدرّس الرياضيات ولا إسناد له في المستوى
+    // معلم ثالث يدرّس الرياضيات ولا إسناد له في الصف
     sub3 = await prisma.teacher.create({ data: { user: { create: { username: 'teacher3', role: 'TEACHER', fullName: 'أستاذ بديل', passwordHash: hash } }, subjects: { create: { subjectId: f.math.id } } } });
     [admin, t1, t2, t3, p1, p2] = await Promise.all(['admin2', 'teacher1', 'teacher2', 'teacher3', 'parent1', 'parent2'].map(async (u) => client(app, await login(app, u))));
   }, 60_000);
@@ -77,7 +77,7 @@ describe('Advanced systems (e2e)', () => {
 
     const list = (await admin.get(`/api/schedule/replacements/${r.id}/candidates`).expect(200)).body;
     expect(list.map((c: any) => c.fullName).sort()).toEqual(['أستاذ بديل', 'أستاذ ثان'].sort());
-    // teacher2 يعرف المستوى (يدرّس فيه العربية)، فيتقدم
+    // teacher2 يعرف الصف (يدرّس فيه العربية)، فيتقدم
     expect(list[0]).toMatchObject({ teacherId: f.teacher2.id, eligible: true, knowsLevel: true });
     await t1.get(`/api/schedule/replacements/${r.id}/candidates`).expect(403);
     await admin.post(`/api/schedule/replacements/${r.id}/assign`, { teacherId: f.teacher1.id }).expect(400);

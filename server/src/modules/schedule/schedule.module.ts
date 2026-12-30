@@ -71,7 +71,7 @@ class OverrideDto {
 class LessonDto {
   @IsUUID() sectionSubjectId: string;
   @IsOptional() @IsUUID() teacherId?: string;
-  /** فارغة: كل طلاب المستوى */
+  /** فارغة: كل طلاب الصف */
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ArrayUnique() @IsUUID(undefined, { each: true }) studentIds?: string[];
   @IsOptional() @Trim() @IsString() @MaxLength(120) title?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(1000) description?: string;
@@ -85,6 +85,10 @@ class LessonDto {
   @IsOptional() @IsArray() @ArrayMaxSize(200) @IsDateString({}, { each: true }) skipDates?: string[];
   @IsOptional() @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => OverrideDto) overrides?: OverrideDto[];
   @IsOptional() @IsBoolean() confirm?: boolean;
+  /** حصة تجريبية مجانية لطالب واحد، مرة واحدة */
+  @IsOptional() @IsBoolean() isTrial?: boolean;
+  /** حصة تعويض عن حصة ملغاة */
+  @IsOptional() @IsUUID() makeupForId?: string;
 }
 class EditDto {
   @IsOptional() @Trim() @IsString() @MaxLength(120) title?: string;
@@ -127,7 +131,7 @@ class LimitsDto {
   @ValidateIf((_, v) => v !== null) @IsInt() @Min(30) @Max(1440) maxDailyMinutes: number | null;
   @ValidateIf((_, v) => v !== null) @IsInt() @Min(30) @Max(10080) maxWeeklyMinutes: number | null;
   @IsArray() @ArrayMaxSize(60) @ArrayUnique() @IsUUID(undefined, { each: true }) preferred: string[];
-  @IsOptional() @IsArray() @ArrayUnique() @IsIn(['FOUNDATION', 'DEVELOPMENT', 'MASTERY'], { each: true }) stages?: string[];
+  @IsOptional() @IsArray() @ArrayUnique() @Matches(/^[A-Z][A-Z0-9_]{1,30}$/, { each: true }) stages?: string[];
   @IsOptional() @IsBoolean() canSubstitute?: boolean;
 }
 class ReasonDto {

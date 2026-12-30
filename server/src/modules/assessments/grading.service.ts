@@ -33,7 +33,7 @@ export interface StudentResult {
  *    - التقييم غير المصحح للطالب لا يدخل في حسابه
  * 2) المعدل السنوي للمادة = Σ(معدل الفصل × وزن الفصل) ÷ Σ أوزان الفصول التي لها علامات
  * 3) المعدل العام = Σ(معدل المادة × معامل المادة) ÷ Σ المعاملات
- * 4) الترتيب داخل المستوى حسب المعدل العام
+ * 4) الترتيب داخل الصف حسب المعدل العام
  */
 @Injectable()
 export class GradingService {
@@ -44,10 +44,10 @@ export class GradingService {
     return { passMark: s?.passMark ?? 50, decimals: s?.roundingDecimals ?? 2, absentPolicy: s?.absentScorePolicy ?? AbsentScorePolicy.ZERO };
   }
 
-  /** نتائج جميع طلاب مستوى (أو طلاب محددين) */
+  /** نتائج جميع طلاب صف (أو طلاب محددين) */
   async sectionResults(sectionId: string, opts: { approvedOnly: boolean; studentIds?: string[]; sectionSubjectIds?: string[] }) {
     const section = await this.prisma.section.findUnique({ where: { id: sectionId }, include: { gradeLevel: true, year: { include: { terms: { orderBy: { order: 'asc' } } } } } });
-    if (!section) throw new NotFoundException('المستوى غير موجود');
+    if (!section) throw new NotFoundException('الصف غير موجود');
     const cfg = await this.settings();
     const terms = section.year.terms;
     const [sectionSubjects, enrollments] = await Promise.all([

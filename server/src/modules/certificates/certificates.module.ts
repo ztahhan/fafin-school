@@ -19,7 +19,7 @@ class TemplateDto {
   @Trim() @IsString() @IsNotEmpty({ message: 'اسم القالب مطلوب' }) @MaxLength(100) name: string;
   @Trim() @IsString() @IsNotEmpty({ message: 'عنوان الشهادة مطلوب' }) @MaxLength(100) title: string;
   @Trim() @IsString() @IsNotEmpty({ message: 'نص الشهادة مطلوب' }) @MaxLength(600) body: string;
-  @Trim() @IsString() @IsNotEmpty({ message: 'اسم الدورة أو المستوى مطلوب' }) @MaxLength(120) course: string;
+  @Trim() @IsString() @IsNotEmpty({ message: 'اسم الدورة أو الصف مطلوب' }) @MaxLength(120) course: string;
   @IsIn(['CLASSIC', 'PLAYFUL']) layout: string;
   @IsOptional() @IsIn(['COURSE', 'LEVEL', 'SKILL', 'SPECIAL', 'QURAN', 'ADMIN']) category?: string;
   @IsOptional() @IsIn(['AR', 'EN', 'BI']) language?: string;

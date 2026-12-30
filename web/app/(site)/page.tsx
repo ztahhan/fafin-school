@@ -4,7 +4,9 @@ import { BookOpenCheck, ClipboardCheck, GraduationCap, MessagesSquare } from 'lu
 import { GradeExplorer } from '@/components/site/grade-explorer';
 import { LetterPlay } from '@/components/site/letter-play';
 import { ProgramCard } from '@/components/site/program-card';
-import { getSite } from '@/lib/site';
+import { SiteLibrary } from '@/components/site/library';
+import { Pricing } from '@/components/site/pricing';
+import { getSite, getSiteLibrary } from '@/lib/site';
 
 const MOMENTS = [
   { icon: ClipboardCheck, when: 'مع كل حصة', title: 'تعرف إن حضر', text: 'يسجّل المعلم الحضور حصةً بحصة. إن غاب طفلك أو تأخر يصلك إشعار.', tone: 'bg-dot text-white' },
@@ -15,11 +17,13 @@ const MOMENTS = [
 
 const STEPS = [
   { title: 'أرسل الطلب', text: 'اسمك ورقمك واسم الطالب وعمره. لا تحتاج إلى حساب.' },
-  { title: 'نتصل بك', text: 'تتواصل معك الإدارة على رقمك للإجابة عن أسئلتك وإكمال التسجيل.' },
+  { title: 'نتصل بك', text: 'تتواصل معك الإدارة على رقمك، وتتفقان على الشعبة والمواد وموعد الحصة التجريبية.' },
   { title: 'تستلم حسابك', text: 'بعد القبول تعطيك الإدارة اسم مستخدم وكلمة مرور لمتابعة طفلك.' },
 ];
 
 const FAQ = [
+  { q: 'كيف تُعطى الحصص؟', a: 'حصص مباشرة عبر الإنترنت مع معلم، في شعبة صغيرة صباحية أو مسائية. تدخل إلى الحصة من حسابك في المنصة.' },
+  { q: 'هل أستطيع اختيار مادة واحدة؟', a: 'نعم. اختر مادة أو أكثر، أو الباقة الكاملة. الأسعار الحالية في قسم الأسعار.' },
   { q: 'هل إرسال الطلب يعني أن طفلي قُبل؟', a: 'لا. الطلب يفتح التواصل مع الإدارة، والقبول يتم معها مباشرة.' },
   { q: 'لديّ أكثر من طفل في المنصة، هل أحتاج إلى أكثر من حساب؟', a: 'لا. تربط الإدارة أبناءك كلهم بحساب واحد، وتنتقل بينهم من داخله.' },
   { q: 'من يستطيع رؤية علامات طفلي؟', a: 'أنت ومعلمو طفلك والإدارة. حساب أي ولي أمر آخر لا يعرض إلا أبناءه.' },
@@ -27,14 +31,15 @@ const FAQ = [
 ];
 
 export default async function HomePage() {
-  const [d, t] = await Promise.all([getSite(), getT()]);
+  const [d, library, t] = await Promise.all([getSite(), getSiteLibrary(), getT()]);
+  const ages = d?.grades.map((g) => g.age) ?? [];
   return (
     <>
       <section className="overflow-hidden bg-sun">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-6 md:grid-cols-[1.05fr_1fr] md:pb-24 md:pt-10">
           <div>
             <h1 className="font-display text-[clamp(3rem,7.5vw,5.75rem)] font-extrabold leading-[1.08] text-ink">{t('نقطة واحدة تغيّر الحرف')}</h1>
-            <p className="mt-6 max-w-md text-xl leading-relaxed text-ink">{t('وانتباه صغير في وقته يغيّر يوم طفلك. في منصة حرف التعليمية، من عمر 4 حتى 12 سنة، نتابع التفاصيل معك.')}</p>
+            <p className="mt-6 max-w-md text-xl leading-relaxed text-ink">{ages.length ? t('وانتباه صغير في وقته يغيّر يوم طفلك. في منصة حرف التعليمية نعلّم الأطفال من عمر {0} إلى {1} سنوات، ونتابع التفاصيل معك.', Math.min(...ages), Math.max(...ages)) : t('وانتباه صغير في وقته يغيّر يوم طفلك. في منصة حرف التعليمية نتابع التفاصيل معك.')}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/join" className="site-btn site-btn-lg bg-ink text-white hover:bg-brand-800">{t('سجّل طفلك')}</Link>
               <Link href="#grades" className="site-btn site-btn-lg bg-white text-ink hover:bg-brand-50">{t('شاهد مواد عمره')}</Link>
@@ -64,11 +69,15 @@ export default async function HomePage() {
         <section id="grades" className="scroll-mt-6">
           <div className="mx-auto max-w-6xl px-5 py-20 md:py-28">
             <h2 className="site-h2">{t('ماذا يدرس طفلك هذا العام؟')}</h2>
-            <p className="mb-12 mt-4 max-w-xl text-lg text-slate-600">{t('اختر عمر طفلك لترى مستواه ومواده وعدد حصصها في الأسبوع، كما هي في الخطة الدراسية الآن.')}</p>
+            <p className="mb-12 mt-4 max-w-xl text-lg text-slate-600">{t('اختر عمر طفلك لترى صفه وشعبه ومواده وعدد حصصها في الأسبوع، كما هي في الخطة الدراسية الآن.')}</p>
             <GradeExplorer grades={d.grades} />
           </div>
         </section>
       )}
+
+      {!!d?.pricing?.plans.length && <Pricing d={d.pricing} />}
+
+      {!!library.length && <SiteLibrary items={library} />}
 
       {!!d?.news?.length && (
         <section id="news" className="scroll-mt-6">

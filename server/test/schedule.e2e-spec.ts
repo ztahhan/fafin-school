@@ -58,7 +58,7 @@ describe('Dated lessons (e2e)', () => {
     expect(await week(p2, `&studentId=${f.s3.id}`)).toHaveLength(1);
     await p1.get(`/api/schedule?from=${sun}`).expect(400);
     await p1.get(`/api/schedule?from=${sun}&studentId=${f.s3.id}`).expect(403);
-    // المعلم لا يوسّع نطاقه بمعرّف معلم أو مستوى آخر
+    // المعلم لا يوسّع نطاقه بمعرّف معلم أو صف آخر
     expect(await week(t1, `&teacherId=${f.teacher2.id}`)).toHaveLength(1);
     await client(app).get(`/api/schedule?from=${sun}`).expect(401);
   });
@@ -77,7 +77,7 @@ describe('Dated lessons (e2e)', () => {
 
   it('refuses a clash for the level or the teacher, the past, and unknown periods', async () => {
     const l = await math();
-    expect((await t1.post(`/api/schedule/${l.id}/move`, { date: sun, periodNo: 2 }).expect(409)).body.message).toContain('للمستوى حصة');
+    expect((await t1.post(`/api/schedule/${l.id}/move`, { date: sun, periodNo: 2 }).expect(409)).body.message).toContain('للصف حصة');
     const ar = (await week(t2)).find((x) => x.date === sun)!;
     expect((await t2.post(`/api/schedule/${ar.id}/move`, { date: mon, periodNo: 3 }).expect(409)).body.message).toContain('الأستاذ لديه حصة');
     await t1.post(`/api/schedule/${l.id}/move`, { date: plus(todayIso(), -1), periodNo: 1 }).expect(400);

@@ -19,7 +19,7 @@ const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.t
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
 const siteUrl = () => process.env.PUBLIC_URL || 'https://harfp.online';
 /** الأنواع التي يستطيع المستخدم إيقافها */
-export const MUTABLE_TYPES = ['LESSON', 'REMINDER', 'MESSAGE', 'ANNOUNCEMENT', 'ATTENDANCE', 'GRADES', 'HOMEWORK', 'NOTE', 'LEARNING', 'EXAM', 'REPORT', 'ACHIEVEMENT', 'CERTIFICATE', 'BILLING', 'MARKETING'];
+export const MUTABLE_TYPES = ['LESSON', 'REMINDER', 'MESSAGE', 'ANNOUNCEMENT', 'ATTENDANCE', 'GRADES', 'HOMEWORK', 'NOTE', 'LEARNING', 'EXAM', 'REPORT', 'ACHIEVEMENT', 'CERTIFICATE', 'BILLING', 'WORK', 'MARKETING'];
 
 class ForgotDto {
   @Trim() @IsString() @MaxLength(150) login: string;

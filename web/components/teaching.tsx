@@ -14,11 +14,11 @@ export interface MyTeaching {
   homeroom: { id: string; name: string; gradeLevel: { name: string } }[];
 }
 
-/** المواد والمستويات المسندة للأستاذ في السنة الحالية */
+/** المواد والصفوف المسندة للأستاذ في السنة الحالية */
 export function useMyTeaching() {
   return useApi<MyTeaching>('/my/teaching');
 }
 
 export function teachingOptions(t: MyTeaching | null): SSOption[] {
-  return (t?.sectionSubjects ?? []).map((s) => ({ id: s.id, label: `${s.subject.name} — ${sectionLabel(s.section)}` }));
+  return (t?.sectionSubjects ?? []).map((s) => ({ id: s.id, sectionId: s.section.id, subject: s.subject.name, label: `${s.subject.name} — ${sectionLabel(s.section)}` }));
 }

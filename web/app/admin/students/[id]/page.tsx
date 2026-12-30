@@ -38,7 +38,7 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
             title={s.fullName}
             subtitle={
               <span>
-                {tx('رقم الطالب {0} · {1}', s.studentNumber, s.enrollments.find((e) => e.year.isCurrent) ? `${sectionLabel(s.enrollments.find((e) => e.year.isCurrent)!.section)}` : tx('غير مسجل في مستوى'))}
+                {tx('رقم الطالب {0} · {1}', s.studentNumber, s.enrollments.find((e) => e.year.isCurrent) ? `${sectionLabel(s.enrollments.find((e) => e.year.isCurrent)!.section)}` : tx('غير مسجل في صف'))}
               </span>
             }
             actions={
@@ -49,7 +49,7 @@ export default function StudentPage({ params }: { params: Promise<{ id: string }
                       <Pencil className="h-4 w-4" /> {tx('تعديل')}
                     </Button>
                     <Button variant="secondary" onClick={() => setModal('move')} disabled={s.status !== 'ACTIVE'}>
-                      <ArrowLeftRight className="h-4 w-4" /> {tx('تسجيل / نقل مستوى')}
+                      <ArrowLeftRight className="h-4 w-4" /> {tx('تسجيل / نقل صف')}
                     </Button>
                   </>
                 )}
@@ -233,8 +233,8 @@ function MoveModal({ studentId, onClose, onDone }: { studentId: string; onClose:
     }
   };
   return (
-    <Modal open onClose={onClose} title={tx('تسجيل / نقل إلى مستوى')} size="sm" footer={<><Button onClick={save} disabled={!sectionId}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
-      <Field label={tx('المستوى في السنة الحالية')}>
+    <Modal open onClose={onClose} title={tx('تسجيل / نقل إلى صف')} size="sm" footer={<><Button onClick={save} disabled={!sectionId}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
+      <Field label={tx('الصف في السنة الحالية')}>
         <SectionSelect value={sectionId} onChange={setSectionId} />
       </Field>
     </Modal>

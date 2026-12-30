@@ -4,8 +4,9 @@ import { PhoneInput } from '@/components/phone';
 import { input, Row } from './field';
 import { PublicForm } from './public-form';
 
-export async function JoinForm({ grades, programs, grade, program, referral, campaign }: { grades: SiteGrade[]; programs: SiteProgram[]; grade?: string; program?: string; referral?: string | string[]; campaign?: string | string[] }) {
+export async function JoinForm({ grades, programs, trial, grade, program, referral, campaign }: { grades: SiteGrade[]; programs: SiteProgram[]; trial?: boolean; grade?: string; program?: string; referral?: string | string[]; campaign?: string | string[] }) {
   const t = await getT();
+  const subjects = [...new Map(grades.flatMap((g) => g.subjects).map((s) => [s.id, s])).values()], shifts = [...new Set(grades.flatMap((g) => (g.sections ?? []).map((s) => s.shift)).filter(Boolean))];
   return (
     <PublicForm path="/public/inquiries">
       {typeof referral === 'string' && <input type="hidden" name="ref" value={referral.slice(0, 20)} />}
@@ -17,13 +18,25 @@ export async function JoinForm({ grades, programs, grade, program, referral, cam
       <Row label={t('البريد الإلكتروني')} hint={t('اختياري، نرسل عليه تحديثات طلبك')}><input name="email" className={`${input} rtl:text-right`} type="email" maxLength={150} autoComplete="email" dir="ltr" /></Row>
       <Row label={t('اسم الطالب')}><input name="studentName" className={input} required maxLength={100} /></Row>
       {!!grades.length && (
-        <Row label={t('عمر الطالب ومستواه')} hint={t('اختياري')}>
+        <Row label={t('عمر الطالب وصفه')} hint={t('اختياري')}>
           <select name="gradeLevelId" className={input} defaultValue={grades.some((g) => g.id === grade) ? grade : ''}>
             <option value="">{t('لم أحدد بعد')}</option>
             {grades.map((g) => <option key={g.id} value={g.id}>{t(g.age > 10 ? '{0} سنة: {1}' : '{0} سنوات: {1}', g.age, g.name)}</option>)}
           </select>
         </Row>
       )}
+      {!!subjects.length && (
+        <fieldset>
+          <legend className="mb-2 font-medium">{t('المواد التي تهمك')} <span className="font-normal text-slate-600">({t('اختياري')})</span></legend>
+          <div className="flex flex-wrap gap-2">{subjects.map((s) => <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded-full bg-white px-4 py-2.5 font-medium has-checked:bg-brand-700 has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-ink"><input type="checkbox" name="subjectIds" value={s.id} className="sr-only" />{s.name}</label>)}</div>
+        </fieldset>
+      )}
+      {shifts.length > 1 && (
+        <Row label={t('الوقت الأنسب')} hint={t('اختياري')}>
+          <select name="shift" className={input} defaultValue=""><option value="">{t('أي وقت')}</option><option value="MORNING">{t('صباحاً')}</option><option value="EVENING">{t('مساءً')}</option></select>
+        </Row>
+      )}
+      {trial && <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-mint/40 p-4 font-medium"><input type="checkbox" name="wantsTrial" value="1" defaultChecked className="h-5 w-5 accent-brand-700" /> {t('أريد حصة تجريبية مجانية أولاً')}</label>}
       {!!programs.length && (
         <Row label={t('الدورة')} hint={t('اختياري')}>
           <select name="programId" className={input} defaultValue={programs.some((p) => p.id === program) ? program : ''}>

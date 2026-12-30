@@ -102,14 +102,14 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
                 <div className="flex justify-between"><dt className="text-slate-500">{tx('المؤهل')}</dt><dd>{t.qualification ?? '—'}</dd></div>
                 <Row label={tx('سنوات الخبرة')}>{t.experienceYears ?? '—'}</Row>
                 <Row label={tx('اللغات')}>{t.languages?.join(tx('، ')) || '—'}</Row>
-                <Row label={tx('الأعمار')}>{t.stages?.map((s) => STAGE_LABELS[s]).join(tx('، ')) || '—'}</Row>
+                <Row label={tx('الأعمار')}>{t.stages?.map((s) => STAGE_LABELS[s] ?? s).join(tx('، ')) || '—'}</Row>
                 <Row label={tx('نوع العمل')}>{t.employmentStatus ? EMPLOYMENT_LABELS[t.employmentStatus] : '—'}</Row>
                 <Row label={tx('مرجع اتفاق الأجر')}>{t.agreementRef ?? '—'}</Row>
                 <div className="flex justify-between"><dt className="text-slate-500">{tx('تاريخ التعيين')}</dt><dd>{fmtDate(t.hireDate)}</dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">{tx('الهاتف')}</dt><dd><PhoneText value={t.user.phone} /></dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">{tx('البريد')}</dt><dd dir="ltr">{t.user.email ?? '—'}</dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">{tx('الحساب')}</dt><dd>{t.archivedAt ? <Badge>{tx('مؤرشف')}</Badge> : t.user.isActive ? <Badge color="green">{tx('فعّال')}</Badge> : <Badge color="red">{tx('موقوف')}</Badge>}</dd></div>
-                <div className="flex justify-between"><dt className="text-slate-500">{tx('مشرف مستوى')}</dt><dd>{t.homeroomSections.map((s) => `${sectionLabel(s)} (${s.year.name})`).join(tx('، ')) || '—'}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">{tx('مشرف صف')}</dt><dd>{t.homeroomSections.map((s) => `${sectionLabel(s)} (${s.year.name})`).join(tx('، ')) || '—'}</dd></div>
               </dl>
               <div className="mt-4 border-t border-slate-100 pt-3">
                 <div className="mb-2 flex items-center justify-between">
@@ -124,7 +124,7 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
                   {(subjects.data ?? []).map((s) => (
                     <Badge key={s.id} color="green">{s.name}</Badge>
                   ))}
-                  {subjects.data && !subjects.data.length && <span className="text-xs text-amber-700">{tx('لا مواد مرتبطة — لا يمكن إسناده لأي مستوى')}</span>}
+                  {subjects.data && !subjects.data.length && <span className="text-xs text-amber-700">{tx('لا مواد مرتبطة — لا يمكن إسناده لأي صف')}</span>}
                 </div>
               </div>
             </Card>
@@ -151,7 +151,7 @@ export default function TeacherPage({ params }: { params: Promise<{ id: string }
                 <thead>
                   <tr>
                     <Th>{tx('المادة')}</Th>
-                    <Th>{tx('المستوى')}</Th>
+                    <Th>{tx('الصف')}</Th>
                     <Th>{tx('السنة')}</Th>
                   </tr>
                 </thead>

@@ -1,4 +1,4 @@
-import { Controller, Get, Injectable, Module, Query } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Injectable, Module, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -7,12 +7,49 @@ import { CurrentUser, RequirePermissions, Roles } from '../../common/decorators'
 import type { AuthUser } from '../../common/auth-user';
 import { FinanceModule } from '../finance/finance.module';
 import { FinanceService } from '../finance/finance.service';
+import { ExpensesService } from '../finance/expenses.service';
 import { ScheduleService } from '../schedule/schedule.service';
-import { paginate, today as schoolToday } from '../../common/utils';
+import { attended, paginate, toDateOnly, today as schoolToday } from '../../common/utils';
 
 @Injectable()
 export class DashboardService {
-  constructor(private prisma: PrismaService, private scope: ScopeService, private schedule: ScheduleService, private finance: FinanceService) {}
+  constructor(private prisma: PrismaService, private scope: ScopeService, private schedule: ScheduleService, private finance: FinanceService, private expenses: ExpensesService) {}
+
+  /** مؤشرات المدة المختارة. ما لا يملك المستخدم صلاحيته يعود null، لا صفراً */
+  async kpis(user: AuthUser, q: { from?: string; to?: string }) {
+    const t = schoolToday(), to = q.to ? toDateOnly(q.to) : t, from = q.from ? toDateOnly(q.from) : new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1));
+    if (to < from || +to - +from > 400 * 86_400_000) throw new BadRequestException('اختر مدة صحيحة لا تزيد على سنة');
+    const has = (p: string) => user.permissions.includes(p), end = new Date(+to + 86_400_000), date = { gte: from, lte: to };
+    const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true }, select: { id: true } });
+    const [students, active, fresh, parents, teachers, stages, grades, sections, lessons, cancelled, marks, review, subs, due, net, unpaid] = await Promise.all([
+      this.prisma.student.count({ where: { status: { not: 'ARCHIVED' } } }),
+      this.prisma.student.count({ where: { status: 'ACTIVE' } }),
+      this.prisma.student.count({ where: { createdAt: { gte: from, lt: end } } }),
+      this.prisma.guardian.count({ where: { user: { isActive: true } } }),
+      this.prisma.teacher.count({ where: { archivedAt: null, user: { isActive: true } } }),
+      this.prisma.ageStage.count({ where: { levels: { some: { isOpen: true, isActive: true } } } }),
+      this.prisma.gradeLevel.count({ where: { learningLevel: { isOpen: true, isActive: true } } }),
+      this.prisma.section.count({ where: { yearId: year?.id ?? '', isActive: true, name: { not: '' }, gradeLevel: { learningLevel: { isOpen: true, isActive: true } } } }),
+      this.prisma.scheduledLesson.count({ where: { date, status: 'SCHEDULED' } }),
+      this.prisma.scheduledLesson.count({ where: { date, status: 'CANCELLED' } }),
+      has('attendance.view') ? this.prisma.attendanceRecord.groupBy({ by: ['status'], where: { session: { date } }, _count: true }) : null,
+      has('homework.view') ? this.prisma.homeworkSubmission.count({ where: { status: { in: ['SUBMITTED', 'REVIEWING'] } } }) : null,
+      has('finance.view') ? this.prisma.subscription.count({ where: { status: 'ACTIVE', startsOn: { lte: t }, endsOn: { gte: t } } }) : null,
+      has('finance.view') ? this.prisma.invoice.findMany({ where: { status: 'OPEN' }, select: { totalMinor: true, paidMinor: true, dueOn: true } }) : null,
+      has('finance.view') ? this.expenses.net(from, to) : null,
+      has('payroll.manage') ? this.prisma.payrollItem.findMany({ where: { run: { status: 'APPROVED' } }, include: { adjustments: true, payments: true } }) : null,
+    ]);
+    const of = (f: (s: (typeof marks & object)[number]['status']) => boolean) => marks!.filter((m) => f(m.status)).reduce((a, m) => a + m._count, 0), total = marks && of((s) => s !== 'REVIEW');
+    return {
+      from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10),
+      people: { students, active, fresh, parents, teachers, stages, grades, sections },
+      lessons: { planned: lessons, cancelled },
+      attendance: marks && { attended: of(attended), absent: of((s) => s === 'ABSENT'), late: of((s) => s === 'LATE'), rate: total ? Math.round((of(attended) / total) * 100) : null },
+      homeworkToReview: review,
+      finance: net && { currency: (await this.prisma.financeSettings.findUnique({ where: { id: 1 } }))?.currency ?? 'USD', activeSubscriptions: subs, dueInvoices: due!.length, overdueInvoices: due!.filter((i) => i.dueOn < t).length, dueMinor: due!.reduce((a, i) => a + i.totalMinor - i.paidMinor, 0), revenueMinor: net.collectedMinor - net.refundedMinor, expensesMinor: net.expensesMinor + net.payrollMinor + net.campaignsMinor, netMinor: net.netMinor, pendingPayroll: net.pendingPayroll },
+      teacherDueMinor: unpaid && unpaid.reduce((a, i) => a + i.baseMinor + i.adjustments.reduce((b, x) => b + x.amountMinor, 0) - i.payments.reduce((b, x) => b + x.amountMinor, 0), 0),
+    };
+  }
 
   /** ما ينتظر الإدارة، وأرقام المالية لمن يملك صلاحيتها فقط */
   private async work(user: AuthUser) {
@@ -59,7 +96,7 @@ export class DashboardService {
     const sees = (p: string) => user.permissions.includes(p);
     const pendingCount = await this.prisma.assessment.count({ where: { status: 'SUBMITTED' } });
     const unenrolled = year ? await this.prisma.student.count({ where: { status: 'ACTIVE', enrollments: { none: { yearId: year.id } } } }) : 0;
-    // إجماليات التوزيع: المواد، المواد المقررة على المستويات بلا معلم، المعلمون بلا مواد
+    // إجماليات التوزيع: المواد، المواد المقررة على الصفوف بلا معلم، المعلمون بلا مواد
     const [subjects, sectionSubjects, uncovered, teachersWithoutSubjects, linkedSubjects] = await Promise.all([
       this.prisma.subject.count({ where: { isActive: true } }),
       year ? this.prisma.sectionSubject.count({ where: { section: { yearId: year.id } } }) : 0,
@@ -135,7 +172,7 @@ export class DashboardService {
         };
       }),
     );
-    const announcements = await this.prisma.announcement.count({ where: { audience: { in: ['ALL', 'PARENTS'] }, createdAt: { gte: new Date(Date.now() - 14 * 86400000) } } });
+    const announcements = await this.prisma.announcement.count({ where: { AND: [await this.scope.announcementWhere(user), { createdAt: { gte: new Date(Date.now() - 14 * 86400000) } }] } });
     return { year, children: result, recentAnnouncements: announcements };
   }
 
@@ -177,6 +214,8 @@ export class DashboardController {
 
   @Get('dashboard/admin') @Roles('ADMIN') @RequirePermissions('dashboard.view')
   admin(@CurrentUser() u: AuthUser) { return this.s.admin(u); }
+  @Get('dashboard/kpis') @Roles('ADMIN') @RequirePermissions('dashboard.view')
+  kpis(@CurrentUser() u: AuthUser, @Query('from') from?: string, @Query('to') to?: string) { return this.s.kpis(u, { from, to }); }
   @Get('dashboard/teacher') @Roles('TEACHER') @RequirePermissions('dashboard.view')
   teacher(@CurrentUser() u: AuthUser) { return this.s.teacher(u); }
   @Get('dashboard/parent') @Roles('PARENT') @RequirePermissions('dashboard.view')

@@ -2,7 +2,7 @@ import { Body, ConflictException, Controller, Delete, Get, HttpCode, Injectable,
 import { ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsIn, IsInt, IsNotEmpty, Max, Min, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsIn, IsInt, IsNotEmpty, Max, Min, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
 import { ScopeService } from '../../core/scope.service';
@@ -13,7 +13,8 @@ import { paginate, toDateOnly } from '../../common/utils';
 import { InvitationsService } from '../users/invitations.service';
 import { UsersService } from '../users/users.service';
 
-const STAGES = ['FOUNDATION', 'DEVELOPMENT', 'MASTERY'];
+/** رمز المرحلة: أي مرحلة تضيفها الإدارة */
+const STAGE_CODE = /^[A-Z][A-Z0-9_]{1,30}$/;
 const EMPLOYMENT = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TRIAL'];
 // ------------------------------------------------------------- DTOs
 class TeacherDto {
@@ -34,7 +35,7 @@ class TeacherDto {
   @IsOptional() @IsInt() @Min(0) @Max(60) experienceYears?: number;
   @IsOptional() @IsIn(EMPLOYMENT) employmentStatus?: string;
   @IsOptional() @IsString() @MaxLength(60) agreementRef?: string;
-  @IsOptional() @IsArray() @IsIn(STAGES, { each: true }) stages?: string[];
+  @IsOptional() @IsArray() @Matches(STAGE_CODE, { each: true }) stages?: string[];
 }
 class UpdateTeacherDto {
   @IsOptional() @IsString() @MaxLength(150) fullName?: string;
@@ -48,7 +49,7 @@ class UpdateTeacherDto {
   @IsOptional() @IsInt() @Min(0) @Max(60) experienceYears?: number;
   @IsOptional() @IsIn(EMPLOYMENT) employmentStatus?: string;
   @IsOptional() @IsString() @MaxLength(60) agreementRef?: string;
-  @IsOptional() @IsArray() @IsIn(STAGES, { each: true }) stages?: string[];
+  @IsOptional() @IsArray() @Matches(STAGE_CODE, { each: true }) stages?: string[];
 }
 class ChildLink {
   @IsUUID() studentId: string;
@@ -58,7 +59,7 @@ class ChildLink {
   @IsOptional() @IsBoolean() authorized?: boolean;
   @IsOptional() @IsString() @MaxLength(300) authNote?: string;
 }
-class GuardianDto {
+export class GuardianDto {
   @IsString() @IsNotEmpty({ message: 'اسم ولي الأمر مطلوب' }) @MaxLength(150) fullName: string;
   @IsOptional() @IsString() @MaxLength(40) username?: string;
   @IsOptional() @IsString() @MaxLength(200) password?: string;
@@ -183,7 +184,7 @@ export class PeopleService {
     return { message: archive ? 'تمت أرشفة الأستاذ وإيقاف حسابه مع الاحتفاظ بكل بياناته' : 'تمت استعادة الأستاذ وتفعيل حسابه' };
   }
 
-  /** المواد والمستويات المسندة للأستاذ الحالي */
+  /** المواد والصفوف المسندة للأستاذ الحالي */
   async myTeaching(user: AuthUser) {
     const yearId = await this.scope.resolveYearId();
     const ss = await this.prisma.sectionSubject.findMany({
@@ -230,7 +231,11 @@ export class PeopleService {
   }
 
   async createGuardian(actor: AuthUser, dto: GuardianDto) {
-    const r = await this.prisma.$transaction(async (tx) => {
+    const r = await this.prisma.$transaction((tx) => this.createGuardianIn(tx, actor, dto));
+    return { ...r, invitation: dto.invite ? await this.invitations.send(actor, r.user.id) : null };
+  }
+
+  async createGuardianIn(tx: Prisma.TransactionClient, actor: AuthUser, dto: GuardianDto) {
       const { user, tempPassword } = await this.users.createAccount(tx, { ...dto, role: 'PARENT' });
       const g = await tx.guardian.create({
         data: {
@@ -246,8 +251,6 @@ export class PeopleService {
       });
       await this.audit.log({ userId: actor.id, action: 'GUARDIAN_CREATED', entity: 'Guardian', entityId: g.id, details: { fullName: dto.fullName, username: user.username, children: dto.children } }, tx);
       return { guardian: g, user, credentials: { username: user.username, tempPassword } };
-    });
-    return { ...r, invitation: dto.invite ? await this.invitations.send(actor, r.user.id) : null };
   }
 
   async updateGuardian(actor: AuthUser, id: string, dto: UpdateGuardianDto) {
@@ -279,7 +282,7 @@ export class PeopleService {
     return { message: 'تم فك ارتباط الطالب بولي الأمر' };
   }
 
-  /** أبناء ولي الأمر الحالي مع مستوياتهم */
+  /** أبناء ولي الأمر الحالي مع صفوفهم */
   async myChildren(user: AuthUser) {
     const yearId = await this.scope.resolveYearId().catch(() => undefined);
     const rows = await this.prisma.studentGuardian.findMany({
@@ -335,5 +338,5 @@ export class PeopleController {
   myChildren(@CurrentUser() u: AuthUser) { return this.s.myChildren(u); }
 }
 
-@Module({ controllers: [PeopleController], providers: [PeopleService] })
+@Module({ controllers: [PeopleController], providers: [PeopleService], exports: [PeopleService] })
 export class PeopleModule {}

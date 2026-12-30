@@ -15,6 +15,8 @@ import { ExamsModule } from './modules/exams/exams.module';
 import { AccountModule } from './modules/account/account.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { JobsModule } from './modules/jobs/jobs.module';
+import { MeetingsModule } from './modules/meetings/meetings.module';
+import { LibraryModule } from './modules/library/library.module';
 import { ZoomModule } from './modules/zoom/zoom.module';
 import { FinanceModule } from './modules/finance/finance.module';
 import { CenterModule } from './modules/center/center.module';
@@ -61,6 +63,8 @@ import { HealthController } from './health.controller';
     FinanceModule,
     ExamsModule,
     CertificatesModule,
+    MeetingsModule,
+    LibraryModule,
     ZoomModule,
     AccountModule,
     AppClientModule,

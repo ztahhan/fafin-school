@@ -1,4 +1,5 @@
 import { Injectable, Logger, Module, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotifyService } from '../../core/notify.service';
 import { groupName } from '../../core/levels';
@@ -14,6 +15,11 @@ import { AppClientModule } from '../app-client/app-client.module';
 import { PlayService } from '../app-client/play.service';
 import { scheduleSettings } from '../schedule/settings';
 import { ZoomService } from '../zoom/zoom.module';
+import { MeetingsService } from '../meetings/meetings.service';
+import { CommunicationModule, CommunicationService } from '../communication/communication.module';
+import { HomeworkModule, HomeworkService } from '../homework/homework.module';
+import { LibraryModule, LibraryService } from '../library/library.module';
+import { ContractsService } from '../finance/contracts.service';
 
 const EVERY = 5 * 60_000, HOUR = 3600_000;
 const MIN = 60_000;
@@ -28,7 +34,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   private logger = new Logger('Jobs');
   private timer?: NodeJS.Timeout;
   private hourly = 0;
-  constructor(private prisma: PrismaService, private notify: NotifyService, private finance: FinanceService, private certificates: CertificatesService, private schedule: ScheduleService, private play: PlayService, private zoom: ZoomService, private replacements: ReplacementService, private credits: CreditsService, private achievements: AchievementsService) {}
+  constructor(private prisma: PrismaService, private notify: NotifyService, private finance: FinanceService, private certificates: CertificatesService, private schedule: ScheduleService, private play: PlayService, private zoom: ZoomService, private replacements: ReplacementService, private credits: CreditsService, private achievements: AchievementsService, private meetings: MeetingsService, private news: CommunicationService, private homework: HomeworkService, private library: LibraryService, private contracts: ContractsService) {}
 
   onModuleInit() {
     if (process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID) return;
@@ -43,11 +49,17 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   async tick() {
     await this.safe('reminders', () => this.lessonReminders());
     await this.safe('zoom', () => this.zoom.maintain());
+    await this.safe('announcements', () => this.news.publishDue());
+    await this.safe('attendance', () => this.meetings.collect());
     await this.safe('replacements', async () => { await this.replacements.expire(); await this.replacements.coverLeaves(); });
     if (Date.now() - this.hourly < HOUR) return;
     this.hourly = Date.now();
     await this.safe('play', () => this.play.sync());
     await this.safe('subscriptions', () => this.finance.remindExpiring());
+    await this.safe('invoices', () => this.finance.remindInvoices());
+    await this.safe('contracts', () => this.contracts.remindExpiring());
+    await this.safe('homework', () => this.homework.remindDue());
+    await this.safe('library', () => this.library.syncDue());
     await this.safe('certificates', () => this.certificates.autoIssue());
     await this.safe('credits', () => this.credits.closeEnded());
     await this.safe('achievements', () => this.achievements.evaluateAll());
@@ -88,6 +100,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     await this.prisma.pushDevice.deleteMany({ where: { seenAt: { lt: ago(90) } } });
     // أسماء الداخلين إلى زوم تساعد في تسجيل الحضور فقط
     await this.prisma.zoomParticipant.deleteMany({ where: { joinedAt: { lt: ago(30) } } });
+    await this.prisma.lessonMeeting.updateMany({ where: { endsAt: { lt: ago(30) }, attendance: { not: Prisma.DbNull } }, data: { attendance: [] } });
     await this.prisma.zoomEvent.deleteMany({ where: { createdAt: { lt: ago(30) } } });
     const n = Number(process.env.NOTIFICATION_RETENTION_DAYS), m = Number(process.env.MESSAGE_RETENTION_DAYS);
     if (n >= 30) await this.prisma.notification.deleteMany({ where: { readAt: { not: null }, createdAt: { lt: ago(n) } } });
@@ -96,5 +109,5 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   }
 }
 
-@Module({ imports: [CertificatesModule, AppClientModule, RewardsModule], providers: [JobsService], exports: [JobsService] })
+@Module({ imports: [CommunicationModule, HomeworkModule, LibraryModule, CertificatesModule, AppClientModule, RewardsModule], providers: [JobsService], exports: [JobsService] })
 export class JobsModule {}

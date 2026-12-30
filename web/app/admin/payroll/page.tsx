@@ -13,7 +13,7 @@ import { MODELS, monthName, PayItem, PayrollDetails } from '@/components/payroll
 import { Badge, Button, Card, DataState, Field, Input, Modal, PageHeader, Select, Table, Tabs, Td, Textarea, Th } from '@/components/ui';
 
 interface Run { id: string; year: number; month: number; status: 'DRAFT' | 'APPROVED'; currency: string; approvedAt: string | null; teachers: number; totalMinor: number; paidMinor: number }
-interface Agreement { id: string; model: string; rateMinor: number; percent: number | null; note: string | null; effectiveFrom: string; endsOn: string | null }
+interface Agreement { id: string; model: string; rateMinor: number; monthlyMinor?: number | null; percent: number | null; note: string | null; effectiveFrom: string; endsOn: string | null }
 type FullRun = Omit<Run, 'teachers' | 'totalMinor' | 'paidMinor'> & { items: PayItem[] };
 
 export default function PayrollPage() {
@@ -149,7 +149,7 @@ function Agreements() {
   const [add, setAdd] = useState<{ id: string; fullName: string } | null>(null);
   const cur = s.data?.currency ?? '';
   const t = isoDate();
-  const text = (a: Agreement) => (a.model === 'REVENUE_PERCENT' ? `${MODELS[a.model]}: ${a.percent}%` : a.model === 'CUSTOM' ? `${MODELS[a.model]}: ${a.note}` : `${MODELS[a.model]}: ${fmtMoney(a.rateMinor, cur)}`);
+  const text = (a: Agreement) => (a.model === 'REVENUE_PERCENT' ? `${MODELS[a.model]}: ${a.percent}%` : a.model === 'CUSTOM' ? `${MODELS[a.model]}: ${a.note}` : `${MODELS[a.model]}: ${fmtMoney(a.rateMinor, cur)}${a.monthlyMinor ? ` + ${tx('راتب ثابت')} ${fmtMoney(a.monthlyMinor, cur)}` : ''}`);
   const end = async (a: Agreement) => { if (!(await fb.confirm({ title: tx('إنهاء الاتفاق'), message: tx('ينتهي الاتفاق اليوم، وتبقى أيامه السابقة محسوبة.') }))) return; try { await api.post(`/payroll/agreements/${a.id}/end`, { endsOn: t }); q.reload(); } catch (e) { fb.error(e); } };
   return (
     <Card padded={false} title={tx('اتفاقات الأجر')}>
@@ -180,13 +180,13 @@ function Agreements() {
 
 function AgreementForm({ t, currency, onClose, onSaved }: { t: { id: string; fullName: string }; currency: string; onClose: () => void; onSaved: () => void }) {
   const fb = useFeedback();
-  const [f, setF] = useState({ model: 'PER_LESSON', rate: '', percent: '', note: '', effectiveFrom: isoDate() });
+  const [f, setF] = useState({ model: 'PER_LESSON', rate: '', monthly: '', percent: '', note: '', effectiveFrom: isoDate() });
   const [busy, setBusy] = useState(false);
   const save = async () => {
     const rateMinor = toMinor(f.rate);
     setBusy(true);
     try {
-      await api.post('/payroll/agreements', { teacherId: t.id, model: f.model, effectiveFrom: f.effectiveFrom, note: f.note, ...(f.model === 'REVENUE_PERCENT' ? { percent: Number(f.percent) } : f.model === 'CUSTOM' ? {} : { rateMinor: rateMinor ?? 0 }) });
+      await api.post('/payroll/agreements', { teacherId: t.id, model: f.model, effectiveFrom: f.effectiveFrom, note: f.note, ...(f.model === 'REVENUE_PERCENT' ? { percent: Number(f.percent) } : f.model === 'CUSTOM' ? {} : { rateMinor: rateMinor ?? 0, ...(f.monthly && ['PER_LESSON', 'PER_HOUR'].includes(f.model) ? { monthlyMinor: toMinor(f.monthly) ?? 0 } : {}) }) });
       fb.success(tx('تم الحفظ')); onSaved();
     } catch (e) { fb.error(e); } finally { setBusy(false); }
   };
@@ -195,6 +195,7 @@ function AgreementForm({ t, currency, onClose, onSaved }: { t: { id: string; ful
       <div className="space-y-4">
         <Field label={tx('طريقة الأجر')} required><Select value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} options={Object.entries(MODELS).map(([value, label]) => ({ value, label }))} /></Field>
         {f.model === 'REVENUE_PERCENT' ? <Field label={tx('النسبة (٪)')} required hint={tx('من المبلغ المحصّل فعلاً من اشتراكات طلاب حصصه')}><Input type="number" min={1} max={100} value={f.percent} onChange={(e) => setF({ ...f, percent: e.target.value })} /></Field> : f.model !== 'CUSTOM' && <Field label={tx('المبلغ')} required><MoneyInput currency={currency} value={f.rate} onChange={(rate) => setF({ ...f, rate })} /></Field>}
+        {['PER_LESSON', 'PER_HOUR'].includes(f.model) && <Field label={tx('راتب شهري ثابت معه')} hint={tx('للاتفاق المختلط فقط')}><MoneyInput currency={currency} value={f.monthly} onChange={(monthly) => setF({ ...f, monthly })} /></Field>}
         <Field label={f.model === 'CUSTOM' ? tx('نص الاتفاق') : tx('ملاحظة')} required={f.model === 'CUSTOM'}><Textarea value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
         <Field label={tx('يبدأ من')} required hint={tx('ينتهي الاتفاق السابق في اليوم الذي قبله')}><Input type="date" value={f.effectiveFrom} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value })} /></Field>
       </div>

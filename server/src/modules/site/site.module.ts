@@ -4,7 +4,7 @@ import { Throttle } from '@nestjs/throttler';
 import { InquiryStatus } from '@prisma/client';
 import type { Request } from 'express';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
 import { NotifyService } from '../../core/notify.service';
@@ -13,6 +13,7 @@ import { CurrentUser, Public, RequirePermissions } from '../../common/decorators
 import type { AuthUser } from '../../common/auth-user';
 import { IsPhone } from '../../common/phone';
 import { MarketingService } from '../finance/marketing.service';
+import { PricingService } from '../finance/pricing.service';
 import { customMail, RequestInfo, RequestKind, stageMail } from './request-messages';
 
 const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
@@ -24,6 +25,10 @@ class CreateInquiryDto {
   @Trim() @IsString() @IsNotEmpty({ message: 'اكتب اسم الطالب' }) @MaxLength(100) studentName: string;
   @IsOptional() @IsUUID() gradeLevelId?: string;
   @IsOptional() @IsUUID() programId?: string;
+  @IsOptional() @IsInt() @Min(3) @Max(18) childAge?: number;
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsUUID('all', { each: true }) subjectIds?: string[];
+  @IsOptional() @IsIn(['MORNING', 'EVENING']) shift?: string;
+  @IsOptional() @IsBoolean() wantsTrial?: boolean;
   @IsOptional() @Trim() @IsString() @MaxLength(1000) message?: string;
   /** من رابط الإحالة أو الحملة */
   @IsOptional() @IsString() @MaxLength(20) ref?: string;
@@ -86,7 +91,7 @@ const PROGRAM_ORDER = [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as cons
 /** الموقع التعريفي: بيانات عامة للزوار، وطلبات التسجيل والدورات التي تديرها الإدارة */
 @Injectable()
 export class SiteService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private notify: NotifyService, private mail: MailService, private marketing: MarketingService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private notify: NotifyService, private mail: MailService, private marketing: MarketingService, private pricing: PricingService) {}
 
   private async deliver(kind: RequestKind, r: RequestRow, stage: InquiryStatus | null, m: ReturnType<typeof stageMail>) {
     if (!r.email) return 'NONE' as const;
@@ -125,24 +130,30 @@ export class SiteService {
     return { email };
   }
 
-  /** بيانات عامة فقط: لا أسماء طلاب أو معلمين ولا أعداد */
+  /** بيانات عامة فقط: لا أسماء طلاب أو معلمين ولا أعداد. الصفوف المفتوحة للتسجيل والأسعار والعروض السارية */
   async publicSite() {
-    const [s, grades, programs, news] = await Promise.all([
-      this.prisma.schoolSettings.findUnique({ where: { id: 1 }, select: { schoolName: true, address: true, phone: true, email: true, whatsapp: true, supportEmail: true, facebookUrl: true, instagramUrl: true } }),
+    const [s, grades, programs, news, pricing] = await Promise.all([
+      this.prisma.schoolSettings.findUnique({ where: { id: 1 }, select: { schoolName: true, address: true, phone: true, email: true, whatsapp: true, supportEmail: true, facebookUrl: true, instagramUrl: true, youtubeUrl: true, tiktokUrl: true, slogan: true } }),
       this.prisma.gradeLevel.findMany({
-        where: { learningLevel: { isActive: true } },
+        where: { learningLevel: { isActive: true, isOpen: true } },
         orderBy: { number: 'asc' },
         select: {
           id: true, number: true, name: true, learningLevel: { select: { age: true, stage: { select: { name: true, minAge: true, maxAge: true } } } },
-          subjects: { where: { subject: { isActive: true } }, orderBy: { weeklyPeriods: 'desc' }, select: { weeklyPeriods: true, subject: { select: { name: true } } } },
+          subjects: { where: { subject: { isActive: true } }, orderBy: { weeklyPeriods: 'desc' }, select: { weeklyPeriods: true, minutes: true, subject: { select: { id: true, name: true } } } },
+          sections: { where: { isActive: true, name: { not: '' }, year: { isCurrent: true } }, orderBy: [{ startTime: 'asc' }, { name: 'asc' }], select: { name: true, shift: true, startTime: true, capacity: true, _count: { select: { enrollments: { where: { student: { status: 'ACTIVE' } } } } } } },
         },
       }),
       this.prisma.program.findMany({ where: { isPublished: true, isNews: false }, orderBy: PROGRAM_ORDER, select: { id: true, title: true, summary: true, audience: true, schedule: true } }),
       this.prisma.program.findMany({ where: { isPublished: true, isNews: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }], take: 6, select: { id: true, title: true, summary: true, audience: true, schedule: true } }),
+      this.pricing.site(),
     ]);
     return {
-      school: s ?? { schoolName: 'منصة حرف التعليمية', address: null, phone: null, email: null, whatsapp: null, supportEmail: null, facebookUrl: null, instagramUrl: null },
-      grades: grades.map(({ learningLevel: l, ...g }) => ({ ...g, age: l!.age, stage: l!.stage, subjects: g.subjects.map((x) => ({ name: x.subject.name, weeklyPeriods: x.weeklyPeriods })) })),
+      school: s ?? { schoolName: 'منصة حرف التعليمية', address: null, phone: null, email: null, whatsapp: null, supportEmail: null, facebookUrl: null, instagramUrl: null, youtubeUrl: null, tiktokUrl: null, slogan: null },
+      grades: grades.map(({ learningLevel: l, ...g }) => ({
+        ...g, age: l!.age, stage: l!.stage, subjects: g.subjects.map((x) => ({ id: x.subject.id, name: x.subject.name, weeklyPeriods: x.weeklyPeriods, minutes: x.minutes })),
+        sections: g.sections.map((x) => ({ name: x.name, shift: x.shift, startTime: x.startTime, full: x._count.enrollments >= x.capacity })),
+      })),
+      pricing,
       programs,
       news,
     };
@@ -158,7 +169,7 @@ export class SiteService {
       where: { phone: data.phone, studentName: data.studentName, programId: data.programId ?? null, status: 'NEW', createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } },
     });
     if (same) return done;
-    if (data.gradeLevelId && !(await this.prisma.gradeLevel.count({ where: { id: data.gradeLevelId } }))) throw new NotFoundException('المستوى المختار غير موجود');
+    if (data.gradeLevelId && !(await this.prisma.gradeLevel.count({ where: { id: data.gradeLevelId } }))) throw new NotFoundException('الصف المختار غير موجود');
     if (data.programId && !(await this.prisma.program.count({ where: { id: data.programId, isPublished: true, isNews: false } }))) throw new NotFoundException('الدورة المختارة لم تعد متاحة');
     const r = await this.prisma.inquiry.create({ data });
     await this.notify.notify(await this.notify.adminUserIds('students.manage'), {

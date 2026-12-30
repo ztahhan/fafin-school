@@ -5,7 +5,7 @@ import request from 'supertest';
 import { client, createApp, createFixtures, Fixtures, login, todayIso } from './helpers';
 import { resetDb } from './reset-db';
 
-/** المناهج، مستوى الطالب المستقل لكل مادة، وأكاديمية القرآن وخصوصية تسجيلات الأطفال */
+/** المناهج، صف الطالب المستقل لكل مادة، وأكاديمية القرآن وخصوصية تسجيلات الأطفال */
 describe('Curriculum and Quran academy (e2e)', () => {
   let app: NestExpressApplication;
   const prisma = new PrismaClient();

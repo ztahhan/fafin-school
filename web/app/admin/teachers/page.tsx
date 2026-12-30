@@ -25,7 +25,7 @@ export default function TeachersPage() {
     <div>
       <PageHeader
         title={tx('إدارة الأساتذة')}
-        subtitle={tx('أضف المعلم أولاً، ثم وزّع عليه المواد والمستويات من زر «توزيع المهام»')}
+        subtitle={tx('أضف المعلم أولاً، ثم وزّع عليه المواد والصفوف من زر «توزيع المهام»')}
         actions={
           can('teachers.manage') && (
             <Button onClick={() => setCreating(true)}>

@@ -3,37 +3,25 @@ import { tx, tr } from '@/lib/i18n';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Bell, CheckCheck, Megaphone, Paperclip, Pin, Plus, Send, Trash2, X } from 'lucide-react';
+import { Bell, Camera, CheckCheck, Paperclip, Pencil, Pin, Plus, Send, Trash2, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { AUDIENCE_LABELS, fileSize, fmtDateTime, ROLE_LABELS } from '@/lib/format';
+import { Announcement, ANNOUNCEMENT_STATES, AnnouncementForm, PRIORITIES } from './announcement-form';
 import { useFeedback } from './feedback';
+import { FilePreview } from './payments';
 import { refreshCounts } from './shell';
 import { AttachmentLinks } from './student';
 import { sectionLabel, useSections } from './pickers';
 import { Badge, Button, Card, Checkbox, DataState, Empty, Field, Input, Loading, Modal, PageHeader, SearchInput, Select, Textarea, cn } from './ui';
 
 // ====================================================================== الإعلانات
-interface Announcement {
-  id: string;
-  title: string;
-  body: string;
-  audience: string;
-  audienceLabel: string;
-  pinned: boolean;
-  createdAt: string;
-  authorId: string | null;
-  author: { fullName: string; role: string } | null;
-  section: { name: string; gradeLevel: { name: string } } | null;
-  gradeLevel: { name: string } | null;
-}
-
 export function AnnouncementsView() {
   const { me, can } = useSession();
   const fb = useFeedback();
   const q = useApi<Announcement[]>('/announcements');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<Announcement | 'new' | null>(null);
 
   const remove = async (a: Announcement) => {
     if (!(await fb.confirm({ title: tx('حذف الإعلان'), message: tx('هل تريد حذف الإعلان "{0}"؟', a.title), danger: true, confirmText: tx('حذف') }))) return;
@@ -62,7 +50,7 @@ export function AnnouncementsView() {
         subtitle={tx('إعلانات الإدارة الموجهة إليك')}
         actions={
           can('announcements.manage') && (
-            <Button onClick={() => setOpen(true)}>
+            <Button onClick={() => setOpen('new')}>
               <Plus className="h-4 w-4" /> {tx('إعلان جديد')}
             </Button>
           )
@@ -72,17 +60,20 @@ export function AnnouncementsView() {
         {(items) => (
           <div className="space-y-3">
             {items.map((a) => (
-              <article key={a.id} className={cn('rounded-xl border bg-white p-5 shadow-sm', a.pinned ? 'border-amber-300' : 'border-slate-200')}>
+              <article key={a.id} className={cn('rounded-xl border bg-white p-5 shadow-sm', a.priority === 'URGENT' ? 'border-red-300' : a.pinned || a.priority === 'IMPORTANT' ? 'border-amber-300' : 'border-slate-200', a.state !== 'LIVE' && 'opacity-75')}>
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   {a.pinned && <Pin className="h-4 w-4 text-amber-500" />}
                   <h3 className="text-lg font-semibold text-slate-800">{a.title}</h3>
                   <Badge color="brand">{a.audience === 'SECTION' && a.section ? sectionLabel(a.section) : a.audience === 'GRADE' && a.gradeLevel ? a.gradeLevel.name : AUDIENCE_LABELS[a.audience]}</Badge>
+                  {a.priority !== 'NORMAL' && <Badge color={a.priority === 'URGENT' ? 'red' : 'amber'}>{PRIORITIES[a.priority]}</Badge>}
+                  {a.state !== 'LIVE' && <Badge color="gray">{ANNOUNCEMENT_STATES[a.state]}{a.state === 'SCHEDULED' && a.startsAt ? ` · ${fmtDateTime(a.startsAt)}` : ''}</Badge>}
                   <span className="ms-auto flex items-center gap-1">
                     {me.role === 'ADMIN' && (
                       <Button variant="ghost" size="sm" onClick={() => pin(a)}>
                         <Pin className="h-3.5 w-3.5" /> {a.pinned ? tx('إلغاء التثبيت') : tx('تثبيت')}
                       </Button>
                     )}
+                    {(me.role === 'ADMIN' || a.authorId === me.id) && can('announcements.manage') && <Button variant="ghost" size="sm" aria-label={tx('تعديل الإعلان')} onClick={() => setOpen(a)}><Pencil className="h-3.5 w-3.5" /></Button>}
                     {(me.role === 'ADMIN' || a.authorId === me.id) && can('announcements.manage') && (
                       <Button variant="ghost" size="sm" onClick={() => remove(a)} className="text-red-600">
                         <Trash2 className="h-3.5 w-3.5" />
@@ -91,6 +82,7 @@ export function AnnouncementsView() {
                   </span>
                 </div>
                 <p className="whitespace-pre-line text-sm leading-7 text-slate-700">{a.body}</p>
+                {!!a.attachments.length && <div className="mt-3 flex flex-wrap items-start gap-3">{a.attachments.map((x) => <FilePreview key={x.id} file={x} />)}</div>}
                 <div className="mt-3 text-xs text-slate-400">
                   {a.author?.fullName} · {fmtDateTime(a.createdAt)}
                 </div>
@@ -99,71 +91,8 @@ export function AnnouncementsView() {
           </div>
         )}
       </DataState>
-      {open && <AnnouncementForm onClose={() => setOpen(false)} onSaved={q.reload} />}
+      {open && <AnnouncementForm initial={open === 'new' ? undefined : open} onClose={() => setOpen(null)} onSaved={q.reload} />}
     </div>
-  );
-}
-
-function AnnouncementForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const { me } = useSession();
-  const fb = useFeedback();
-  const sections = useSections();
-  const grades = useApi<{ id: string; name: string }[]>(me.role === 'ADMIN' ? '/grade-levels' : null);
-  const [f, setF] = useState({ title: '', body: '', audience: me.role === 'ADMIN' ? 'ALL' : 'SECTION', sectionId: '', gradeLevelId: '', pinned: false });
-  const [saving, setSaving] = useState(false);
-  const save = async () => {
-    setSaving(true);
-    try {
-      await api.post('/announcements', { ...f, sectionId: f.sectionId || undefined, gradeLevelId: f.gradeLevelId || undefined });
-      fb.success(tx('تم نشر الإعلان وإرسال الإشعارات'));
-      onSaved();
-      onClose();
-    } catch (e) {
-      fb.error(e);
-    } finally {
-      setSaving(false);
-    }
-  };
-  const audiences = me.role === 'ADMIN' ? Object.entries(AUDIENCE_LABELS).filter(([k]) => k !== 'SECTION') : [['SECTION', tx('أحد مستوياتي')]];
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={tx('نشر إعلان جديد')}
-      footer={
-        <>
-          <Button onClick={save} loading={saving}>
-            <Megaphone className="h-4 w-4" /> {tx('نشر')}
-          </Button>
-          <Button variant="secondary" onClick={onClose}>
-            {tx('إلغاء')}
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <Field label={tx('العنوان')} required>
-          <Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
-        </Field>
-        <Field label={tx('نص الإعلان')} required>
-          <Textarea rows={5} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} />
-        </Field>
-        <Field label={tx('الجمهور المستهدف')}>
-          <Select value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value })} options={audiences.map(([value, label]) => ({ value, label }))} />
-        </Field>
-        {f.audience === 'SECTION' && (
-          <Field label={tx('المستوى')} required>
-            <Select value={f.sectionId} onChange={(e) => setF({ ...f, sectionId: e.target.value })} placeholder={tx('اختر المستوى')} options={(sections.data ?? []).map((s) => ({ value: s.id, label: sectionLabel(s) }))} />
-          </Field>
-        )}
-        {f.audience === 'GRADE' && (
-          <Field label={tx('المستوى')} required>
-            <Select value={f.gradeLevelId} onChange={(e) => setF({ ...f, gradeLevelId: e.target.value })} placeholder={tx('اختر المستوى')} options={(grades.data ?? []).map((g) => ({ value: g.id, label: g.name }))} />
-          </Field>
-        )}
-        {me.role === 'ADMIN' && <Checkbox label={tx('تثبيت الإعلان في الأعلى')} checked={f.pinned} onChange={(v) => setF({ ...f, pinned: v })} />}
-      </div>
-    </Modal>
   );
 }
 
@@ -255,9 +184,9 @@ interface ConvFull {
   messages: { id: string; body: string; createdAt: string; hiddenAt?: string | null; sender: { id: string; fullName: string; role: string } | null; attachments: { id: string; originalName: string; size: number }[] }[];
 }
 
-function useUploads() {
+function useUploads(initial: { id: string; originalName: string; size: number }[] = []) {
   const fb = useFeedback();
-  const [files, setFiles] = useState<{ id: string; originalName: string; size: number }[]>([]);
+  const [files, setFiles] = useState(initial);
   const [busy, setBusy] = useState(false);
   const add = async (list: FileList | null) => {
     if (!list) return;
@@ -292,13 +221,13 @@ export function FileChips({ files, onRemove }: { files: { id: string; originalNa
   );
 }
 
-export function UploadButton({ onFiles, busy }: { onFiles: (f: FileList | null) => void; busy: boolean }) {
+export function UploadButton({ onFiles, busy, label = tx('إرفاق ملف'), multiple = true, accept = '.pdf,.png,.jpg,.jpeg,.webp,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip', camera }: { onFiles: (f: FileList | null) => void; busy: boolean; label?: string; multiple?: boolean; accept?: string; camera?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <>
-      <input ref={ref} type="file" multiple hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip" />
+      <input ref={ref} type="file" multiple={multiple && !camera} hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} accept={camera ? 'image/jpeg,image/png' : accept} capture={camera ? 'environment' : undefined} />
       <Button type="button" variant="secondary" size="sm" loading={busy} onClick={() => ref.current?.click()}>
-        <Paperclip className="h-4 w-4" /> {tx('إرفاق ملف')}
+        {camera ? <Camera className="h-4 w-4" /> : <Paperclip className="h-4 w-4" />} {label}
       </Button>
     </>
   );
@@ -554,8 +483,8 @@ function Compose({ onClose, onSent, initialTo, initialStudent }: { onClose: () =
   );
 }
 
-export function useUploadsHook() {
-  return useUploads();
+export function useUploadsHook(initial?: { id: string; originalName: string; size: number }[]) {
+  return useUploads(initial);
 }
 
 export function MessageLink({ userId, studentId, children }: { userId: string; studentId?: string; children: React.ReactNode }) {

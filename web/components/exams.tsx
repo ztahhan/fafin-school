@@ -78,7 +78,7 @@ function ExamForm({ e, onClose, onSaved }: { e?: ExamRow; onClose: () => void; o
     <Modal open size="lg" onClose={onClose} title={e ? tx('إعدادات الاختبار') : tx('اختبار جديد')} footer={<><Button loading={busy} disabled={!f.title.trim() || !f.sectionSubjectId} onClick={save}>{tx('حفظ')}</Button><Button variant="secondary" onClick={onClose}>{tx('إلغاء')}</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={tx('العنوان')} required><Input value={f.title} onChange={(x) => setF({ ...f, title: x.target.value })} /></Field>
-        <Field label={tx('المادة والمستوى')} required><Select disabled={!!e} value={f.sectionSubjectId} onChange={(x) => setF({ ...f, sectionSubjectId: x.target.value })} placeholder={tx('اختر')} options={(o.data?.targets ?? []).map((t) => ({ value: t.id, label: t.label }))} /></Field>
+        <Field label={tx('المادة والصف')} required><Select disabled={!!e} value={f.sectionSubjectId} onChange={(x) => setF({ ...f, sectionSubjectId: x.target.value })} placeholder={tx('اختر')} options={(o.data?.targets ?? []).map((t) => ({ value: t.id, label: t.label }))} /></Field>
         <Field label={tx('المدة بالدقائق')}><Input min={1} max={300} disabled={locked} {...num('durationMinutes')} /></Field>
         <Field label={tx('نسبة النجاح (٪)')}><Input min={1} max={100} disabled={locked} {...num('passPercent')} /></Field>
         <Field label={tx('يُفتح في')} hint={tx('فارغ يعني من لحظة النشر')}><Input type="datetime-local" value={f.opensAt} onChange={(x) => setF({ ...f, opensAt: x.target.value })} /></Field>
@@ -106,7 +106,7 @@ function Bank({ pick }: { pick?: { subjectId: string; chosen: Set<string>; onPic
       <div className="flex flex-wrap gap-2 p-4">
         <SearchInput className="w-56" value={f.search} onChange={(search) => set({ search })} placeholder={tx('ابحث في الأسئلة')} />
         {!pick && <Select className="w-44" value={f.subjectId} onChange={(e) => set({ subjectId: e.target.value })} placeholder={tx('كل المواد')} options={(o.data?.subjects ?? []).map((s) => ({ value: s.id, label: s.name }))} />}
-        <Select className="w-52" value={f.levelId} onChange={(e) => set({ levelId: e.target.value })} placeholder={tx('كل المستويات')} options={(o.data?.levels ?? []).map((s) => ({ value: s.id, label: s.label }))} />
+        <Select className="w-52" value={f.levelId} onChange={(e) => set({ levelId: e.target.value })} placeholder={tx('كل الصفوف')} options={(o.data?.levels ?? []).map((s) => ({ value: s.id, label: s.label }))} />
         <Select className="w-44" value={f.type} onChange={(e) => set({ type: e.target.value })} placeholder={tx('كل الأنواع')} options={Object.entries(QTYPES).map(([value, label]) => ({ value, label }))} />
         <Select className="w-36" value={f.difficulty} onChange={(e) => set({ difficulty: e.target.value })} placeholder={tx('كل الصعوبات')} options={Object.entries(DIFFICULTY).map(([value, label]) => ({ value, label }))} />
       </div>
@@ -161,7 +161,7 @@ function QuestionForm({ q, copy, o, subjectId, onClose, onSaved }: { q?: BankQ; 
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tx('المادة')} required><Select value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })} placeholder={tx('اختر')} options={o.subjects.map((s) => ({ value: s.id, label: s.name }))} /></Field>
-          <Field label={tx('المستوى')}><Select value={f.levelId} onChange={(e) => setF({ ...f, levelId: e.target.value })} placeholder={tx('بلا تحديد')} options={o.levels.map((s) => ({ value: s.id, label: s.label }))} /></Field>
+          <Field label={tx('الصف')}><Select value={f.levelId} onChange={(e) => setF({ ...f, levelId: e.target.value })} placeholder={tx('بلا تحديد')} options={o.levels.map((s) => ({ value: s.id, label: s.label }))} /></Field>
           <Field label={tx('نوع السؤال')}><Select value={f.type} onChange={(e) => setType(e.target.value as QType)} options={Object.entries(QTYPES).map(([value, label]) => ({ value, label }))} /></Field>
           <Field label={tx('الصعوبة')}><Select value={f.difficulty} onChange={(e) => setF({ ...f, difficulty: e.target.value })} options={Object.entries(DIFFICULTY).map(([value, label]) => ({ value, label }))} /></Field>
         </div>

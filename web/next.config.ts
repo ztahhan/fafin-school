@@ -7,7 +7,9 @@ const CSP = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  // صور أغلفة فيديوهات يوتيوب الرسمية ومشغّله داخل المكتبة
+  "img-src 'self' data: blob: https://i.ytimg.com",
+  'frame-src https://www.youtube-nocookie.com',
   "font-src 'self' data:",
   "media-src 'self' blob: https:",
   `connect-src 'self'${process.env.NODE_ENV === 'production' ? '' : ' ws:'}`,

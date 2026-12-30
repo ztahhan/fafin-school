@@ -6,7 +6,7 @@ import { client, createApp, createFixtures, Fixtures, login } from './helpers';
 import { resetDb } from './reset-db';
 
 const PUBLIC = [
-  'GET /api/health', 'GET /api/app/config', 'GET /api/public/site', 'POST /api/public/inquiries', 'POST /api/public/applications', 'POST /api/public/zoom/webhook', 'GET /api/public/certificates/{serial}',
+  'GET /api/health', 'GET /api/app/config', 'GET /api/public/site', 'GET /api/public/library', 'POST /api/public/inquiries', 'POST /api/public/applications', 'POST /api/public/zoom/webhook', 'GET /api/public/certificates/{serial}',
   'POST /api/auth/login', 'POST /api/auth/logout', 'POST /api/auth/mobile-login', 'POST /api/auth/teacher-mobile-login', 'POST /api/auth/app-login',
   'POST /api/auth/forgot', 'POST /api/auth/reset', 'POST /api/auth/verify-email', 'POST /api/auth/invitation', 'POST /api/auth/invitation/accept',
 ];
@@ -48,7 +48,7 @@ describe('Every API route (e2e)', () => {
   it('refuses parents on every administration route', async () => {
     const token = await login(app, 'parent1');
     // فواتير ولي الأمر وانضمامه إلى حصة ابنه له أصلاً (ويفحصهما finance وlive)، وإعدادات المنصة العامة بلا أسرار
-    const own = /\/finance\/my|\/finance\/invoices\/\{id\}$|\/zoom\/lessons\/\{id\}\/join$/;
+    const own = /\/finance\/my|\/finance\/invoices\/\{id\}(\/proof)?$|\/finance\/accounts$|\/zoom\/lessons\/\{id\}\/join$/;
   
     const open: string[] = [];
     let n = 0;

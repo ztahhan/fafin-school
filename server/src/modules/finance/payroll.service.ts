@@ -35,9 +35,10 @@ export class PayrollService {
   }
 
   /** الاتفاق الجديد ينهي السابق في اليوم الذي يسبقه */
-  async addAgreement(user: AuthUser, dto: { teacherId: string; model: CompensationModel; rateMinor?: number; percent?: number; note?: string; effectiveFrom: string }) {
+  async addAgreement(user: AuthUser, dto: { teacherId: string; model: CompensationModel; rateMinor?: number; percent?: number; note?: string; effectiveFrom: string; endsOn?: string; monthlyMinor?: number; contractId?: string }) {
     const from = toDateOnly(dto.effectiveFrom);
     if (dto.model === 'REVENUE_PERCENT' ? !dto.percent : dto.model !== 'CUSTOM' && !dto.rateMinor) throw new BadRequestException('اكتب قيمة الأجر');
+    if (dto.monthlyMinor && !['PER_LESSON', 'PER_HOUR'].includes(dto.model)) throw new BadRequestException('المبلغ الثابت يُضاف إلى أجر الحصة أو الساعة فقط');
     if (dto.model === 'CUSTOM' && !dto.note) throw new BadRequestException('اكتب نص الاتفاق');
     if (!(await this.prisma.teacher.count({ where: { id: dto.teacherId } }))) throw new NotFoundException('الأستاذ غير موجود');
     const last = await this.prisma.compensationAgreement.findFirst({ where: { teacherId: dto.teacherId }, orderBy: { effectiveFrom: 'desc' } });
@@ -45,7 +46,7 @@ export class PayrollService {
     await this.assertOpen(from);
     const a = await this.prisma.$transaction(async (tx) => {
       if (last && (!last.endsOn || last.endsOn >= from)) await tx.compensationAgreement.update({ where: { id: last.id }, data: { endsOn: new Date(from.getTime() - DAY) } });
-      return tx.compensationAgreement.create({ data: { teacherId: dto.teacherId, model: dto.model, rateMinor: dto.rateMinor ?? 0, percent: dto.model === 'REVENUE_PERCENT' ? dto.percent : null, note: dto.note || null, effectiveFrom: from } });
+      return tx.compensationAgreement.create({ data: { teacherId: dto.teacherId, model: dto.model, rateMinor: dto.rateMinor ?? 0, percent: dto.model === 'REVENUE_PERCENT' ? dto.percent : null, note: dto.note || null, effectiveFrom: from, endsOn: dto.endsOn ? toDateOnly(dto.endsOn) : null, monthlyMinor: dto.monthlyMinor ?? 0, contractId: dto.contractId ?? null } });
     });
     await this.audit.log({ userId: user.id, action: 'COMPENSATION_ADDED', entity: 'Teacher', entityId: dto.teacherId, details: { ...dto } });
     return a;
@@ -114,6 +115,10 @@ export class PayrollService {
             x.line.amountMinor = Math.round(v);
           }
         for (const x of own) x.line.model = a.model;
+        if (a.monthlyMinor && a.model !== 'MONTHLY') {
+          const n = Math.round((+end - +start) / DAY) + 1;
+          parts.push({ model: 'MONTHLY', from: iso(start), to: iso(end), rateMinor: a.monthlyMinor, percent: null, note: a.note, quantity: n, amountMinor: Math.round((a.monthlyMinor * n) / days) });
+        }
         parts.push({ model: a.model, from: iso(start), to: iso(end), rateMinor: a.rateMinor, percent: a.percent, note: a.note, quantity: Math.round(quantity * 100) / 100, amountMinor: Math.round(amount) });
       }
       const warnings: string[] = [];

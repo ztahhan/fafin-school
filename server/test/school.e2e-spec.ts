@@ -302,20 +302,39 @@ describe('Fafin school platform (e2e)', () => {
       expect(levels.every((l) => l.subjects.length > 0)).toBe(true);
     });
 
-    it('creates one group per level automatically and never a second one', async () => {
+    it('gives every new grade a morning and an evening section, once', async () => {
       const year = await admin.post('/api/years', { name: 'LEVELS-2030', startDate: '2030-09-01', endDate: '2031-07-01' }).expect(201);
       const groups = await prisma.section.findMany({ where: { yearId: year.body.id }, include: { subjects: true } });
-      expect(groups).toHaveLength(9);
-      expect(groups.every((g) => g.name === '' && g.subjects.length > 0)).toBe(true);
+      expect(new Set(groups.map((g) => g.gradeLevelId)).size).toBe(9);
+      expect(groups.every((g) => g.subjects.length > 0)).toBe(true);
+      // صف لم تكن له شعب يأخذ الشعبتين، وصف له شعبة في سنة سابقة يأخذ مثلها
+      const g7 = groups.filter((g) => g.name !== '');
+      expect(g7.filter((g) => g.name === 'الصباحية').every((g) => g.shift === 'MORNING' && g.startTime === '10:00' && g.capacity === 6)).toBe(true);
+      expect(g7.filter((g) => g.name === 'المسائية')).toHaveLength(7);
       expect(await prisma.$transaction((tx) => ensureLevelGroups(tx, year.body.id))).toBe(0);
-      // السنة الحالية في الاختبار فيها مستويان فقط
+      // السنة الحالية في الاختبار فيها صفان فقط
       expect(await prisma.$transaction((tx) => ensureLevelGroups(tx, f.year.id))).toBe(7);
     });
 
-    it('no longer offers creating or deleting sections', async () => {
-      await admin.post('/api/sections', { yearId: f.year.id, gradeLevelId: f.grade1.id, name: 'ب' }).expect(404);
-      await admin.del(`/api/sections/${f.secA.id}`).expect(404);
-      await admin.put(`/api/grade-levels/${f.grade1.id}/sections-count`, { yearId: f.year.id, count: 4 }).expect(404);
+    it('creates, edits and deletes sections with their own time and capacity', async () => {
+      const made = await admin.post('/api/sections', { yearId: f.year.id, gradeLevelId: f.grade1.id, name: 'المسائية', shift: 'EVENING', startTime: '15:00', capacity: 1 }).expect(201);
+      expect(made.body).toMatchObject({ name: 'المسائية', shift: 'EVENING', startTime: '15:00', capacity: 1 });
+      expect(await prisma.sectionSubject.count({ where: { sectionId: made.body.id } })).toBeGreaterThan(0);
+      await admin.post('/api/sections', { yearId: f.year.id, gradeLevelId: f.grade1.id, name: 'المسائية' }).expect(409);
+      // العمر لا يناسب الصف: تأكيد صريح، والشعبة الممتلئة لا تقبل
+      const kid = (firstName: string, birthDate: string, extra = {}) => ({ firstName, fatherName: 'ش', lastName: 'اختبار', gender: 'MALE', birthDate, sectionId: made.body.id, ...extra });
+      const far = await admin.post('/api/students', kid('كبير', '2010-05-01')).expect(409);
+      expect(far.body.code).toBe('AGE_MISMATCH');
+      expect(await prisma.student.count({ where: { firstName: 'كبير', fatherName: 'ش' } })).toBe(0);
+      const one = await admin.post('/api/students', kid('كبير', '2010-05-01', { allowAgeMismatch: true })).expect(201);
+      const again = await admin.post('/api/students', kid('كبير', '2010-05-01', { sectionId: undefined })).expect(409);
+      expect(again.body.code).toBe('DUPLICATE_STUDENT');
+      await admin.post('/api/students', kid('ثانٍ', '2010-05-01', { allowAgeMismatch: true })).expect(400);
+      await admin.patch(`/api/sections/${made.body.id}`, { capacity: 0 }).expect(400);
+      await admin.del(`/api/sections/${made.body.id}`).expect((r) => expect([400, 409]).toContain(r.status));
+      await prisma.student.delete({ where: { id: one.body.id } });
+      await admin.del(`/api/sections/${made.body.id}`).expect(200);
+      await admin.del(`/api/sections/${f.secA.id}`).expect((r) => expect([400, 409]).toContain(r.status));
     });
 
     it('keeps levels in step with the curriculum levels', async () => {
@@ -326,7 +345,7 @@ describe('Fafin school platform (e2e)', () => {
       expect(g.sections.some((s) => s.yearId === f.year.id)).toBe(true);
       await admin.del(`/api/curriculum/levels/${l.body.id}`).expect(200);
       expect(await prisma.gradeLevel.count()).toBe(9);
-      // مستوى فيه طلاب لا يُحذف
+      // صف فيه طلاب لا يُحذف
       const first = await prisma.learningLevel.findUniqueOrThrow({ where: { order: 1 } });
       await admin.del(`/api/curriculum/levels/${first.id}`).expect(409);
     });
@@ -404,7 +423,7 @@ describe('Fafin school platform (e2e)', () => {
       const r = await admin.get(`/api/assignment-options?yearId=${f.year.id}`).expect(200);
       const g1 = r.body.grades.find((g: { id: string }) => g.id === f.grade1.id);
       expect(g1.stage).toBe('FOUNDATION');
-      expect(g1.sections.map((s: { id: string }) => s.id)).toEqual([f.secA.id]);
+      expect(g1.sections.map((s: { id: string }) => s.id)).toContain(f.secA.id);
       const a = g1.sections.find((s: { id: string }) => s.id === f.secA.id);
       expect(a.subjects.map((s: { subjectId: string }) => s.subjectId)).toEqual(expect.arrayContaining([f.math.id, f.arabic.id]));
     });
@@ -494,10 +513,11 @@ describe('Fafin school platform (e2e)', () => {
       await admin.put(`/api/subjects/${s.body.id}/grades`, { gradeLevelIds: [f.grade1.id, grade7Id] }).expect(200);
       expect(await prisma.gradeSubject.count({ where: { subjectId: s.body.id } })).toBe(2);
       // تُطبَّق فوراً على السنة الحالية
-      expect(await prisma.sectionSubject.count({ where: { subjectId: s.body.id, section: { yearId: f.year.id } } })).toBe(2);
+      const here = { subjectId: s.body.id, section: { yearId: f.year.id } }, wanted = (ids: string[]) => prisma.section.count({ where: { yearId: f.year.id, gradeLevelId: { in: ids } } });
+      expect(await prisma.sectionSubject.count({ where: here })).toBe(await wanted([f.grade1.id, grade7Id]));
       await admin.put(`/api/subjects/${s.body.id}/grades`, { gradeLevelIds: [grade7Id] }).expect(200);
-      expect(await prisma.sectionSubject.count({ where: { subjectId: s.body.id } })).toBe(1);
-      // مادة لها علامات لا تُزال من المستوى
+      expect(await prisma.sectionSubject.count({ where: here })).toBe(await wanted([grade7Id]));
+      // مادة لها علامات لا تُزال من الصف
       await admin.put(`/api/subjects/${f.math.id}/grades`, { gradeLevelIds: [] }).expect(200);
       expect(await prisma.sectionSubject.count({ where: { id: f.ssAMath.id } })).toBe(1);
     });
@@ -508,7 +528,7 @@ describe('Fafin school platform (e2e)', () => {
     it('keeps archived years read-only while preserving their data', async () => {
       const y = await admin.post('/api/years', { name: 'OLD-2025', startDate: '2025-09-01', endDate: '2026-07-01' }).expect(201);
       const sections = await admin.get(`/api/sections?yearId=${y.body.id}`).expect(200);
-      expect(sections.body).toHaveLength(9);
+      expect(new Set(sections.body.map((s: { gradeLevel: { id: string } }) => s.gradeLevel.id)).size).toBe(9);
       await admin.post(`/api/years/${y.body.id}/archive`).expect(200);
       await admin.patch(`/api/sections/${sections.body[0].id}`, { room: '5' }).expect((r) => expect([400, 403]).toContain(r.status));
       await admin.post(`/api/years/${f.year.id}/archive`).expect(400); // لا تُؤرشف السنة الحالية
@@ -556,7 +576,7 @@ describe('Fafin school platform (e2e)', () => {
       expect(again.news.map((p: { id: string }) => p.id)).toEqual([news.body.id]);
       await client(app).post('/api/public/inquiries', { guardianName: 'و', phone: '+963912345678', studentName: 'ط', programId: news.body.id }).set('X-Forwarded-For', '203.0.113.9').expect(404);
       await admin.del(`/api/programs/${news.body.id}`).expect(200);
-      expect(Object.keys(r.body.school).sort()).toEqual(['address', 'email', 'facebookUrl', 'instagramUrl', 'phone', 'schoolName', 'supportEmail', 'whatsapp']);
+      expect(Object.keys(r.body.school).sort()).toEqual(['address', 'email', 'facebookUrl', 'instagramUrl', 'phone', 'schoolName', 'slogan', 'supportEmail', 'tiktokUrl', 'whatsapp', 'youtubeUrl']);
       await client(app).post('/api/public/inquiries', { guardianName: 'و', phone: '+963912345678', studentName: 'ط', programId: draft.body.id }).expect(404);
     });
 

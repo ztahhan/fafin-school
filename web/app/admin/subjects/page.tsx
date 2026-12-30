@@ -15,15 +15,15 @@ type Subject = SubjectWithTeachers;
 interface GradeLevel {
   id: string;
   name: string;
-  subjects: { subjectId: string; weeklyPeriods: number; coefficient: number; subject: { name: string } }[];
+  subjects: { subjectId: string; weeklyPeriods: number; coefficient: number; minutes: number | null; subject: { name: string } }[];
 }
 
 export default function SubjectsPage() {
   const [tab, setTab] = useState('subjects');
   return (
     <div>
-      <PageHeader title={tx('المواد الدراسية')} subtitle={tx('تعريف المواد ومعلميها والعدد المطلوب من المعلمين، وخطة كل مستوى (المواد، عدد الحصص، المعامل)')} />
-      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'subjects', label: tx('المواد') }, { value: 'curriculum', label: tx('خطط المستويات') }]} />
+      <PageHeader title={tx('المواد الدراسية')} subtitle={tx('تعريف المواد ومعلميها والعدد المطلوب من المعلمين، وخطة كل صف (المواد، عدد الحصص، المعامل)')} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'subjects', label: tx('المواد') }, { value: 'curriculum', label: tx('خطط الصفوف') }]} />
       <div className="mt-4">{tab === 'subjects' ? <SubjectsTab /> : <CurriculumTab />}</div>
     </div>
   );
@@ -64,7 +64,7 @@ function SubjectsTab() {
                 <Th>{tx('الرمز')}</Th>
                 <Th>{tx('المعلمون')}</Th>
                 <Th>{tx('المطلوب')}</Th>
-                <Th>{tx('المستويات في السنة الحالية')}</Th>
+                <Th>{tx('الصفوف في السنة الحالية')}</Th>
                 <Th>{tx('في الخطط')}</Th>
                 <Th>{tx('الحالة')}</Th>
                 <Th />
@@ -107,8 +107,8 @@ function SubjectsTab() {
                     )}
                   </Td>
                   <Td>
-                    <button className="text-brand-700 hover:underline" onClick={() => setPlacing(s)} title={tx('المستويات التي تُدرَّس فيها المادة')}>
-                      {tx('مستويات: {0}', s._count.gradeSubjects)}
+                    <button className="text-brand-700 hover:underline" onClick={() => setPlacing(s)} title={tx('الصفوف التي تُدرَّس فيها المادة')}>
+                      {tx('صفوف: {0}', s._count.gradeSubjects)}
                     </button>
                   </Td>
                   <Td>{s.isActive ? <Badge color="green">{tx('فعّالة')}</Badge> : <Badge>{tx('موقوفة')}</Badge>}</Td>
@@ -117,7 +117,7 @@ function SubjectsTab() {
                       {canLink && (
                         <Button size="sm" variant="ghost" onClick={() => setLinking(s)} aria-label={tx('معلمو المادة')} title={tx('معلمو المادة')}><UserPlus className="h-3.5 w-3.5" /></Button>
                       )}
-                      <Button size="sm" variant="ghost" onClick={() => setPlacing(s)} aria-label={tx('المستويات')} title={tx('المستويات التي تُدرَّس فيها')}><Layers className="h-3.5 w-3.5" /></Button>
+                      <Button size="sm" variant="ghost" onClick={() => setPlacing(s)} aria-label={tx('الصفوف')} title={tx('الصفوف التي تُدرَّس فيها')}><Layers className="h-3.5 w-3.5" /></Button>
                       <Button size="sm" variant="ghost" onClick={() => setForm(s)} aria-label={tx('تعديل')}><Pencil className="h-3.5 w-3.5" /></Button>
                       <Button
                         size="sm"
@@ -125,7 +125,7 @@ function SubjectsTab() {
                         className="text-red-600"
                         aria-label={tx('حذف')}
                         onClick={async () => {
-                          if (!(await fb.confirm({ title: tx('حذف المادة'), message: tx('حذف مادة {0}؟ إن كانت مستخدمة في مستويات فسيتم إيقافها بدلاً من حذفها.', s.name), danger: true, confirmText: tx('حذف') }))) return;
+                          if (!(await fb.confirm({ title: tx('حذف المادة'), message: tx('حذف مادة {0}؟ إن كانت مستخدمة في صفوف فسيتم إيقافها بدلاً من حذفها.', s.name), danger: true, confirmText: tx('حذف') }))) return;
                           try {
                             const r = await api.del<{ message: string }>(`/subjects/${s.id}`);
                             fb.success(r.message);
@@ -182,7 +182,7 @@ function CurriculumTab() {
   const levels = useApi<GradeLevel[]>('/grade-levels');
   const subjects = useApi<Subject[]>('/subjects');
   const [gid, setGid] = useState('');
-  const [items, setItems] = useState<Record<string, { on: boolean; weeklyPeriods: number; coefficient: number }>>({});
+  const [items, setItems] = useState<Record<string, { on: boolean; weeklyPeriods: number; coefficient: number; minutes: string }>>({});
   const [saving, setSaving] = useState(false);
   const level = levels.data?.find((l) => l.id === gid);
 
@@ -194,7 +194,7 @@ function CurriculumTab() {
     const m: typeof items = {};
     for (const s of subjects.data) {
       const cur = level.subjects.find((x) => x.subjectId === s.id);
-      m[s.id] = { on: !!cur, weeklyPeriods: cur?.weeklyPeriods ?? 2, coefficient: cur?.coefficient ?? 1 };
+      m[s.id] = { on: !!cur, weeklyPeriods: cur?.weeklyPeriods ?? 2, coefficient: cur?.coefficient ?? 1, minutes: cur?.minutes ? String(cur.minutes) : '' };
     }
     setItems(m);
   }, [level, subjects.data]);
@@ -205,9 +205,9 @@ function CurriculumTab() {
       await api.put(`/grade-levels/${gid}/subjects`, {
         items: Object.entries(items)
           .filter(([, v]) => v.on)
-          .map(([subjectId, v]) => ({ subjectId, weeklyPeriods: Number(v.weeklyPeriods), coefficient: Number(v.coefficient) })),
+          .map(([subjectId, v]) => ({ subjectId, weeklyPeriods: Number(v.weeklyPeriods), coefficient: Number(v.coefficient), minutes: v.minutes ? Number(v.minutes) : null })),
       });
-      fb.success(tx('تم حفظ خطة المستوى وتطبيقها على السنة الحالية.'));
+      fb.success(tx('تم حفظ خطة الصف وتطبيقها على السنة الحالية.'));
       levels.reload();
     } catch (e) {
       fb.error(e);
@@ -220,7 +220,7 @@ function CurriculumTab() {
     <Card
       title={
         <div className="flex items-center gap-3">
-          <span>{tx('خطة المستوى')}</span>
+          <span>{tx('خطة الصف')}</span>
           <Select className="w-48" value={gid} onChange={(e) => setGid(e.target.value)} options={(levels.data ?? []).map((l) => ({ value: l.id, label: l.name }))} />
         </div>
       }
@@ -235,6 +235,7 @@ function CurriculumTab() {
                 <Th>{tx('ضمن الخطة')}</Th>
                 <Th>{tx('المادة')}</Th>
                 <Th>{tx('الحصص الأسبوعية')}</Th>
+                <Th>{tx('دقائق الحصة')}</Th>
                 <Th>{tx('المعامل')}</Th>
               </tr>
             </thead>
@@ -248,6 +249,7 @@ function CurriculumTab() {
                     <Td><Checkbox label="" checked={it.on} onChange={(v) => upd({ on: v })} /></Td>
                     <Td className="font-medium">{s.name}</Td>
                     <Td><Input type="number" className="w-20" min={0} max={20} disabled={!it.on} value={it.weeklyPeriods} onChange={(e) => upd({ weeklyPeriods: Number(e.target.value) })} /></Td>
+                    <Td><Input type="number" className="w-24" min={10} max={180} step={5} placeholder="45" disabled={!it.on} value={it.minutes} onChange={(e) => upd({ minutes: e.target.value })} /></Td>
                     <Td><Input type="number" className="w-20" step="0.5" min={0} max={10} disabled={!it.on} value={it.coefficient} onChange={(e) => upd({ coefficient: Number(e.target.value) })} /></Td>
                   </tr>
                 );
@@ -257,7 +259,7 @@ function CurriculumTab() {
         )}
       </DataState>
       <div className="border-t border-slate-100 p-3 text-xs text-slate-500">
-        {tx('مجموع الحصص الأسبوعية: {0}', Object.values(items).filter((v) => v.on).reduce((a, v) => a + Number(v.weeklyPeriods), 0))}
+        {tx('مجموع الحصص الأسبوعية: {0}', Object.values(items).filter((v) => v.on).reduce((a, v) => a + Number(v.weeklyPeriods), 0))} · {tx('المجموع بالدقائق: {0}', Object.values(items).filter((v) => v.on).reduce((a, v) => a + Number(v.weeklyPeriods) * (Number(v.minutes) || 45), 0))}
       </div>
     </Card>
   );

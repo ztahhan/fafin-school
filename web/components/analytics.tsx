@@ -92,7 +92,7 @@ export function PlatformAnalytics() {
   const d = q.data;
   return (
     <div>
-      <Bar r={r} set={set} onCsv={d ? () => downloadCsv('harf-analytics', [[d.from, d.to], [], ...monthRows(d.attendance.months, d.scores.months), [], [tx('المستوى'), tx('الطلاب'), tx('الحضور %'), tx('متوسط العلامات %')], ...d.sections.map((s) => [s.name, s.students, s.attendance, s.average])]) : undefined}><Field label={tx('المستوى')}><SectionSelect value={sectionId} onChange={setSection} placeholder={tx('كل المستويات')} className="w-56" /></Field></Bar>
+      <Bar r={r} set={set} onCsv={d ? () => downloadCsv('harf-analytics', [[d.from, d.to], [], ...monthRows(d.attendance.months, d.scores.months), [], [tx('الصف'), tx('الطلاب'), tx('الحضور %'), tx('متوسط العلامات %')], ...d.sections.map((s) => [s.name, s.students, s.attendance, s.average])]) : undefined}><Field label={tx('الصف')}><SectionSelect value={sectionId} onChange={setSection} placeholder={tx('كل الصفوف')} className="w-56" /></Field></Bar>
       <DataState {...q}>
         {(a) => (
           <div className="space-y-5">
@@ -110,7 +110,7 @@ export function PlatformAnalytics() {
               <Card>{line(tx('متوسط العلامات كل شهر'), a.scores.months, tx('المتوسط'))}</Card>
               <Card title={tx('متوسط العلامات حسب المادة')}>{subjectsList(a.scores.subjects)}</Card>
             </div>
-            <Card padded={false} title={tx('المستويات')}><Table><thead><tr><Th>{tx('المستوى')}</Th><Th>{tx('الطلاب')}</Th><Th>{tx('الحضور')}</Th><Th>{tx('متوسط العلامات')}</Th></tr></thead><tbody>{a.sections.map((s) => <tr key={s.id}><Td>{s.name}</Td><Td>{s.students}</Td><Td>{p(s.attendance)}</Td><Td>{p(s.average)}</Td></tr>)}</tbody></Table></Card>
+            <Card padded={false} title={tx('الصفوف')}><Table><thead><tr><Th>{tx('الصف')}</Th><Th>{tx('الطلاب')}</Th><Th>{tx('الحضور')}</Th><Th>{tx('متوسط العلامات')}</Th></tr></thead><tbody>{a.sections.map((s) => <tr key={s.id}><Td>{s.name}</Td><Td>{s.students}</Td><Td>{p(s.attendance)}</Td><Td>{p(s.average)}</Td></tr>)}</tbody></Table></Card>
           </div>
         )}
       </DataState>

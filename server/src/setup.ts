@@ -20,8 +20,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       let message: string | string[] = typeof body === 'string' ? body : ((body as { message?: string | string[] }).message ?? exception.message);
       if (status === 404 && message === 'Not Found') message = 'المورد المطلوب غير موجود';
       if (status === 429) message = 'محاولات كثيرة، يرجى الانتظار قليلاً';
-      const code = typeof body === 'object' ? (body as { code?: string }).code : undefined;
-      return res.status(status).json({ statusCode: status, message: Array.isArray(message) ? message.join('، ') : message, ...(code ? { code } : {}) });
+      const { code, details } = typeof body === 'object' ? (body as { code?: string; details?: object }) : ({} as { code?: string; details?: object });
+      return res.status(status).json({ statusCode: status, message: Array.isArray(message) ? message.join('، ') : message, ...(code ? { code } : {}), ...(details ? { details } : {}) });
     }
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       const map: Record<string, [number, string]> = {

@@ -5,7 +5,7 @@ import { AdminRole, Role } from '@prisma/client';
  * الصلاحية تحدد "ماذا" يستطيع المستخدم فعله، أما "على أي بيانات" فيحدده
  * نطاق البيانات (Data Scope) في ScopeService حسب الدور:
  *  - الإدارة: كل البيانات
- *  - الأستاذ: المستويات والمواد المسندة إليه فقط
+ *  - الأستاذ: الصفوف والمواد المسندة إليه فقط
  *  - ولي الأمر: أبناؤه المرتبطون بحسابه فقط
  */
 export const PERMISSIONS = {
@@ -17,10 +17,10 @@ export const PERMISSIONS = {
   'teachers.manage': { group: 'الأساتذة', label: 'إدارة الأساتذة' },
   'guardians.view': { group: 'أولياء الأمور', label: 'عرض أولياء الأمور' },
   'guardians.manage': { group: 'أولياء الأمور', label: 'إدارة أولياء الأمور' },
-  'classes.view': { group: 'المستويات والمواد', label: 'عرض المستويات' },
-  'classes.manage': { group: 'المستويات والمواد', label: 'إدارة المستويات' },
-  'subjects.manage': { group: 'المستويات والمواد', label: 'إدارة المواد' },
-  'assignments.manage': { group: 'المستويات والمواد', label: 'توزيع الأساتذة' },
+  'classes.view': { group: 'الصفوف والمواد', label: 'عرض الصفوف' },
+  'classes.manage': { group: 'الصفوف والمواد', label: 'إدارة الصفوف' },
+  'subjects.manage': { group: 'الصفوف والمواد', label: 'إدارة المواد' },
+  'assignments.manage': { group: 'الصفوف والمواد', label: 'توزيع الأساتذة' },
   'timetable.view': { group: 'الجدول', label: 'عرض الجدول الدراسي' },
   'timetable.manage': { group: 'الجدول', label: 'إنشاء وتعديل الجدول' },
   'lessons.manage': { group: 'الجدول', label: 'تأجيل الحصص وإلغاؤها (المعلم: حصصه فقط)' },
@@ -41,6 +41,7 @@ export const PERMISSIONS = {
   'curriculum.contribute': { group: 'المناهج والتعلم', label: 'إضافة دروس واختبارات للمراجعة' },
   'learning.view': { group: 'المناهج والتعلم', label: 'عرض التعلم وأكاديمية القرآن' },
   'learning.assess': { group: 'المناهج والتعلم', label: 'تحديد المستويات وتقييم الطلاب' },
+  'library.manage': { group: 'المناهج والتعلم', label: 'إدارة المكتبة المركزية' },
   'announcements.view': { group: 'التواصل', label: 'عرض الإعلانات' },
   'announcements.manage': { group: 'التواصل', label: 'نشر الإعلانات' },
   'messages.use': { group: 'التواصل', label: 'استخدام الرسائل' },
@@ -49,7 +50,11 @@ export const PERMISSIONS = {
   'finance.view': { group: 'المالية', label: 'عرض الاشتراكات والفواتير والتقارير المالية' },
   'finance.manage': { group: 'المالية', label: 'إدارة الباقات والاشتراكات والفواتير والمدفوعات' },
   'subscriptions.manage': { group: 'المالية', label: 'تفعيل الاشتراكات وتجديدها وإلغاؤها ورصيد الحصص' },
+  'payments.approve': { group: 'المالية', label: 'اعتماد إثباتات الدفع ورفضها' },
+  'expenses.manage': { group: 'المالية', label: 'تسجيل المصروفات وإلغاؤها' },
   'payroll.manage': { group: 'المالية', label: 'حساب رواتب المعلمين واعتمادها' },
+  'contracts.manage': { group: 'المالية', label: 'عقود المعلمين' },
+  'profits.manage': { group: 'المالية', label: 'نسب حصص الأرباح وتسوياتها' },
   'marketing.manage': { group: 'التسويق', label: 'إدارة الخصومات والحملات والإحالات' },
   'certificates.manage': { group: 'الشهادات', label: 'إدارة القوالب وإصدار الشهادات' },
   'rewards.manage': { group: 'المكافآت', label: 'إدارة الإنجازات والأوسمة واستوديو التصميم' },
@@ -80,7 +85,7 @@ export const IMPLIED: Partial<Record<Permission, Permission[]>> = {
 };
 
 /** لا يمنحها ولا ينزعها إلا المدير الأعلى */
-export const CRITICAL_PERMISSIONS: Permission[] = ['users.manage', 'admins.manage', 'permissions.manage', 'audit.view'];
+export const CRITICAL_PERMISSIONS: Permission[] = ['users.manage', 'admins.manage', 'permissions.manage', 'audit.view', 'profits.manage'];
 
 /** صلاحيات لا يمكن نزعها عن دور الإدارة لتجنب إغلاق النظام */
 export const LOCKED_ADMIN_PERMISSIONS: Permission[] = ['users.manage', 'permissions.manage'];
@@ -111,6 +116,11 @@ export const ADMIN_ONLY_PERMISSIONS: Permission[] = [
   'finance.view',
   'finance.manage',
   'payroll.manage',
+  'payments.approve',
+  'expenses.manage',
+  'contracts.manage',
+  'profits.manage',
+  'library.manage',
   'marketing.manage',
   'certificates.manage',
   'rewards.manage',
@@ -127,15 +137,16 @@ export const DEFAULT_ADMIN_ROLE_PERMISSIONS: Record<LimitedAdminRole, Permission
     'dashboard.view', 'students.view', 'students.manage', 'students.archive', 'teachers.view', 'guardians.view', 'classes.view', 'classes.manage', 'subjects.manage', 'assignments.manage',
     'timetable.view', 'timetable.manage', 'lessons.manage', 'lessons.create', 'assessments.view', 'assessments.manage', 'grades.enter', 'grades.approve', 'grades.reopen', 'homework.view', 'homework.manage',
     'attendance.view', 'attendance.record', 'notes.view', 'notes.manage', 'curriculum.manage', 'curriculum.contribute', 'learning.view', 'learning.assess', 'announcements.view', 'announcements.manage', 'messages.use',
-    'reports.view', 'reports.export', 'certificates.manage', 'rewards.manage', 'rewards.award', 'exams.manage', 'zoom.manage', 'users.view',
+    'reports.view', 'reports.export', 'certificates.manage', 'rewards.manage', 'rewards.award', 'exams.manage', 'zoom.manage', 'library.manage', 'users.view',
   ],
-  FINANCIAL: ['dashboard.view', 'students.view', 'guardians.view', 'teachers.view', 'finance.view', 'finance.manage', 'payroll.manage', 'marketing.manage', 'reports.view', 'reports.export', 'announcements.view', 'messages.use', 'users.view'],
+  FINANCIAL: ['dashboard.view', 'students.view', 'guardians.view', 'teachers.view', 'finance.view', 'finance.manage', 'payments.approve', 'expenses.manage', 'payroll.manage', 'contracts.manage', 'marketing.manage', 'reports.view', 'reports.export', 'announcements.view', 'messages.use', 'users.view'],
   SUPPORT: ['dashboard.view', 'students.view', 'guardians.view', 'guardians.manage', 'teachers.view', 'timetable.view', 'attendance.view', 'announcements.view', 'messages.use', 'moderation.manage', 'users.view', 'users.create', 'users.edit', 'users.suspend'],
-  HR: ['dashboard.view', 'teachers.view', 'teachers.manage', 'timetable.view', 'announcements.view', 'messages.use', 'users.view', 'users.create', 'users.edit', 'users.suspend'],
+  HR: ['dashboard.view', 'teachers.view', 'teachers.manage', 'contracts.manage', 'timetable.view', 'announcements.view', 'messages.use', 'users.view', 'users.create', 'users.edit', 'users.suspend'],
 };
 
 export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {
-  ADMIN: ALL_PERMISSIONS,
+  // حصص الأرباح للمدير الأعلى حتى يمنحها لغيره
+  ADMIN: ALL_PERMISSIONS.filter((p) => p !== 'profits.manage'),
   TEACHER: [
     'dashboard.view',
     'students.view',

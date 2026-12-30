@@ -425,12 +425,12 @@ export class QuranService {
     const r = await this.prisma.recitationSubmission.create({ data: { ...d, studentId, narrationId: t.narrationId, attachmentId: a.id }, include: { surah: true, narration: { select: { name: true } }, student: { select: { fullName: true } } } });
     await this.audit.log({ userId: u.id, action: 'RECITATION_SUBMIT', entity: 'Student', entityId: studentId, details: { surah: r.surah.name } });
     const teachers = await this.quranTeacherUserIds(studentId);
-    // إن لم يُعيَّن معلم قرآن للمستوى بعد تصل التلاوة إلى الإدارة
+    // إن لم يُعيَّن معلم قرآن للصف بعد تصل التلاوة إلى الإدارة
     await this.notify.notify(teachers.length ? teachers : await this.notify.adminUserIds('learning.assess'), { type: 'QURAN', title: 'تلاوة جديدة بانتظار التقييم', body: `${r.student.fullName} · ${r.surah.name}`, link: teachers.length ? '/teacher/quran' : '/admin/quran' });
     return this.recitationView(r);
   }
 
-  /** معلمو القرآن في مستوى الطالب */
+  /** معلمو القرآن في صف الطالب */
   private async quranTeacherUserIds(studentId: string) {
     const enr = await this.scope.studentEnrollment(studentId);
     if (!enr) return [];

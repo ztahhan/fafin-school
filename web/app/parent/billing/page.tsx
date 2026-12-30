@@ -8,15 +8,16 @@ import { fmtMoney } from '@/lib/money';
 import { StudentCredits } from '@/components/credits';
 import { useFeedback } from '@/components/feedback';
 import { Invoice, InvoiceModal, InvoiceState, Money, Subscription, SubState } from '@/components/finance';
+import { ProofForm } from '@/components/payments';
 import { Badge, Button, Card, DataState, Empty, Input, PageHeader } from '@/components/ui';
 
-interface Mine { subscriptions: Subscription[]; invoices: Invoice[]; creditMinor: number; credits: { id: string; amountMinor: number; reason: string; createdAt: string }[]; currency: string; paymentInstructions: string | null; referral: { code: string; rewardMinor: number; minPaidMinor: number; items: { id: string; status: string; rewardMinor: number | null; createdAt: string }[] } | null }
+interface Mine { subscriptions: Subscription[]; invoices: (Invoice & { proof: { status: string; rejectReason: string | null } | null })[]; creditMinor: number; credits: { id: string; amountMinor: number; reason: string; createdAt: string }[]; currency: string; paymentInstructions: string | null; referral: { code: string; rewardMinor: number; minPaidMinor: number; items: { id: string; status: string; rewardMinor: number | null; createdAt: string }[] } | null }
 const REF: Record<string, [string, 'amber' | 'green' | 'gray']> = { PENDING: [tx('بانتظار أول دفعة'), 'amber'], QUALIFIED: [tx('استُحقت المكافأة'), 'green'], REJECTED: [tx('غير محتسبة'), 'gray'] };
 
 export default function BillingPage() {
   const fb = useFeedback();
   const q = useApi<Mine>('/finance/my');
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null), [pay, setPay] = useState<{ id: string; number: string; currency: string; dueMinor: number } | null>(null);
   return (
     <div>
       <PageHeader title={tx('الاشتراك والفواتير')} />
@@ -29,7 +30,13 @@ export default function BillingPage() {
               {!!due.length && (
                 <Card title={tx('بانتظار الدفع')}>
                   <p className="text-sm text-slate-600">{tx('المبلغ المستحق')}: <Money v={due.reduce((a, i) => a + i.dueMinor, 0)} c={d.currency} className="text-lg font-bold text-slate-900" /></p>
-                  <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{d.paymentInstructions || tx('تواصل مع الإدارة لمعرفة طريقة الدفع.')}</p>
+                  {d.paymentInstructions && <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{d.paymentInstructions}</p>}
+                  <ul className="mt-3 space-y-2">{due.map((i) => (
+                    <li key={i.id}>
+                      {i.proof?.status === 'REJECTED' && <p className="mb-2 rounded-lg bg-red-50 p-3 text-sm text-red-800">{tx('رُفض الإثبات')}: {tr(i.proof.rejectReason ?? '')}</p>}
+                      {i.proof?.status === 'PENDING' ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{tx('إثباتك قيد المراجعة')} · <bdi>{i.number}</bdi></p> : <Button onClick={() => setPay(i)}>{tx('دفع الفاتورة {0}', i.number)}</Button>}
+                    </li>
+                  ))}</ul>
                 </Card>
               )}
               <Card title={tx('الاشتراكات')} padded={false}>
@@ -64,7 +71,8 @@ export default function BillingPage() {
           );
         }}
       </DataState>
-      {open && <InvoiceModal id={open} onClose={() => setOpen(null)} />}
+      {open && <InvoiceModal id={open} onClose={() => setOpen(null)} onPay={(i) => { setOpen(null); setPay(i); }} />}
+      {pay && <ProofForm invoice={pay} onClose={() => setPay(null)} onSent={q.reload} />}
     </div>
   );
 }

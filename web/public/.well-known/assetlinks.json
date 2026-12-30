@@ -4,7 +4,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "online.harfp.app",
-      "sha256_cert_fingerprints": ["F5:30:0B:8E:7A:F9:FA:4C:C7:C0:F0:BB:B9:CA:19:23:61:52:3C:2F:57:4F:E1:B8:1E:50:39:9D:AB:2B:01:1F"]
+      "sha256_cert_fingerprints": ["99:15:4D:08:A1:F2:1E:6F:07:0C:9D:46:44:C0:F1:DC:AE:26:72:4B:CC:FA:81:C4:CC:AA:3B:AD:B6:2A:CA:AB", "F5:30:0B:8E:7A:F9:FA:4C:C7:C0:F0:BB:B9:CA:19:23:61:52:3C:2F:57:4F:E1:B8:1E:50:39:9D:AB:2B:01:1F"]
     }
   }
 ]

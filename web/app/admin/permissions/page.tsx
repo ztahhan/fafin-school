@@ -37,7 +37,7 @@ export default function PermissionsPage() {
     r === 'ADMIN' && cat.locked.includes(p.key) ? tx('مقفلة') : USERS.includes(r) && p.adminOnly ? '—' : ADMINS.includes(r) && !canChange(cat, p, matrix[r]?.has(p.key) ?? false) ? tx('للمدير الأعلى') : '';
   return (
     <div>
-      <PageHeader title={tx('الصلاحيات')} subtitle={tx('صلاحيات كل دور. يبقى نطاق البيانات مطبقاً دائماً: الأستاذ يرى مستوياته وموادّه فقط، وولي الأمر يرى أبناءه فقط.')} actions={<Button onClick={save} loading={saving} disabled={!dirty.size}><Save className="h-4 w-4" /> {tx('حفظ التغييرات')}</Button>} />
+      <PageHeader title={tx('الصلاحيات')} subtitle={tx('صلاحيات كل دور. يبقى نطاق البيانات مطبقاً دائماً: الأستاذ يرى صفوفه وموادّه فقط، وولي الأمر يرى أبناءه فقط.')} actions={<Button onClick={save} loading={saving} disabled={!dirty.size}><Save className="h-4 w-4" /> {tx('حفظ التغييرات')}</Button>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ value: 'admins', label: tx('أنواع حسابات الإدارة') }, { value: 'users', label: tx('المعلمون وأولياء الأمور') }]} />
       <DataState {...q}>
         {(cat) => (

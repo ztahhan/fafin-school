@@ -4,12 +4,12 @@ import { useState } from 'react';
 import { ArrowDown, ArrowUp, CheckCircle2, CircleAlert } from 'lucide-react';
 import { tr, tx } from '@/lib/i18n';
 import { api, qs } from '@/lib/api';
-import { fmtDateTime, STAGE_LABELS } from '@/lib/format';
+import { fmtDateTime } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { useAction } from './learning/action';
 import { dayTitle, Lesson, lessonTitle, Saved, time, useSaveLesson } from './lessons';
-import { sectionLabel } from './pickers';
+import { sectionLabel, useStageLabels } from './pickers';
 import { Badge, Button, Card, Checkbox, DataState, Empty, Field, Input, Modal, Select } from './ui';
 
 interface Replacement { id: string; status: string; reason: string; automatic: boolean; createdAt: string; resolvedAt: string | null; resolvedBy: string | null; from: string; to: string | null; lesson: Lesson }
@@ -58,7 +58,7 @@ function Pick({ r, onClose, onDone }: { r: Replacement; onClose: () => void; onD
               {c.eligible ? <CheckCircle2 className="h-5 w-5 text-emerald-600" /> : <CircleAlert className="h-5 w-5 text-amber-600" />}
               <div className="min-w-48 flex-1">
                 <b>{c.fullName}</b> {i === 0 && c.eligible && <Badge color="green">{tx('الأنسب')}</Badge>}
-                <div className="text-xs text-slate-600">{[c.sameLevel && tx('يدرّس المادة نفسها لهذا المستوى'), c.preferred && tx('المادة من مواده المفضلة'), c.knowsLevel && tx('يعرف طلاب المستوى'), tx('حصصه هذا الأسبوع: {0}', hours(c.weekMinutes))].filter(Boolean).join(' · ')}</div>
+                <div className="text-xs text-slate-600">{[c.sameLevel && tx('يدرّس المادة نفسها لهذا الصف'), c.preferred && tx('المادة من مواده المفضلة'), c.knowsLevel && tx('يعرف طلاب الصف'), tx('حصصه هذا الأسبوع: {0}', hours(c.weekMinutes))].filter(Boolean).join(' · ')}</div>
                 {c.reasons.map((x) => <div key={x} className="text-xs text-amber-800">{tr(x)}</div>)}
               </div>
               <Button size="sm" variant={c.eligible ? 'primary' : 'secondary'} loading={saving} disabled={c.reasons.some((x) => x.startsWith('تعارض'))} onClick={() => pick(c)}>{tx('تعيين')}</Button>
@@ -84,6 +84,7 @@ export function TeacherLimits({ teacherId }: { teacherId?: string }) {
   return <DataState {...q}>{(d) => <LimitsForm key={JSON.stringify(d)} d={d} path={path} reload={q.reload} />}</DataState>;
 }
 function LimitsForm({ d, path, reload }: { d: Limits; path: string; reload: () => void }) {
+  const stageLabels = useStageLabels();
   const { me, can } = useSession(), admin = me.role === 'ADMIN', a = useAction(), h = (m: number | null) => (m === null ? '' : String(m / 60));
   const [f, setF] = useState({ day: h(d.maxDailyMinutes), week: h(d.maxWeeklyMinutes), stages: d.stages, sub: d.canSubstitute, preferred: d.subjects.filter((s) => s.preferred).map((s) => s.id) });
   const flip = (l: string[], v: string, on: boolean) => (on ? [...l, v] : l.filter((x) => x !== v)), min = (v: string) => (v === '' ? null : Math.round(Number(v) * 60)), off = admin && !can('timetable.manage');
@@ -97,7 +98,7 @@ function LimitsForm({ d, path, reload }: { d: Limits; path: string; reload: () =
           <Field label={tx('أكثر ساعات التدريس في الأسبوع')} hint={tx('اتركه فارغاً بلا حد')}><Input type="number" min={0.5} max={168} step={0.5} disabled={off} value={f.week} onChange={(e) => setF({ ...f, week: e.target.value })} /></Field>
         </div>
         {!!d.subjects.length && <div><div className="mb-1 text-sm font-medium text-slate-700">{tx('المواد المفضلة')}</div><div className="flex flex-wrap gap-x-5 gap-y-2">{d.subjects.map((s) => <Checkbox key={s.id} disabled={off} label={s.name} checked={f.preferred.includes(s.id)} onChange={(on) => setF({ ...f, preferred: flip(f.preferred, s.id, on) })} />)}</div></div>}
-        {admin && <><div><div className="mb-1 text-sm font-medium text-slate-700">{tx('الأعمار التي يدرّسها')}</div><div className="flex flex-wrap gap-x-5 gap-y-2">{Object.entries(STAGE_LABELS).map(([k, l]) => <Checkbox key={k} disabled={off} label={l} checked={f.stages.includes(k)} onChange={(on) => setF({ ...f, stages: flip(f.stages, k, on) })} />)}</div><p className="mt-1 text-xs text-slate-500">{tx('بلا اختيار: كل الأعمار')}</p></div>
+        {admin && <><div><div className="mb-1 text-sm font-medium text-slate-700">{tx('الأعمار التي يدرّسها')}</div><div className="flex flex-wrap gap-x-5 gap-y-2">{Object.entries(stageLabels).map(([k, l]) => <Checkbox key={k} disabled={off} label={l} checked={f.stages.includes(k)} onChange={(on) => setF({ ...f, stages: flip(f.stages, k, on) })} />)}</div><p className="mt-1 text-xs text-slate-500">{tx('بلا اختيار: كل الأعمار')}</p></div>
           <Checkbox disabled={off} label={tx('يقبل أن ينوب عن معلم غائب')} checked={f.sub} onChange={(sub) => setF({ ...f, sub })} /></>}
         {!off && <Button onClick={save}>{tx('حفظ')}</Button>}
       </div>
@@ -105,7 +106,7 @@ function LimitsForm({ d, path, reload }: { d: Limits; path: string; reload: () =
   );
 }
 
-export const CRITERIA: Record<string, string> = { SAME_LEVEL: tx('يدرّس المادة نفسها لهذا المستوى'), PREFERRED: tx('المادة من مواده المفضلة'), KNOWS_LEVEL: tx('يعرف طلاب المستوى'), LOW_LOAD: tx('حصصه أقل هذا الأسبوع') };
+export const CRITERIA: Record<string, string> = { SAME_LEVEL: tx('يدرّس المادة نفسها لهذا الصف'), PREFERRED: tx('المادة من مواده المفضلة'), KNOWS_LEVEL: tx('يعرف طلاب الصف'), LOW_LOAD: tx('حصصه أقل هذا الأسبوع') };
 /** ترتيب الأولويات بأزرار، يعمل باللوحة واللمس */
 export function Order({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const move = (i: number, n: number) => { const v = [...value]; [v[i], v[i + n]] = [v[i + n], v[i]]; onChange(v); };

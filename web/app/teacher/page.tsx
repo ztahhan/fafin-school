@@ -24,7 +24,7 @@ export default function TeacherDashboard() {
         <div className="space-y-5">
           <PageHeader title={tx('لوحة الأستاذ')} subtitle={tx('السنة الدراسية {0}', d.year.name)} />
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            <StatCard label={tx('المواد والمستويات')} value={d.counts.classes} icon={<Layers className="h-5 w-5" />} href="/teacher/classes" />
+            <StatCard label={tx('المواد والصفوف')} value={d.counts.classes} icon={<Layers className="h-5 w-5" />} href="/teacher/classes" />
             <StatCard label={tx('طلابي')} value={d.counts.students} icon={<GraduationCap className="h-5 w-5" />} color="blue" href="/teacher/students" />
             <StatCard label={tx('حصص اليوم')} value={d.counts.todayPeriods} icon={<CalendarDays className="h-5 w-5" />} color="purple" href="/teacher/attendance" />
             <StatCard label={tx('تقييمات مسودة')} value={d.counts.drafts} icon={<ClipboardList className="h-5 w-5" />} color="amber" href="/teacher/assessments" />
@@ -73,7 +73,7 @@ export default function TeacherDashboard() {
             </Card>
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card title={tx('موادي ومستوياتي')} padded={false}>
+            <Card title={tx('موادي وصفوفي')} padded={false}>
               <ul className="divide-y divide-slate-100">
                 {d.classes.map((c) => (
                   <li key={c.id}>

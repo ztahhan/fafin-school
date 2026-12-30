@@ -14,7 +14,7 @@ const phoneKey = (p?: string | null) => (p ?? '').replace(/\D/g, '').slice(-9);
 
 export interface CodeInput {
   code: string; percent?: number | null; amountMinor?: number | null; startsOn?: string; endsOn?: string; maxUses?: number | null; maxPerGuardian?: number;
-  planIds?: string[]; firstPaymentOnly?: boolean; isActive?: boolean; campaignId?: string | null;
+  planIds?: string[]; firstPaymentOnly?: boolean; isActive?: boolean; stackable?: boolean; campaignId?: string | null;
 }
 
 /** الخصومات والإحالات والحملات. كل حساب للخصم يتم هنا في الخادم */
@@ -24,7 +24,7 @@ export class MarketingService {
 
   // ------------------------------------------------------------ رموز الخصم
   /** قيمة الخصم، أو خطأ يشرح سبب رفض الرمز. داخل معاملة يُقفل الرمز فلا يتجاوز حده طلبان معاً */
-  async price(tx: Tx, raw: string, guardianId: string, planId: string | undefined, subtotalMinor: number) {
+  async price(tx: Tx, raw: string, guardianId: string, planIds: string[], subtotalMinor: number) {
     const code = raw.trim().toUpperCase();
     await tx.$queryRaw`SELECT 1 FROM "DiscountCode" WHERE "code" = ${code} FOR UPDATE`;
     const c = await tx.discountCode.findUnique({ where: { code } });
@@ -32,7 +32,7 @@ export class MarketingService {
     if (!c || !c.isActive) throw new BadRequestException('رمز الخصم غير صحيح أو متوقف');
     if (c.startsOn && c.startsOn > t) throw new BadRequestException('لم يبدأ العمل برمز الخصم بعد');
     if (c.endsOn && c.endsOn < t) throw new BadRequestException('انتهت مدة رمز الخصم');
-    if (c.planIds.length && (!planId || !c.planIds.includes(planId))) throw new BadRequestException('رمز الخصم لا يشمل هذه الباقة');
+    if (c.planIds.length && !c.planIds.some((id) => planIds.includes(id))) throw new BadRequestException('رمز الخصم لا يشمل هذه الباقة');
     const [all, mine] = await Promise.all([
       tx.discountRedemption.count({ where: { codeId: c.id, releasedAt: null } }),
       tx.discountRedemption.count({ where: { codeId: c.id, guardianId, releasedAt: null } }),
@@ -41,13 +41,13 @@ export class MarketingService {
     if (mine >= c.maxPerGuardian) throw new BadRequestException('استعمل ولي الأمر هذا الرمز من قبل');
     if (c.firstPaymentOnly && (await tx.invoice.count({ where: { guardianId, paidMinor: { gt: 0 } } }))) throw new BadRequestException('رمز الخصم للدفعة الأولى فقط');
     const amountMinor = Math.min(subtotalMinor, c.percent !== null ? Math.round((subtotalMinor * c.percent) / 100) : c.amountMinor!);
-    return { codeId: c.id, amountMinor };
+    return { codeId: c.id, amountMinor, percent: c.percent, stackable: c.stackable };
   }
 
   async check(dto: { code: string; guardianId: string; planId: string }) {
     const plan = await this.prisma.plan.findUnique({ where: { id: dto.planId } });
     if (!plan) throw new NotFoundException('الباقة غير متاحة');
-    const r = await this.prisma.$transaction((tx) => this.price(tx, dto.code, dto.guardianId, plan.id, plan.priceMinor));
+    const r = await this.prisma.$transaction((tx) => this.price(tx, dto.code, dto.guardianId, [plan.id], plan.priceMinor));
     return { discountMinor: r.amountMinor, totalMinor: plan.priceMinor - r.amountMinor };
   }
 

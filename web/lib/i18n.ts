@@ -54,12 +54,12 @@ const SEPARATORS = /( - | — |، | ?\(|\) ?|(?<=\S)-(?=\S))/;
 
 /** أسماء قد تعود في الحفظ: ترجمة متبادلة حرفياً */
 const NAME_KEYS = new Set(['name', 'subjectName', 'gradeName', 'sectionName', 'stageLabel', 'relation']);
-/** حقول للعرض فقط يركّبها الخادم، مثل «التأسيس — المستوى الأول — مجموعة 2» */
+/** حقول للعرض فقط يركّبها الخادم، مثل «الصف الأول — الشعبة الصباحية» */
 const VIEW_KEYS = new Set(['subject', 'section', 'classes', 'label', 'typeLabel', 'categoryLabel']);
-/** أجزاء يفصلها التقسيم عن اسم المستوى الكامل */
+/** أجزاء يفصلها التقسيم عن اسم الصف الكامل */
 const part = (p: string) => {
-  const g = /^مجموعة (.+)$/.exec(p);
-  return g ? `Group ${g[1]}` : (LEVEL_PARTS[p] ?? DOMAIN[p] ?? p);
+  const g = /^(الشعبة|شعبة) (.+)$/.exec(p);
+  return g ? (g[1] === 'شعبة' ? `Section ${DOMAIN[g[2]] ?? g[2]}` : `${DOMAIN[g[2]] ?? g[2]} section`) : (LEVEL_PARTS[p] ?? DOMAIN[p] ?? p);
 };
 const LEVEL_PARTS: Record<string, string> = { 'المستوى الأول': 'Level 1', 'المستوى الثاني': 'Level 2', 'المستوى الثالث': 'Level 3' };
 const view = (s: string) =>
@@ -75,10 +75,10 @@ const walk = (v: unknown, one: (key: string, value: string) => string): unknown 
   if (!v || typeof v !== 'object') return v;
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'string' ? one(k, x) : walk(x, one)]));
 };
-/** أسماء المواد والمستويات والفصول المعتمدة تُعرض بلغة المستخدم وتُحفظ دائماً بالعربية */
+/** أسماء المواد والصفوف والفصول المعتمدة تُعرض بلغة المستخدم وتُحفظ دائماً بالعربية */
 export const localizeNames = <V>(v: V, lang: Lang = clientLang()): V =>
   lang === 'en'
-    ? (walk(v, (k, s) => (k === 'specialization' ? (SPECIALIZATIONS[s] ?? s) : NAME_KEYS.has(k) ? (DOMAIN[s] ?? (s.includes(' — مجموعة ') ? view(s) : s)) : VIEW_KEYS.has(k) ? view(s) : s)) as V)
+    ? (walk(v, (k, s) => (k === 'specialization' ? (SPECIALIZATIONS[s] ?? s) : NAME_KEYS.has(k) ? (DOMAIN[s] ?? (/ — (ال)?شعبة /.test(s) ? view(s) : s)) : VIEW_KEYS.has(k) ? view(s) : s)) as V)
     : v;
 export const canonicalNames = <V>(v: V): V =>
   clientLang() === 'en' ? (walk(v, (k, s) => (k === 'specialization' ? (SPECIALIZATIONS_AR[s] ?? s) : NAME_KEYS.has(k) ? (DOMAIN_AR[s] ?? s) : s)) as V) : v;

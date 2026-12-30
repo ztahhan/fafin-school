@@ -200,7 +200,7 @@ export class LearningService {
     ]);
     const mine = levels.find((l) => l.id === cur?.levelId) ?? this.levelByAge(levels, ageOn(student.birthDate));
     const level = levels.find((l) => l.id === levelId) ?? mine ?? levels[0];
-    if (!level) throw new NotFoundException('لم تُعرَّف المستويات بعد');
+    if (!level) throw new NotFoundException('لم تُعرَّف الصفوف بعد');
     const units = await this.prisma.curriculumUnit.findMany({
       where: { curriculumId, levelId: level.id, isVisible: true },
       orderBy: [{ termNo: 'asc' }, byOrder],
@@ -428,7 +428,7 @@ export class LearningService {
   async setLevel(u: AuthUser, studentId: string, d: SetLevelDto) {
     await this.assertAssess(u, studentId, d.subjectId);
     const [level, subject] = await Promise.all([this.prisma.learningLevel.findUnique({ where: { id: d.levelId } }), this.prisma.subject.findUnique({ where: { id: d.subjectId } })]);
-    if (!level || !subject) throw new NotFoundException('المستوى أو المادة غير موجودة');
+    if (!level || !subject) throw new NotFoundException('الصف أو المادة غير موجودة');
     await this.prisma.$transaction(async (tx) => {
       await this.putLevel(tx, { studentId, subjectId: d.subjectId, levelId: d.levelId, note: d.note || null, source: u.role === 'ADMIN' ? 'ADMIN' : 'TEACHER', setById: u.id });
       await this.audit.log({ userId: u.id, action: 'LEARNING_LEVEL', entity: 'Student', entityId: studentId, details: { subject: subject.name, level: level.name } }, tx);

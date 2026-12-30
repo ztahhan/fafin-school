@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { googleToken, serviceAccount } from './google';
 
 const EN: Record<string, string> = {
+  'تحديث في العقود والمستحقات': 'Contracts and earnings update',
   'إشعار جديد': 'New notification', 'تغيير في مواعيد الحصص': 'Lesson times changed', 'تذكير بحصة قريبة': 'A lesson is coming up', 'رسالة جديدة في المنصة': 'New message', 'إعلان جديد': 'New announcement',
   'تحديث في الحضور': 'Attendance update', 'علامات جديدة': 'New grades', 'تحديث في الواجبات': 'Homework update', 'ملاحظة جديدة': 'New note', 'تحديث في التعلم': 'Learning update', 'تحديث في الاختبارات': 'Exam update',
   'شهادة جديدة': 'New certificate', 'تحديث في الفواتير والاشتراك': 'Billing update', 'خبر من برنامج الإحالة': 'Referral news',

@@ -43,9 +43,9 @@ export function AssessmentList({ base, defaultStatus = '', options }: { base: st
         <Select className="w-44" value={status} onChange={(e) => setStatus(e.target.value)} placeholder={tx('كل الحالات')} options={Object.entries(ASSESSMENT_STATUS).map(([value, label]) => ({ value, label }))} />
         <TermSelect className="w-40" value={termId} onChange={setTermId} placeholder={tx('كل الفصول')} />
         {me.role === 'ADMIN' ? (
-          <SectionSelect className="w-52" value={sectionId} onChange={setSectionId} placeholder={tx('كل المستويات')} />
+          <SectionSelect className="w-52" value={sectionId} onChange={setSectionId} placeholder={tx('كل الصفوف')} />
         ) : (
-          options && <Select className="w-64" value={ssId} onChange={(e) => setSsId(e.target.value)} placeholder={tx('كل المواد والمستويات')} options={options.map((o) => ({ value: o.id, label: o.label }))} />
+          options && <Select className="w-64" value={ssId} onChange={(e) => setSsId(e.target.value)} placeholder={tx('كل المواد والصفوف')} options={options.map((o) => ({ value: o.id, label: o.label }))} />
         )}
         <div className="flex-1" />
         {canCreate && (
@@ -61,7 +61,7 @@ export function AssessmentList({ base, defaultStatus = '', options }: { base: st
               <tr>
                 <Th>{tx('التقييم')}</Th>
                 <Th>{tx('المادة')}</Th>
-                <Th>{tx('المستوى')}</Th>
+                <Th>{tx('الصف')}</Th>
                 <Th>{tx('الفصل')}</Th>
                 <Th>{tx('التاريخ')}</Th>
                 <Th>{tx('العلامة / الوزن')}</Th>

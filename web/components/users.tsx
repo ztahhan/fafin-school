@@ -143,7 +143,7 @@ function Students({ onChange }: { onChange: () => void }) {
         {(d) => (
           <>
             <Table>
-              <thead><tr><Th>{tx('الاسم')}</Th><Th>{tx('المستوى')}</Th><Th>{tx('أولياء الأمور')}</Th><Th>{tx('الحالة')}</Th><Th>{tx('تاريخ التسجيل')}</Th></tr></thead>
+              <thead><tr><Th>{tx('الاسم')}</Th><Th>{tx('الصف')}</Th><Th>{tx('أولياء الأمور')}</Th><Th>{tx('الحالة')}</Th><Th>{tx('تاريخ التسجيل')}</Th></tr></thead>
               <tbody>{d.items.map((s) => (
                 <tr key={s.id} className="hover:bg-slate-50">
                   <Td><Link href={`/admin/students/${s.id}`} className="font-medium text-brand-700 hover:underline">{s.fullName}</Link><div className="text-xs text-slate-500">{s.studentNumber}</div></Td>

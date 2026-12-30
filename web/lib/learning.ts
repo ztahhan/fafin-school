@@ -5,7 +5,7 @@ export type QuestionType = 'CHOICE' | 'TRUE_FALSE' | 'INPUT';
 export type ActivityType = 'HANDS_ON' | 'MATCH' | 'ORDER';
 export type TajweedTier = 'FOUNDATION' | 'INTERMEDIATE' | 'ADVANCED';
 
-export interface Level { id: string; name: string; age: number; order: number; isActive: boolean; stageId: string }
+export interface Level { id: string; name: string; age: number; order: number; isActive: boolean; isOpen: boolean; stageId: string }
 export interface Stage { id: string; code: string; name: string; minAge: number; maxAge: number; description: string | null; goals: string[]; order: number; isActive: boolean; levels: Level[] }
 export interface PlayQuestion { id: string; type: QuestionType; prompt: string; options: string[]; answer?: string; explanation?: string | null }
 export interface Activity { id?: string; type: ActivityType; title: string; instructions: string | null; items: string[] }

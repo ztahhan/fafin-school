@@ -44,11 +44,11 @@ export function StudentLearning({ studentId }: { studentId: string }) {
       {(d) => (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 [&>:first-child]:col-span-2 sm:[&>:first-child]:col-span-1">
-            <StatCard label={d.stage ? tx('المرحلة العمرية') : tx('خارج الفئة العمرية 4–12، ويمكن تحديد المستوى يدوياً')} value={d.stage ? <span className="text-lg">{tr(d.stage.name)}</span> : '—'} hint={d.age != null ? tx('العمر {0}', d.age) : tx('تاريخ الميلاد غير مسجل')} icon={<TrendingUp className="h-5 w-5" />} />
+            <StatCard label={d.stage ? tx('المرحلة العمرية') : tx('خارج أعمار المراحل، ويمكن تحديد الصف يدوياً')} value={d.stage ? <span className="text-lg">{tr(d.stage.name)}</span> : '—'} hint={d.age != null ? tx('العمر {0}', d.age) : tx('تاريخ الميلاد غير مسجل')} icon={<TrendingUp className="h-5 w-5" />} />
             <StatCard label={tx('نقطة')} value={d.points} hint={`${tr(d.rank)}${d.nextRank ? ` · ${tx('{0} نقطة حتى «{1}»', d.nextAt! - d.points, tr(d.nextRank))}` : ''}`} icon={<span className="text-xl">⭐</span>} color="amber" />
             <StatCard label={tx('درس متقن في مستوياته')} value={d.subjects.reduce((a, s) => a + s.mastered, 0)} icon={<Target className="h-5 w-5" />} color="green" />
           </div>
-          <Tabs value={tab} onChange={setTab} tabs={[{ value: 'subjects', label: tx('المواد والمستويات') }, { value: 'results', label: tx('النتائج والتقييم') }, { value: 'badges', label: tx('الشارات') }, { value: 'weekly', label: tx('التقرير الأسبوعي') }]} />
+          <Tabs value={tab} onChange={setTab} tabs={[{ value: 'subjects', label: tx('المواد والصفوف') }, { value: 'results', label: tx('النتائج والتقييم') }, { value: 'badges', label: tx('الشارات') }, { value: 'weekly', label: tx('التقرير الأسبوعي') }]} />
 
           {tab === 'subjects' && (
             <>
@@ -86,14 +86,14 @@ export function StudentLearning({ studentId }: { studentId: string }) {
                     </div>
                     <div className="mb-3 mt-4">
                       <Bar value={s.lessons ? (s.mastered / s.lessons) * 100 : 0} label={tr(s.title)} />
-                      <p className="mt-1.5 flex justify-between gap-2 text-xs text-slate-600"><span>{s.lessons ? tx('{0} من {1} دروس متاحة', s.mastered, s.lessons) : tx('لا دروس معتمدة في هذا المستوى بعد')}</span>{s.average != null && <span>{tx('المتوسط {0}%', s.average)}</span>}</p>
+                      <p className="mt-1.5 flex justify-between gap-2 text-xs text-slate-600"><span>{s.lessons ? tx('{0} من {1} دروس متاحة', s.mastered, s.lessons) : tx('لا دروس معتمدة في هذا الصف بعد')}</span>{s.average != null && <span>{tx('المتوسط {0}%', s.average)}</span>}</p>
                     </div>
                     <div className="mt-auto flex flex-wrap gap-2">
                       {parent && <LinkButton size="sm" variant="primary" href={s.code === 'QURAN' ? '/parent/quran' : `${base}/${s.curriculumId}`}>{s.code === 'QURAN' ? tx('أكاديمية القرآن') : tx('افتح الدروس')}</LinkButton>}
                       {parent && s.hasPlacement && <LinkButton size="sm" href={`${base}/placement/${s.curriculumId}`}>{s.lastPlacementAt ? tx('أعد تحديد المستوى') : tx('حدّد المستوى')}</LinkButton>}
                       {can('learning.assess') && (
                         <>
-                          <Button size="sm" variant="secondary" onClick={() => setModal({ kind: 'level', s })}><SlidersHorizontal className="h-3.5 w-3.5" /> {tx('المستوى')}</Button>
+                          <Button size="sm" variant="secondary" onClick={() => setModal({ kind: 'level', s })}><SlidersHorizontal className="h-3.5 w-3.5" /> {tx('الصف')}</Button>
                           <Button size="sm" variant="secondary" onClick={() => setModal({ kind: 'skill', s })}><ClipboardCheck className="h-3.5 w-3.5" /> {tx('تقييم')}</Button>
                         </>
                       )}
@@ -166,7 +166,7 @@ function Results({ d, studentId }: { d: Overview; studentId: string }) {
       {!!h.data?.length && (
         <Card title={tx('سجل المستويات')} padded={false}>
           <Table>
-            <thead><tr><Th>{tx('المادة')}</Th><Th>{tx('المستوى')}</Th><Th>{tx('المصدر')}</Th><Th>{tx('التاريخ')}</Th></tr></thead>
+            <thead><tr><Th>{tx('المادة')}</Th><Th>{tx('الصف')}</Th><Th>{tx('المصدر')}</Th><Th>{tx('التاريخ')}</Th></tr></thead>
             <tbody>{h.data.map((r) => <tr key={r.id}><Td>{r.subject}</Td><Td>{tr(r.level)} {r.isCurrent && <Badge color="green">{tx('الحالي')}</Badge>}{r.note && <div className="text-xs text-slate-500">{r.note}</div>}</Td><Td>{LEVEL_SOURCE[r.source]}</Td><Td>{fmtDate(r.createdAt)}</Td></tr>)}</tbody>
           </Table>
         </Card>
@@ -196,10 +196,10 @@ function LevelModal({ studentId, s, onClose, onSaved }: { studentId: string; s: 
     }
   };
   return (
-    <Modal open onClose={onClose} title={tx('المستوى في {0}', tr(s.title))} footer={<Button disabled={!levelId} onClick={save}>{tx('حفظ')}</Button>}>
+    <Modal open onClose={onClose} title={tx('الصف في {0}', tr(s.title))} footer={<Button disabled={!levelId} onClick={save}>{tx('حفظ')}</Button>}>
       <div className="space-y-4">
         <p className="text-sm text-slate-600">{tx('المستوى لهذه المادة وحدها ولا يغيّر مستوى الطالب في غيرها. يُحفظ المستوى السابق في السجل.')}</p>
-        <Field label={tx('المستوى')} required><Select value={levelId} onChange={(e) => setLevelId(e.target.value)} placeholder={tx('اختر المستوى')} options={levelOptions(stages.data)} /></Field>
+        <Field label={tx('الصف')} required><Select value={levelId} onChange={(e) => setLevelId(e.target.value)} placeholder={tx('اختر الصف')} options={levelOptions(stages.data)} /></Field>
         <Field label={tx('ملاحظة')}><Input maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       </div>
     </Modal>
@@ -281,27 +281,27 @@ function WeeklyReport({ studentId, name }: { studentId: string; name: string }) 
 
 interface Group { active: number; average: number | null; byLevel: { id: string; name: string; count: number }[]; students: { id: string; fullName: string; level: { id: string; name: string } | null; levelSource: string | null; lessons: number; mastered: number; average: number | null; lastActivity: string | null }[] }
 
-/** أداء مستوى في مادة، مع تصفية بحسب المستوى */
+/** أداء صف في مادة، مع تصفية بحسب الصف */
 export function GroupLearning({ sectionId, curriculumId }: { sectionId: string; curriculumId: string }) {
   const { base } = useSession();
   const [level, setLevel] = useState('');
   const q = useApi<Group>(sectionId && curriculumId ? `/learning/group${qs({ sectionId, curriculumId })}` : null);
-  if (!sectionId || !curriculumId) return <Empty text={tx('اختر المستوى والمادة لعرض تقدّم الطلاب')} />;
+  if (!sectionId || !curriculumId) return <Empty text={tx('اختر الصف والمادة لعرض تقدّم الطلاب')} />;
   return (
     <DataState {...q}>
       {(d) => (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
-            <StatCard label={tx('طالب في المستوى')} value={d.students.length} />
+            <StatCard label={tx('طالب في الصف')} value={d.students.length} />
             <StatCard label={tx('بدأوا التعلم')} value={d.active} />
             <StatCard label={tx('متوسط المجموعة')} value={d.average == null ? '—' : `${d.average}%`} />
           </div>
           <div className="flex flex-wrap gap-2">
-            {[{ id: '', name: tx('كل المستويات'), count: d.students.length }, ...d.byLevel].map((l) => <Button key={l.id} size="sm" variant={level === l.id ? 'primary' : 'secondary'} aria-pressed={level === l.id} onClick={() => setLevel(l.id)}>{l.name} ({l.count})</Button>)}
+            {[{ id: '', name: tx('كل الصفوف'), count: d.students.length }, ...d.byLevel].map((l) => <Button key={l.id} size="sm" variant={level === l.id ? 'primary' : 'secondary'} aria-pressed={level === l.id} onClick={() => setLevel(l.id)}>{l.name} ({l.count})</Button>)}
           </div>
           <Card padded={false}>
             <Table>
-              <thead><tr><Th>{tx('الطالب')}</Th><Th>{tx('المستوى')}</Th><Th>{tx('الدروس المتقنة')}</Th><Th>{tx('المتوسط')}</Th><Th>{tx('آخر نشاط')}</Th></tr></thead>
+              <thead><tr><Th>{tx('الطالب')}</Th><Th>{tx('الصف')}</Th><Th>{tx('الدروس المتقنة')}</Th><Th>{tx('المتوسط')}</Th><Th>{tx('آخر نشاط')}</Th></tr></thead>
               <tbody>
                 {d.students.filter((s) => !level || s.level?.id === level).map((s) => (
                   <tr key={s.id}>

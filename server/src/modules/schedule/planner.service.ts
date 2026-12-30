@@ -21,7 +21,7 @@ export type Scope = 'ONE' | 'FOLLOWING' | 'ALL';
 interface Repeat { frequency: 'DAILY' | 'WEEKLY'; interval?: number; weekdays?: number[]; until?: string; count?: number }
 interface Plan {
   sectionSubjectId: string; teacherId?: string; studentIds?: string[]; title?: string; description?: string; date: string; startTime: string; durationMinutes: number; timezone?: string;
-  room?: string; online?: boolean; repeat?: Repeat; skipDates?: string[]; overrides?: { date: string; startTime: string }[]; confirm?: boolean;
+  room?: string; online?: boolean; repeat?: Repeat; skipDates?: string[]; overrides?: { date: string; startTime: string }[]; confirm?: boolean; isTrial?: boolean; makeupForId?: string;
 }
 /** موعد واحد في الفحص. issues تمنع الحفظ، و warnings تحتاج إلى تأكيد */
 interface Occurrence extends Span { date: string; startTime: string; issues: string[]; warnings: string[]; lessonId?: string }
@@ -86,7 +86,7 @@ export class PlannerService {
   private async who(user: AuthUser, d: { sectionSubjectId: string; teacherId?: string; studentIds?: string[] }) {
     if (user.role === 'PARENT') throw new ForbiddenException(NO_ACCESS);
     const ss = await this.prisma.sectionSubject.findUnique({ where: { id: d.sectionSubjectId }, include: { section: true } });
-    if (!ss) throw new NotFoundException('المادة غير موجودة في المستوى');
+    if (!ss) throw new NotFoundException('المادة غير موجودة في الصف');
     const teacherId = user.role === 'TEACHER' ? user.teacherId! : d.teacherId;
     if (!teacherId) throw new BadRequestException('اختر المعلم');
     if (user.role === 'TEACHER' && d.teacherId && d.teacherId !== teacherId) throw new ForbiddenException(NO_ACCESS);
@@ -98,11 +98,11 @@ export class PlannerService {
   private async assertTeaches(user: AuthUser, teacherId: string, sectionSubjectId: string) {
     if (await this.prisma.teachingAssignment.count({ where: { teacherId, sectionSubjectId, teacher: { user: { isActive: true } } } })) return;
     if (user.role === 'TEACHER') throw new ForbiddenException(NO_ACCESS);
-    throw new BadRequestException('الأستاذ غير مسند لهذه المادة في هذا المستوى. أسنده أولاً من صفحة توزيع الأساتذة');
+    throw new BadRequestException('الأستاذ غير مسند لهذه المادة في هذا الصف. أسنده أولاً من صفحة توزيع الأساتذة');
   }
   private async participants(sectionId: string, ids?: string[]) {
     if (!ids?.length) return null;
-    if ((await this.prisma.student.count({ where: { id: { in: ids }, status: 'ACTIVE', enrollments: { some: { sectionId } } } })) !== ids.length) throw new BadRequestException('أحد الطلاب غير مسجل في هذا المستوى');
+    if ((await this.prisma.student.count({ where: { id: { in: ids }, status: 'ACTIVE', enrollments: { some: { sectionId } } } })) !== ids.length) throw new BadRequestException('أحد الطلاب غير مسجل في هذا الصف');
     return ids;
   }
   private kind = (students: string[] | null): LessonKind => (!students ? 'CLASS' : students.length === 1 ? 'INDIVIDUAL' : 'GROUP');
@@ -119,18 +119,20 @@ export class PlannerService {
   async check(user: AuthUser, d: Plan) {
     const { who } = await this.who(user, d);
     await this.s.sync();
-    return { occurrences: await this.examine(this.prisma, who, this.occurrences(d).list, { online: d.online ?? true, warn: true, credit: who.students, user }) };
+    return { occurrences: await this.examine(this.prisma, who, this.occurrences(d).list, { online: d.online ?? true, warn: true, credit: d.isTrial ? null : who.students, user }) };
   }
 
   async create(user: AuthUser, d: Plan) {
-    const { ss, who } = await this.who(user, d), online = d.online ?? true;
+    const { ss, who } = await this.who(user, d), online = d.online ?? true, credit = d.isTrial ? null : who.students;
+    await this.special(d, who);
     await this.s.sync();
-    const first = await this.examine(this.prisma, who, this.occurrences(d).list, { online, warn: true, credit: who.students, user });
+    const first = await this.examine(this.prisma, who, this.occurrences(d).list, { online, warn: true, credit, user });
     const stop = this.stop(first, !!d.repeat, d.confirm);
     if (stop) return stop;
 
     const { tz, list } = this.occurrences(d), kind = this.kind(who.students);
     const ids = await this.s.locked(async (tx) => {
+      await this.special(d, who, tx);
       // الفحص الحاسم هنا: ما حُجز بين الفحص الأول والقفل يظهر الآن
       const bad = (await this.examine(tx, who, list, { online, warn: true, user })).find((x) => x.issues.length);
       if (bad) throw new ConflictException(bad.issues[0]);
@@ -145,12 +147,16 @@ export class PlannerService {
           id: randomUUID(), yearId: who.yearId, sectionId: who.sectionId, sectionSubjectId: ss.id, teacherId: who.teacherId, date, periodNo: await next(date), startsAt: x.startsAt, endsAt: x.endsAt,
           room: d.room || null, title: d.title || null, description: d.description || null, kind, online, seriesId: series ? series.id : null, createdById: user.id, changedById: user.id,
           // الإشعار بالحصة يكفي الآن، فلا يلحقه تذكير حلّ وقته قبل إنشائها
-          remindedAt: now, confirmedAt: now,
+          remindedAt: now, confirmedAt: now, isTrial: !!d.isTrial, makeupForId: d.makeupForId ?? null,
         });
       }
+      // تعويض سابق أُلغي يترك مكانه للجديد
+      if (d.makeupForId) await tx.scheduledLesson.updateMany({ where: { makeupForId: d.makeupForId, status: 'CANCELLED' }, data: { makeupForId: null } });
       await tx.scheduledLesson.createMany({ data: rows });
       if (who.students) await tx.lessonStudent.createMany({ data: rows.flatMap((r) => who.students!.map((studentId) => ({ lessonId: r.id!, studentId }))) });
-      await this.credits.reserve(tx, rows.map((r) => ({ id: r.id!, date: r.date as Date, kind })), who.students, user.id);
+      // التجريبية مجانية. والتعويض عن حصة خُصمت لا يُخصم مرة ثانية
+      const paid = d.makeupForId ? (await tx.lessonCreditUse.findMany({ where: { lessonId: d.makeupForId, state: 'CHARGED' }, select: { studentId: true } })).map((x) => x.studentId) : [];
+      if (!d.isTrial) await this.credits.reserve(tx, rows.map((r) => ({ id: r.id!, date: r.date as Date, kind })), who.students?.filter((x) => !paid.includes(x)) ?? null, user.id);
       return rows.map((r) => r.id!);
     });
 
@@ -159,8 +165,24 @@ export class PlannerService {
     const zoomError = online ? await this.zoom.prepareLessons(d.repeat ? ids.filter((_, i) => list[i].startsAt <= soon) : ids, { quiet: user.role === 'ADMIN', notifyReady: true }) : null;
     const l = await this.find(ids[0]);
     await this.audit.log({ userId: user.id, action: 'LESSON_ADDED', entity: 'ScheduledLesson', entityId: l.id, details: { subject: l.sectionSubject.subject.name, startsAt: l.startsAt, kind, count: ids.length, series: l.seriesId } });
-    await this.s.tell(user, l, 'CREATED', d.repeat ? 'حصص متكررة جديدة' : 'حصة جديدة', (t) => (d.repeat ? `${this.s.name(l)} — عدد الحصص ${ids.length}، من ${t(list[0].startsAt)} إلى ${t(list[list.length - 1].startsAt)}` : `${this.s.name(l)} — ${t(l.startsAt)}`));
+    await this.s.tell(user, l, 'CREATED', d.repeat ? 'حصص متكررة جديدة' : d.isTrial ? 'حصة تجريبية مجانية' : d.makeupForId ? 'حصة تعويض' : 'حصة جديدة', (t) => (d.repeat ? `${this.s.name(l)} — عدد الحصص ${ids.length}، من ${t(list[0].startsAt)} إلى ${t(list[list.length - 1].startsAt)}` : `${this.s.name(l)} — ${t(l.startsAt)}`));
     return { message: d.repeat ? `أُضيفت الحصص، وعددها ${ids.length}` : 'أُضيفت الحصة', count: ids.length, lesson: this.s.view(user, l), zoomWarning: zoomError };
+  }
+
+  /** شروط الحصة التجريبية وحصة التعويض. تُفحص مرة قبل الحفظ ومرة داخل القفل */
+  private async special(d: Plan, who: Who, tx: Tx = this.prisma) {
+    if (d.repeat && (d.isTrial || d.makeupForId)) throw new BadRequestException('الحصة التجريبية وحصة التعويض لا تتكرران');
+    if (d.isTrial) {
+      if (who.students?.length !== 1) throw new BadRequestException('الحصة التجريبية لطالب واحد');
+      if (!((await tx.financeSettings.findUnique({ where: { id: 1 } }))?.trialEnabled ?? true)) throw new BadRequestException('الحصص التجريبية متوقفة من إعدادات الأسعار');
+      if (await tx.scheduledLesson.count({ where: { isTrial: true, status: 'SCHEDULED', students: { some: { studentId: who.students[0] } } } })) throw new ConflictException('أخذ هذا الطالب حصته التجريبية المجانية');
+    }
+    if (d.makeupForId) {
+      const old = await tx.scheduledLesson.findUnique({ where: { id: d.makeupForId }, include: { makeup: { select: { status: true } } } });
+      if (!old || old.sectionSubjectId !== d.sectionSubjectId) throw new BadRequestException('حصة التعويض تكون للمادة والشعبة نفسيهما');
+      if (old.status !== 'CANCELLED') throw new BadRequestException('التعويض يكون عن حصة ملغاة');
+      if (old.makeup && old.makeup.status !== 'CANCELLED') throw new ConflictException('لهذه الحصة تعويض من قبل');
+    }
   }
 
   /** ما يوقف الحفظ: تعارض في حصة مفردة خطأ، وفي سلسلة قائمة يختار المستخدم منها ما يتخطاه */
@@ -275,7 +297,7 @@ export class PlannerService {
     if (teacher && !user.permissions.includes('timetable.manage')) throw new ForbiddenException(NO_ACCESS);
     if (teacher) await this.assertTeaches(user, teacher, l.sectionSubjectId);
     const people = d.studentIds !== undefined, students = people ? await this.participants(l.sectionId, d.studentIds) : studentsOf(l);
-    if (people && l.timetableEntryId && students) throw new BadRequestException('حصة الجدول الأسبوعي لكل طلاب المستوى. أضف حصة للطلاب المختارين بدلاً منها');
+    if (people && l.timetableEntryId && students) throw new BadRequestException('حصة الجدول الأسبوعي لكل طلاب الصف. أضف حصة للطلاب المختارين بدلاً منها');
     const ids = all.map((x) => x.id), groups = teacher || people ? this.groups(all, (x) => ({ ...x, teacherId: teacher ?? x.teacherId, students: people ? students : studentsOf(x) })) : [];
     await this.s.sync();
     const had = studentsOf(l) ?? [], notes: Warning[] = [];

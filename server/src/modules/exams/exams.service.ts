@@ -122,7 +122,7 @@ export class ExamsService {
     return { message: 'حُذف السؤال من البنك. الاختبارات التي استعملته لا تتغير' };
   }
 
-  /** ما يملأ به المعلم النماذج: مواده ومستوياتها والمستويات التعليمية */
+  /** ما يملأ به المعلم النماذج: مواده وصفوفها والصفوف التعليمية */
   async options(user: AuthUser) {
     const ids = user.role === 'ADMIN' ? undefined : await this.scope.teacherSectionSubjectIds(user.teacherId!);
     const [subjects, levels, targets] = await Promise.all([
@@ -396,7 +396,7 @@ export class ExamsService {
   async onPaper(user: AuthUser, examId: string, dto: { studentId: string; replies: Reply[] }) {
     const e = await this.managed(user, examId);
     if (e.status === 'DRAFT') throw new BadRequestException('انشر الاختبار أولاً');
-    if (!(await this.prisma.enrollment.count({ where: { studentId: dto.studentId, sectionId: e.sectionSubject.sectionId } }))) throw new BadRequestException('الطالب ليس في هذا المستوى');
+    if (!(await this.prisma.enrollment.count({ where: { studentId: dto.studentId, sectionId: e.sectionSubject.sectionId } }))) throw new BadRequestException('الطالب ليس في هذا الصف');
     await this.expire({ examId, studentId: dto.studentId });
     const [n, questions] = await Promise.all([this.prisma.examAttempt.count({ where: { examId, studentId: dto.studentId } }), this.prisma.examQuestion.findMany({ where: { examId } })]);
     if (n >= e.maxAttempts) throw new BadRequestException('استُعملت كل المحاولات المسموحة');

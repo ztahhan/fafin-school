@@ -8,7 +8,7 @@ export const ACCOUNT_STATUS: Record<string, { label: string; color: 'green' | 'r
   CLOSED: { label: tx('مغلق'), color: 'gray' },
 };
 export const EMPLOYMENT_LABELS: Record<string, string> = { FULL_TIME: tx('دوام كامل'), PART_TIME: tx('دوام جزئي'), CONTRACT: tx('عقد بالحصة'), TRIAL: tx('فترة تجربة') };
-export const STAGE_LABELS: Record<string, string> = { FOUNDATION: tx('التأسيس (4–6 سنوات)'), DEVELOPMENT: tx('البناء (7–9 سنوات)'), MASTERY: tx('التمكين (10–12 سنة)') };
+export const STAGE_LABELS: Record<string, string> = { FOUNDATION: tx('التأسيس (4–5 سنوات)'), DEVELOPMENT: tx('بناء (6–9 سنوات)'), MASTERY: tx('التمكين (10–12 سنة)') };
 export const GENDER_LABELS: Record<string, string> = { MALE: tx('ذكر'), FEMALE: tx('أنثى') };
 export const STUDENT_STATUS: Record<string, string> = { ACTIVE: tx('فعّال'), ARCHIVED: tx('مؤرشف'), TRANSFERRED: tx('منقول'), GRADUATED: tx('متخرج') };
 export const ASSESSMENT_TYPES: Record<string, string> = {
@@ -23,12 +23,42 @@ export const ASSESSMENT_TYPES: Record<string, string> = {
 export const ASSESSMENT_STATUS: Record<string, string> = { DRAFT: tx('مسودة'), SUBMITTED: tx('بانتظار الاعتماد'), APPROVED: tx('معتمد') };
 export const ATTENDANCE_LABELS: Record<string, string> = { PRESENT: tx('حاضر'), ABSENT: tx('غائب'), LATE: tx('متأخر'), LEFT_EARLY: tx('غادر مبكراً'), EXCUSED: tx('غياب مبرر'), REVIEW: tx('يحتاج مراجعة') };
 export const ATTENDANCE_COLORS: Record<string, 'green' | 'red' | 'amber' | 'blue' | 'purple'> = { PRESENT: 'green', ABSENT: 'red', LATE: 'amber', LEFT_EARLY: 'amber', EXCUSED: 'blue', REVIEW: 'purple' };
-export const HOMEWORK_STATUS: Record<string, string> = { PENDING: tx('لم يُحدد'), SUBMITTED: tx('سلّم'), LATE: tx('سلّم متأخراً'), MISSING: tx('لم يسلّم') };
+export const HOMEWORK_STATUS: Record<string, string> = { PENDING: tx('لم يُسلَّم بعد'), SUBMITTED: tx('سلّم'), LATE: tx('سلّم متأخراً'), MISSING: tx('لم يسلّم'), REVIEWING: tx('قيد المراجعة'), GRADED: tx('مصحح'), RESUBMIT: tx('يحتاج إعادة') };
 export const NOTE_CATEGORIES: Record<string, string> = { ACADEMIC: tx('أكاديمية'), BEHAVIOR: tx('سلوكية'), POSITIVE: tx('إيجابية'), HEALTH: tx('صحية'), GENERAL: tx('عامة') };
-export const AUDIENCE_LABELS: Record<string, string> = { ALL: tx('الجميع'), TEACHERS: tx('الأساتذة'), PARENTS: tx('أولياء الأمور'), GRADE: tx('مستوى محدد'), SECTION: tx('مستوى محدد') };
+export const AUDIENCE_LABELS: Record<string, string> = { ALL: tx('الجميع'), TEACHERS: tx('الأساتذة'), PARENTS: tx('أولياء الأمور'), GRADE: tx('صف محدد'), SECTION: tx('شعبة محددة') };
 export const DAY_NAMES = [tx('الأحد'), tx('الاثنين'), tx('الثلاثاء'), tx('الأربعاء'), tx('الخميس'), tx('الجمعة'), tx('السبت')];
 
 export const AUDIT_ACTIONS: Record<string, string> = {
+  ANNOUNCEMENT_UPDATED: tx('تعديل إعلان'),
+  CONTRACT_CREATED: tx('إنشاء عقد معلم'),
+  CONTRACT_UPDATED: tx('تعديل عقد معلم'),
+  CONTRACT_ACTIVATED: tx('تفعيل عقد معلم'),
+  CONTRACT_ENDED: tx('إنهاء عقد معلم'),
+  CONTRACT_DELETED: tx('حذف مسودة عقد'),
+  EXPENSE_ADDED: tx('إضافة مصروف'),
+  EXPENSE_VOIDED: tx('إلغاء مصروف'),
+  PAYMENT_ACCOUNT_SAVED: tx('حفظ حساب دفع'),
+  PAYMENT_ACCOUNT_DELETED: tx('حذف حساب دفع'),
+  PAYMENT_PROOF_SENT: tx('إرسال إثبات دفع'),
+  PAYMENT_PROOF_APPROVED: tx('قبول إثبات دفع'),
+  PAYMENT_PROOF_REJECTED: tx('رفض إثبات دفع'),
+  DISCOUNT_RULE_SAVED: tx('حفظ قاعدة خصم'),
+  DISCOUNT_RULE_DELETED: tx('حذف قاعدة خصم'),
+  PROFIT_PARTNER_SAVED: tx('حفظ شريك أرباح'),
+  PROFIT_PREPARED: tx('إعداد توزيع أرباح'),
+  PROFIT_APPROVED: tx('اعتماد توزيع أرباح'),
+  PROFIT_PAID: tx('دفع حصة أرباح'),
+  HOMEWORK_REVIEWED: tx('تصحيح واجب'),
+  LIBRARY_ITEM_SAVED: tx('حفظ مادة في المكتبة'),
+  LIBRARY_ITEM_DELETED: tx('حذف مادة من المكتبة'),
+  LIBRARY_CHANNEL_SAVED: tx('حفظ قناة في المكتبة'),
+  MEETING_ACCOUNT_CONNECTED: tx('ربط حساب اجتماعات'),
+  MEETING_ACCOUNT_UPDATED: tx('تعديل حساب اجتماعات'),
+  MEETING_ACCOUNT_REMOVED: tx('فصل حساب اجتماعات'),
+  MEETING_PROVIDER_SET: tx('تغيير مزوّد اجتماعات معلم'),
+  STUDENT_REGISTERED: tx('تسجيل طالب'),
+  TIMETABLE_GENERATED: tx('توليد جدول شعبة'),
+  STAGE_LAUNCHED: tx('افتتاح مرحلة بناء'),
   PLAY_PURCHASE: tx('شراء من Google Play'),
   ACCOUNT_LOCKED: tx('قفل حساب بعد محاولات دخول كثيرة'),
   ACCOUNT_UNLOCKED: tx('فتح حساب مقفل'),
@@ -94,29 +124,29 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   TERM_SET_CURRENT: tx('تعيين الفصل الحالي'),
   TERM_DELETED: tx('حذف فصل'),
   PERIODS_UPDATED: tx('تعديل جدول الحصص'),
-  GRADE_LEVEL_UPDATED: tx('تعديل مستوى'),
-  CURRICULUM_UPDATED: tx('تعديل خطة مستوى'),
+  GRADE_LEVEL_UPDATED: tx('تعديل صف'),
+  CURRICULUM_UPDATED: tx('تعديل خطة صف'),
   LEVELS_REPLACED_GRADES: tx('اعتماد المستويات بدل الصفوف والشعب'),
   SUBJECT_CREATED: tx('إضافة مادة'),
   SUBJECT_UPDATED: tx('تعديل مادة'),
   SUBJECT_DELETED: tx('حذف مادة'),
   SUBJECT_DEACTIVATED: tx('إيقاف مادة'),
-  SECTION_CREATED: tx('إنشاء مجموعة مستوى'),
+  SECTION_CREATED: tx('إنشاء شعبة'),
   SECTION_COUNT_CHANGED: tx('تعديل توزيع الطلاب'),
   SECTION_DISTRIBUTION_APPLIED: tx('تعديل توزيع الطلاب'),
   SUBJECT_TEACHERS_UPDATED: tx('تعديل معلمي مادة'),
   TEACHER_TASKS_ASSIGNED: tx('توزيع مهام على معلم'),
   ASSIGNMENT_UPDATED: tx('تعديل إسناد'),
-  SUBJECT_GRADES_UPDATED: tx('تعديل مستويات مادة'),
-  SUBJECT_SECTIONS_UPDATED: tx('تعديل مستويات مادة'),
+  SUBJECT_GRADES_UPDATED: tx('تعديل صفوف مادة'),
+  SUBJECT_SECTIONS_UPDATED: tx('تعديل صفوف مادة'),
   TEACHER_SUBJECTS_UPDATED: tx('تعديل مواد معلم'),
-  SECTION_UPDATED: tx('تعديل مستوى'),
-  SECTION_DELETED: tx('حذف مجموعة مستوى'),
-  SECTION_SUBJECT_ADDED: tx('إضافة مادة لمستوى'),
-  SECTION_SUBJECT_UPDATED: tx('تعديل مادة مستوى'),
-  SECTION_SUBJECT_REMOVED: tx('إزالة مادة من مستوى'),
-  SECTION_SUBJECTS_SYNCED: tx('مزامنة مواد المستوى'),
-  STUDENTS_ENROLLED: tx('تسجيل طلاب في مستوى'),
+  SECTION_UPDATED: tx('تعديل شعبة'),
+  SECTION_DELETED: tx('حذف شعبة'),
+  SECTION_SUBJECT_ADDED: tx('إضافة مادة لصف'),
+  SECTION_SUBJECT_UPDATED: tx('تعديل مادة صف'),
+  SECTION_SUBJECT_REMOVED: tx('إزالة مادة من صف'),
+  SECTION_SUBJECTS_SYNCED: tx('مزامنة مواد الصف'),
+  STUDENTS_ENROLLED: tx('تسجيل طلاب في صف'),
   TEACHER_ASSIGNED: tx('إسناد أستاذ'),
   TEACHER_UNASSIGNED: tx('إلغاء إسناد أستاذ'),
   STUDENT_CREATED: tx('إضافة طالب'),

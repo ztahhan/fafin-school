@@ -24,6 +24,9 @@ class SettingsDto {
   @IsOptional() @IsEmail({}, { message: 'بريد الدعم غير صحيح' }) supportEmail?: string;
   @IsOptional() @IsUrl(LINK, { message: 'رابط فيسبوك يجب أن يبدأ بـ https://' }) @MaxLength(300) facebookUrl?: string;
   @IsOptional() @IsUrl(LINK, { message: 'رابط إنستغرام يجب أن يبدأ بـ https://' }) @MaxLength(300) instagramUrl?: string;
+  @IsOptional() @IsUrl(LINK, { message: 'رابط يوتيوب يجب أن يبدأ بـ https://' }) @MaxLength(300) youtubeUrl?: string;
+  @IsOptional() @IsUrl(LINK, { message: 'رابط تيك توك يجب أن يبدأ بـ https://' }) @MaxLength(300) tiktokUrl?: string;
+  @IsOptional() @IsString() @MaxLength(200) slogan?: string;
   @IsOptional() @IsString() @MaxLength(150) principalName?: string;
   @IsOptional() @IsNumber() @Min(0) @Max(100) passMark?: number;
   @IsOptional() @IsInt() @Min(0) @Max(4) roundingDecimals?: number;

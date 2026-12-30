@@ -83,7 +83,7 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
     <div className="space-y-4">
       <Card>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label={tx('المستوى')}>
+          <Field label={tx('الصف')}>
             <SectionSelect value={sectionId} onChange={setSectionId} />
           </Field>
           <Field label={tx('التاريخ')}>
@@ -96,7 +96,7 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
       </Card>
       {!path ? (
         <Card>
-          <Empty text={tx('اختر المستوى والتاريخ والحصة لعرض قائمة الطلاب')} />
+          <Empty text={tx('اختر الصف والتاريخ والحصة لعرض قائمة الطلاب')} />
         </Card>
       ) : (
         <DataState {...q}>
@@ -136,7 +136,7 @@ export function AttendanceSheet({ initial }: { initial?: { sectionId?: string; d
               </div>
               {d.zoom.length > 0 && <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-600">{tx('دخول Zoom دليل مساعد فقط: الأسماء كما كتبها أصحابها، والقرار لك.')}</p>}
               {d.students.length === 0 ? (
-                <Empty text={tx('لا يوجد طلاب في هذا المستوى')} />
+                <Empty text={tx('لا يوجد طلاب في هذا الصف')} />
               ) : (
                 <Table>
                   <thead>
@@ -234,7 +234,7 @@ export function AttendanceSessions({ onOpen }: { onOpen: (s: SessionRow) => void
   const [sectionId, setSectionId] = useState('');
   const q = useApi<SessionRow[]>(`/attendance/sessions${qs({ sectionId })}`);
   return (
-    <Card padded={false} title={tx('جلسات الحضور المسجلة (آخر أسبوعين)')} actions={<SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل المستويات')} className="w-56" />}>
+    <Card padded={false} title={tx('جلسات الحضور المسجلة (آخر أسبوعين)')} actions={<SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل الصفوف')} className="w-56" />}>
       <DataState {...q} empty={(d) => d.length === 0}>
         {(rows) => (
           <Table>
@@ -242,7 +242,7 @@ export function AttendanceSessions({ onOpen }: { onOpen: (s: SessionRow) => void
               <tr>
                 <Th>{tx('التاريخ')}</Th>
                 <Th>{tx('الحصة')}</Th>
-                <Th>{tx('المستوى')}</Th>
+                <Th>{tx('الصف')}</Th>
                 <Th>{tx('المادة')}</Th>
                 <Th>{tx('سجّلها')}</Th>
                 <Th>{tx('الطلاب')}</Th>

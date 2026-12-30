@@ -8,10 +8,11 @@ import { NotifyService } from '../../core/notify.service';
 import { NO_ACCESS, ScopeService } from '../../core/scope.service';
 import type { AuthUser } from '../../common/auth-user';
 import { scheduleSettings } from '../schedule/settings';
+import { MeetingsService } from '../meetings/meetings.service';
 
 const MIN = 60_000, HOUR = 60 * MIN;
 const LICENSED = 2;
-const lessonInclude = { zoom: { include: { host: true } }, section: { include: { gradeLevel: true } }, sectionSubject: { include: { subject: true } } } satisfies Prisma.ScheduledLessonInclude;
+const lessonInclude = { teacher: true, meeting: true, zoom: { include: { host: true } }, section: { include: { gradeLevel: true } }, sectionSubject: { include: { subject: true } } } satisfies Prisma.ScheduledLessonInclude;
 type Lesson = Prisma.ScheduledLessonGetPayload<{ include: typeof lessonInclude }>;
 type Tx = Prisma.TransactionClient;
 interface ZoomApiMeeting { id: number; uuid?: string; join_url: string; password?: string; start_url: string; status?: string; start_time?: string }
@@ -29,7 +30,12 @@ class ZoomError extends Error {
 export class ZoomService {
   private logger = new Logger('Zoom');
   private token: { value: string; until: number } | null = null;
-  constructor(private prisma: PrismaService, private audit: AuditService, private notify: NotifyService, private scope: ScopeService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private notify: NotifyService, private scope: ScopeService, private meetings: MeetingsService) {}
+
+  /** هل للمعلم اجتماعات مباشرة: حسابه المرتبط، أو رابطه الثابت، أو زوم المركزي */
+  live(t: { meetingProvider: string | null; meetingAccountId: string | null; meetingLink: string | null }) {
+    return !!this.meetings.mode(t) || this.enabled || !!t.meetingLink;
+  }
 
   get enabled() {
     return !!(process.env.ZOOM_ACCOUNT_ID && process.env.ZOOM_CLIENT_ID && process.env.ZOOM_CLIENT_SECRET);
@@ -136,13 +142,36 @@ export class ZoomService {
     const l = await this.lesson(lessonId);
     await this.scope.assertLessonAccess(user, l);
     if (l.status === 'CANCELLED') throw new BadRequestException('أُلغيت هذه الحصة');
-    if (!l.online) throw new BadRequestException('هذه الحصة ليست مباشرة عبر Zoom');
+    if (!l.online) throw new BadRequestException('هذه الحصة ليست مباشرة');
     const s = await scheduleSettings(this.prisma), now = Date.now();
     if (now < +l.startsAt - s.joinBefore * MIN) throw new BadRequestException(`يُفتح الدخول قبل الحصة بـ ${s.joinBefore} دقيقة`);
     if (now > +l.endsAt + s.joinAfter * MIN) throw new BadRequestException('انتهت هذه الحصة');
-    if (!this.enabled) throw new ServiceUnavailableException('الحصص المباشرة غير مفعّلة بعد');
+    if (!this.live(l.teacher)) throw new ServiceUnavailableException('الحصص المباشرة غير مفعّلة بعد');
+    const mode = this.meetings.mode(l.teacher), log = () => this.audit.log({ userId: user.id, action: 'LESSON_JOINED', entity: 'ScheduledLesson', entityId: l.id });
+    if (mode === 'LINK' || (!mode && !this.enabled)) {
+      await log();
+      return { url: l.teacher.meetingLink!, password: null };
+    }
+    if (mode) {
+      try {
+        const m = l.meeting ?? (await this.own(l)), r = await this.meetings.url(user, m);
+        if (!r) {
+          // حُذف الاجتماع عند المزوّد
+          await this.meetings.forget(m.id);
+          if (again) return this.join(user, lessonId, false);
+          throw new ServiceUnavailableException('تعذر الاتصال بخدمة الاجتماعات. حاول بعد قليل');
+        }
+        await log();
+        return r;
+      } catch (e) {
+        // الرابط الثابت احتياط، فلا تضيع حصة لأن المزوّد لا يجيب. ولي الأمر والمعلم يصلان إلى الغرفة نفسها ما لم يُنشأ اجتماع
+        if (!l.teacher.meetingLink || l.meeting) throw e;
+        await log();
+        return { url: l.teacher.meetingLink, password: null };
+      }
+    }
     const m = l.zoom ?? (await this.ensure(l));
-    await this.audit.log({ userId: user.id, action: 'LESSON_JOINED', entity: 'ScheduledLesson', entityId: l.id });
+    await log();
     if (user.role === 'PARENT') return { url: m.joinUrl, password: m.password };
     try {
       // رابط المضيف يعمل ساعتين فقط، فيُطلب من زوم كل مرة ولا يُحفظ
@@ -194,32 +223,38 @@ export class ZoomService {
   }
 
   /** ينشئ الاجتماع إن لم يوجد. عند الفشل يُحفظ السبب على الحصة وتُنبَّه الإدارة مرة واحدة */
-  private async ensure(l: Lesson, o: { hostId?: string; quiet?: boolean } = {}) {
+  private ensure = (l: Lesson, o: { hostId?: string; quiet?: boolean } = {}) => this.guard(l, () => this.create(l, o.hostId), o.quiet);
+  /** اجتماع على حساب المعلم المرتبط */
+  private own = (l: Lesson, quiet?: boolean) => this.guard(l, () => this.meetings.create(l.id), quiet);
+  private async guard<T>(l: Lesson, make: () => Promise<T>, quiet?: boolean): Promise<T> {
     try {
-      return await this.create(l, o.hostId);
+      return await make();
     } catch (e) {
       const reason = e instanceof HttpException ? e.message : 'تعذر الاتصال بزوم. حاول بعد قليل';
       if (!(e instanceof HttpException)) this.logger.error((e as Error).message);
       const first = await this.prisma.$executeRaw`UPDATE "ScheduledLesson" SET "zoomError" = ${reason} WHERE "id" = ${l.id} AND "zoomError" IS NULL`;
-      if (first && !o.quiet) await this.warnAdmins(1, reason);
+      if (first && !quiet) await this.warnAdmins(1, reason);
       throw e instanceof HttpException ? e : new ServiceUnavailableException(reason);
     }
   }
   private async warnAdmins(n: number, reason: string) {
-    await this.notify.notify(await this.notify.adminUserIds('zoom.manage'), { type: 'ZOOM', title: 'حصص بلا اجتماع Zoom', body: `تعذر إنشاء اجتماع لعدد من الحصص: ${n}. ${reason}`, link: '/admin/zoom' });
+    await this.notify.notify(await this.notify.adminUserIds('zoom.manage'), { type: 'ZOOM', title: 'حصص بلا اجتماع مباشر', body: `تعذر إنشاء اجتماع لعدد من الحصص: ${n}. ${reason}`, link: '/admin/zoom' });
   }
 
   /** بعد إضافة حصص: لا يرمي خطأ، فالحصة محفوظة والاجتماع يُعاد إنشاؤه تلقائياً. يعيد سبب الفشل إن وُجد */
   async prepareLessons(ids: string[], o: { quiet?: boolean; notifyReady?: boolean } = {}): Promise<string | null> {
-    if (!this.enabled) return null;
-    let error: string | null = null;
-    for (const l of await this.prisma.scheduledLesson.findMany({ where: { id: { in: ids }, online: true, status: 'SCHEDULED', zoom: null }, include: lessonInclude, orderBy: { startsAt: 'asc' } })) {
+    let error: string | null = null, central = this.enabled;
+    for (const l of await this.prisma.scheduledLesson.findMany({ where: { id: { in: ids }, online: true, status: 'SCHEDULED', zoom: null, meeting: null }, include: lessonInclude, orderBy: { startsAt: 'asc' } })) {
+      const mode = this.meetings.mode(l.teacher);
+      if (mode === 'LINK' || (!mode && !central)) continue;
       try {
-        await this.ensure(l, o);
+        if (mode) await this.own(l, o.quiet);
+        else await this.ensure(l, o);
         if (o.notifyReady) await this.ready(l);
       } catch (e) {
         error = (e as Error).message;
-        if (e instanceof ServiceUnavailableException) break;
+        // زوم المركزي لا يجيب: لا فائدة من المحاولة مع بقية حصصه، وتبقى حصص الحسابات الأخرى
+        if (!mode && e instanceof ServiceUnavailableException) central = false;
       }
     }
     return error;
@@ -231,16 +266,15 @@ export class ZoomService {
 
   /** مهمة دورية: اجتماعات الحصص القريبة، والحذف المعلّق، وفحص الرخص */
   async maintain(now = new Date()) {
-    if (!this.enabled) return 0;
-    await this.cleanup();
+    if (this.enabled) await this.cleanup();
     const s = await scheduleSettings(this.prisma);
-    const rows = await this.prisma.scheduledLesson.findMany({ where: { status: 'SCHEDULED', online: true, zoom: null, startsAt: { gt: now, lte: new Date(+now + s.zoomAheadHours * HOUR) } }, select: { id: true, zoomError: true }, orderBy: { startsAt: 'asc' }, take: 40 });
+    const rows = await this.prisma.scheduledLesson.findMany({ where: { status: 'SCHEDULED', online: true, zoom: null, meeting: null, ...(this.enabled ? {} : { teacher: { meetingProvider: { in: ['GOOGLE', 'ZOOM'] } } }), startsAt: { gt: now, lte: new Date(+now + s.zoomAheadHours * HOUR) } }, select: { id: true, zoomError: true }, orderBy: { startsAt: 'asc' }, take: 40 });
     const error = await this.prepareLessons(rows.map((r) => r.id), { quiet: true, notifyReady: true });
     if (error) {
       const fresh = await this.prisma.scheduledLesson.count({ where: { id: { in: rows.filter((r) => !r.zoomError).map((r) => r.id) }, zoomError: { not: null } } });
       if (fresh) await this.warnAdmins(fresh, error);
     }
-    for (const h of await this.prisma.zoomHost.findMany({ where: { isActive: true, OR: [{ checkedAt: null }, { checkedAt: { lt: new Date(+now - 24 * HOUR) } }] } })) await this.checkHost(h.id).catch(() => undefined);
+    if (this.enabled) for (const h of await this.prisma.zoomHost.findMany({ where: { isActive: true, OR: [{ checkedAt: null }, { checkedAt: { lt: new Date(+now - 24 * HOUR) } }] } })) await this.checkHost(h.id).catch(() => undefined);
     return rows.length;
   }
   private async cleanup() {
@@ -256,6 +290,7 @@ export class ZoomService {
 
   /** عند إلغاء حصة أو إسقاطها من الجدول: يُحذف اجتماعها. فشل زوم لا يوقف التعديل، والحذف يُعاد لاحقاً */
   async release(lessonIds: string[]) {
+    await this.meetings.release(lessonIds);
     for (const m of await this.prisma.zoomMeeting.findMany({ where: { lessonId: { in: lessonIds } } })) await this.drop(m);
   }
   private async drop(m: { id: string; zoomId: string }) {
@@ -271,10 +306,12 @@ export class ZoomService {
 
   /** بعد تغيير موعد أو تفاصيل: يبقى الاجتماع نفسه إن كان مضيفه متاحاً في الوقت الجديد، وإلا يُنشأ غيره */
   async reschedule(lessonIds: string[]) {
+    const again = await this.meetings.reschedule(lessonIds);
+    if (again.length) await this.prepareLessons(again);
     const rows = await this.prisma.scheduledLesson.findMany({ where: { id: { in: lessonIds }, zoom: { isNot: null } }, include: lessonInclude });
     for (const l of rows) {
       const m = l.zoom!;
-      const kept = this.enabled && l.status === 'SCHEDULED' && l.online && (await this.prisma.$transaction(async (tx) => {
+      const kept = this.enabled && !this.meetings.mode(l.teacher) && l.status === 'SCHEDULED' && l.online && (await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(727001)`;
         if (!(await this.freeHost(tx, l, { hostId: m.hostId, exceptMeeting: m.id }))) return false;
         await this.call('PATCH', `/meetings/${m.zoomId}`, { topic: this.topic(l), ...this.times(l) });
@@ -299,8 +336,18 @@ export class ZoomService {
   async meeting(user: AuthUser, lessonId: string) {
     const l = await this.managed(user, lessonId);
     const m = await this.prisma.zoomMeeting.findUnique({ where: { lessonId }, include: { host: true, participants: { orderBy: { joinedAt: 'asc' } } } });
+    const own = l.meeting, account = own && (await this.prisma.meetingAccount.findUnique({ where: { id: own.accountId } }));
+    if (own)
+      return {
+        enabled: true, online: l.online, error: l.zoomError, provider: own.provider,
+        meeting: {
+          zoomId: own.externalId.replace('spaces/', ''), uuid: null, password: own.password, joinUrl: own.joinUrl, status: own.status, startsAt: own.startsAt, endsAt: own.endsAt, syncedAt: own.syncedAt,
+          host: user.role === 'ADMIN' && account ? { id: account.id, email: account.email, name: account.name } : null,
+          participants: ((own.attendance ?? []) as unknown as { name: string; joinedAt: string; leftAt: string | null }[]).map((p) => ({ name: p.name, joinedAt: p.joinedAt, leftAt: p.leftAt })),
+        },
+      };
     return {
-      enabled: this.enabled, online: l.online, error: l.zoomError,
+      enabled: this.live(l.teacher), online: l.online, error: l.zoomError, provider: this.meetings.mode(l.teacher) ?? (this.enabled ? 'CENTRAL' : 'LINK'),
       meeting: m && {
         zoomId: m.zoomId, uuid: m.uuid, password: m.password, joinUrl: m.joinUrl, status: m.status, startsAt: m.startsAt, endsAt: m.endsAt, syncedAt: m.syncedAt,
         host: user.role === 'ADMIN' ? { id: m.hostId, email: m.host.email, name: m.host.name } : null,
@@ -314,8 +361,17 @@ export class ZoomService {
     const l = await this.managed(user, lessonId);
     if (hostId && user.role !== 'ADMIN') throw new BadRequestException('اختيار المضيف للإدارة فقط');
     if (l.status === 'CANCELLED') throw new BadRequestException('أُلغيت هذه الحصة');
-    if (!l.online) throw new BadRequestException('هذه الحصة ليست مباشرة عبر Zoom');
+    if (!l.online) throw new BadRequestException('هذه الحصة ليست مباشرة');
     if (l.endsAt <= new Date()) throw new BadRequestException('انتهت هذه الحصة');
+    const mode = this.meetings.mode(l.teacher);
+    if (mode === 'LINK') return { message: 'لهذا المعلم رابط اجتماع ثابت' };
+    if (mode) {
+      if (hostId) throw new BadRequestException('حصص هذا المعلم على حسابه المرتبط. غيّر طريقة اجتماعاته من حسابات الاجتماعات');
+      if (l.meeting) return { message: 'الاجتماع موجود' };
+      await this.own(l, true);
+      await this.audit.log({ userId: user.id, action: 'ZOOM_MEETING_CREATED', entity: 'ScheduledLesson', entityId: l.id });
+      return { message: 'أُنشئ الاجتماع' };
+    }
     if (!this.enabled) throw new ServiceUnavailableException('الحصص المباشرة غير مفعّلة بعد');
     const old = l.zoom;
     if (old && (!hostId || hostId === old.hostId)) return { message: 'الاجتماع موجود' };
@@ -333,6 +389,12 @@ export class ZoomService {
 
   async removeMeeting(user: AuthUser, lessonId: string) {
     const l = await this.managed(user, lessonId);
+    if (l.meeting) {
+      if (l.meeting.status === 'STARTED') throw new BadRequestException('بدأ الاجتماع، فلا يمكن حذفه');
+      await this.meetings.release([lessonId]);
+      await this.audit.log({ userId: user.id, action: 'ZOOM_MEETING_REMOVED', entity: 'ScheduledLesson', entityId: l.id });
+      return { message: 'حُذف الاجتماع' };
+    }
     if (!l.zoom) throw new NotFoundException('لا اجتماع لهذه الحصة');
     if (l.zoom.status === 'STARTED') throw new BadRequestException('بدأ الاجتماع، فلا يمكن حذفه');
     await this.drop(l.zoom);
@@ -343,6 +405,10 @@ export class ZoomService {
   /** يقارن الاجتماع بما في زوم: المحذوف يُنشأ من جديد، والمختلف في موعده يُصحَّح */
   async sync(user: AuthUser, lessonId: string) {
     const l = await this.managed(user, lessonId), m = l.zoom;
+    if (l.meeting) {
+      for (const id of await this.meetings.reschedule([lessonId])) await this.own(await this.lesson(id), true);
+      return { message: 'الاجتماع مطابق لموعد الحصة' };
+    }
     if (!m) throw new NotFoundException('لا اجتماع لهذه الحصة');
     if (!this.enabled) throw new ServiceUnavailableException('الحصص المباشرة غير مفعّلة بعد');
     try {

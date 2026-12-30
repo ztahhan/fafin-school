@@ -7,6 +7,7 @@ import { NO_ACCESS } from '../../core/scope.service';
 import type { AuthUser } from '../../common/auth-user';
 import { paginate, toDateOnly, today } from '../../common/utils';
 import { MarketingService } from './marketing.service';
+import { Discount, PricingService } from './pricing.service';
 
 type Tx = Prisma.TransactionClient;
 export const DAY = 86_400_000;
@@ -18,13 +19,14 @@ export function addMonths(d: Date, n: number) {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, Math.min(d.getUTCDate(), last)));
 }
 const invoiceInclude = {
-  payments: { orderBy: { createdAt: 'asc' } },
+  payments: { orderBy: { createdAt: 'asc' }, include: { account: { select: { kind: true, name: true } } } },
+  proofs: { orderBy: { createdAt: 'desc' }, select: { id: true, status: true, amountMinor: true, paidOn: true, reference: true, rejectReason: true, createdAt: true, attachmentId: true, account: { select: { name: true, kind: true } } } },
   redemption: { include: { code: { select: { code: true } } } },
   subscription: { include: { plan: { select: { name: true } }, student: { select: { id: true, fullName: true } } } },
   guardian: { include: { user: { select: { id: true, fullName: true, phone: true, email: true } } } },
 } satisfies Prisma.InvoiceInclude;
 const subInclude = {
-  plan: { select: { id: true, name: true, months: true, priceMinor: true, isActive: true } },
+  plan: { select: { id: true, name: true, months: true, weeks: true, kind: true, priceMinor: true, isActive: true } },
   student: { select: { id: true, fullName: true } },
   guardian: { select: { id: true, user: { select: { fullName: true } } } },
   invoices: { select: { id: true, number: true, status: true, totalMinor: true, paidMinor: true }, orderBy: { createdAt: 'desc' } },
@@ -33,7 +35,7 @@ const subInclude = {
 
 @Injectable()
 export class FinanceService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private notify: NotifyService, private marketing: MarketingService) {}
+  constructor(private prisma: PrismaService, private audit: AuditService, private notify: NotifyService, private marketing: MarketingService, private pricing: PricingService) {}
 
   settings(tx: Tx = this.prisma) {
     return tx.financeSettings.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
@@ -51,7 +53,10 @@ export class FinanceService {
   plans() {
     return this.prisma.plan.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], include: { _count: { select: { subscriptions: true } } } });
   }
-  async savePlan(user: AuthUser, id: string | null, dto: { name: string; description?: string; priceMinor: number; months: number; isActive?: boolean; sortOrder?: number; playProductId?: string; lessonCredits?: number | null; creditPeriod?: string; creditKinds?: string[]; creditRules?: object }) {
+  async savePlan(user: AuthUser, id: string | null, dto: { name: string; description?: string; priceMinor: number; months: number; isActive?: boolean; sortOrder?: number; playProductId?: string; lessonCredits?: number | null; creditPeriod?: string; creditKinds?: string[]; creditRules?: object; weeks?: number | null; kind?: string; subjectIds?: string[]; gradeLevelIds?: string[]; showOnSite?: boolean }) {
+    if (dto.kind === 'SUBJECT' && dto.subjectIds?.length !== 1) throw new BadRequestException('باقة المادة الواحدة لها مادة واحدة');
+    if (dto.kind === 'BUNDLE' && (dto.subjectIds?.length ?? 0) < 2) throw new BadRequestException('اختر مادتين أو أكثر للباقة');
+    if ((dto.kind === 'SUBJECT' || dto.kind === 'BUNDLE') && !dto.weeks) throw new BadRequestException('باقات المواد أسبوعية. حدد عدد أسابيع السعر');
     const had = id ? (await this.prisma.plan.findUnique({ where: { id }, select: { creditsSince: true } }))?.creditsSince : null;
     const data = { ...dto, creditRules: dto.creditRules && { ...dto.creditRules }, creditsSince: dto.lessonCredits ? (had ?? new Date()) : undefined, playProductId: dto.playProductId === undefined ? undefined : dto.playProductId || null };
     // السعر محفوظ داخل كل اشتراك وفاتورة، فتغييره هنا يخص الاشتراكات القادمة فقط
@@ -91,24 +96,35 @@ export class FinanceService {
     return { items: items.map((s) => ({ ...s, state: this.state(s) })), total, page: p.page, pageSize: p.pageSize };
   }
 
-  async subscribe(user: AuthUser, dto: { studentId: string; planId: string; startsOn: string; guardianId?: string; discountCode?: string }, renewedFromId?: string) {
-    const link = await this.prisma.studentGuardian.findFirst({ where: { studentId: dto.studentId, guardianId: dto.guardianId }, orderBy: { isPrimary: 'desc' } });
-    if (!link) throw new BadRequestException('اربط الطالب بحساب ولي أمر أولاً');
-    const startsOn = toDateOnly(dto.startsOn);
-    const inv = await this.prisma.$transaction(async (tx) => {
-      // قفل الطالب: طلبان معاً لا ينشئان اشتراكين متداخلين
-      await tx.$queryRaw`SELECT 1 FROM "Student" WHERE "id" = ${dto.studentId} FOR UPDATE`;
-      const plan = await tx.plan.findUnique({ where: { id: dto.planId } });
-      if (!plan?.isActive) throw new BadRequestException('الباقة غير متاحة');
-      const endsOn = new Date(addMonths(startsOn, plan.months).getTime() - DAY);
-      if (await tx.subscription.count({ where: { studentId: dto.studentId, planId: plan.id, status: { not: 'CANCELLED' }, startsOn: { lte: endsOn }, endsOn: { gte: startsOn } } })) throw new ConflictException('للطالب اشتراك في هذه الباقة يتداخل مع هذه المدة');
-      const sub = await tx.subscription.create({ data: { studentId: dto.studentId, guardianId: link.guardianId, planId: plan.id, priceMinor: plan.priceMinor, startsOn, endsOn, renewedFromId } , include: { student: true } });
-      return this.issue(tx, { guardianId: link.guardianId, subscriptionId: sub.id, planId: plan.id, discountCode: dto.discountCode, lines: [{ text: `${plan.name} — ${sub.student.fullName} (${iso(startsOn)} / ${iso(endsOn)})`, amountMinor: plan.priceMinor }] });
-    });
+  async subscribe(user: AuthUser, dto: { studentId: string; planId?: string; subjectIds?: string[]; weeks?: number; startsOn: string; guardianId?: string; discountCode?: string }, renewedFromId?: string) {
+    const inv = await this.prisma.$transaction((tx) => this.subscribeIn(tx, dto, renewedFromId));
+    await this.subscribed(user, inv);
+    return this.invoice(user, inv.id);
+  }
+  /** ما يلي حفظ الاشتراك: الإحالة والسجل والإشعار */
+  async subscribed(user: AuthUser, inv: { id: string; number: string; guardianId: string; subscriptionId: string | null; totalMinor: number }) {
     await this.marketing.attribute(inv.guardianId);
     await this.audit.log({ userId: user.id, action: 'SUBSCRIPTION_CREATED', entity: 'Subscription', entityId: inv.subscriptionId, details: { invoice: inv.number, total: inv.totalMinor } });
     await this.announce(inv.id);
-    return this.invoice(user, inv.id);
+  }
+  async subscribeIn(tx: Tx, dto: { studentId: string; planId?: string; subjectIds?: string[]; weeks?: number; startsOn: string; guardianId?: string; discountCode?: string }, renewedFromId?: string) {
+    const link = await tx.studentGuardian.findFirst({ where: { studentId: dto.studentId, guardianId: dto.guardianId }, orderBy: { isPrimary: 'desc' } });
+    if (!link) throw new BadRequestException('اربط الطالب بحساب ولي أمر أولاً');
+    const startsOn = toDateOnly(dto.startsOn);
+      // قفل الطالب: طلبان معاً لا ينشئان اشتراكين متداخلين
+      await tx.$queryRaw`SELECT 1 FROM "Student" WHERE "id" = ${dto.studentId} FOR UPDATE`;
+      if (!dto.planId && !dto.subjectIds?.length) throw new BadRequestException('اختر باقة أو مواد');
+      const buyer = await this.pricing.buyer(tx, { studentId: dto.studentId, guardianId: link.guardianId });
+      const { plan, plans, weeks, weeklyMinor, subjectIds, subtotalMinor } = await this.pricing.lines(tx, { ...dto, gradeLevelId: buyer.gradeLevelId });
+      const endsOn = weeks ? new Date(+startsOn + (weeks * 7 - 1) * DAY) : new Date(addMonths(startsOn, plan.months).getTime() - DAY);
+      // الباقة نفسها، أو مادة مشتركة بين اشتراكين في المدة نفسها
+      if (await tx.subscription.count({ where: { studentId: dto.studentId, status: { not: 'CANCELLED' }, startsOn: { lte: endsOn }, endsOn: { gte: startsOn }, OR: [{ planId: plan.id, ...(plan.kind === 'CUSTOM' ? { subjectIds: { hasSome: subjectIds } } : {}) }, ...(subjectIds.length ? [{ subjectIds: { hasSome: subjectIds } }] : [])] } })) throw new ConflictException('للطالب اشتراك في هذه الباقة يتداخل مع هذه المدة');
+      const priced = await this.pricing.discounts(tx, { buyer, planIds: plans.map((p) => p.id), subtotalMinor, code: dto.discountCode });
+      if (priced.codeIgnored) throw new BadRequestException('الخصم الحالي أكبر من رمز الخصم ولا يُجمع معه. أكمل بلا رمز');
+      const sub = await tx.subscription.create({ data: { studentId: dto.studentId, guardianId: link.guardianId, planId: plan.id, priceMinor: subtotalMinor, startsOn, endsOn, renewedFromId, weeks, subjectIds, weeklyMinor }, include: { student: true } });
+      const span = `${sub.student.fullName} (${iso(startsOn)} / ${iso(endsOn)})`;
+      const lines = weeks ? plans.map((p) => ({ text: `${p.name} — ${span}${weeks > 1 ? ` × ${weeks}` : ''}`, amountMinor: Math.round((p.priceMinor / p.weeks!) * weeks) })) : [{ text: `${plan.name} — ${span}`, amountMinor: plan.priceMinor }];
+      return this.issue(tx, { guardianId: link.guardianId, subscriptionId: sub.id, lines, discounts: priced.discounts });
   }
 
   async renew(user: AuthUser, id: string, dto: { discountCode?: string }) {
@@ -118,7 +134,7 @@ export class FinanceService {
     if (s.renewal && s.renewal.status !== 'CANCELLED') throw new ConflictException('جُدّد هذا الاشتراك من قبل');
     if (s.renewal) await this.prisma.subscription.update({ where: { id: s.renewal.id }, data: { renewedFromId: null } });
     const next = new Date(Math.max(s.endsOn.getTime() + DAY, today().getTime()));
-    return this.subscribe(user, { studentId: s.studentId, guardianId: s.guardianId, planId: s.planId, startsOn: iso(next), discountCode: dto.discountCode }, s.id);
+    return this.subscribe(user, { studentId: s.studentId, guardianId: s.guardianId, planId: s.planId, subjectIds: s.subjectIds, weeks: s.weeks ?? undefined, startsOn: iso(next), discountCode: dto.discountCode }, s.id);
   }
 
   async cancelSubscription(user: AuthUser, id: string, reason: string) {
@@ -135,23 +151,23 @@ export class FinanceService {
   }
 
   // ------------------------------------------------------------ الفواتير
-  private async issue(tx: Tx, d: { guardianId: string; subscriptionId?: string; planId?: string; discountCode?: string; lines: { text: string; amountMinor: number }[]; dueOn?: Date }) {
+  private async issue(tx: Tx, d: { guardianId: string; subscriptionId?: string; discounts?: Discount[]; lines: { text: string; amountMinor: number }[]; dueOn?: Date }) {
     const s = await this.settings(tx);
     const g = await tx.guardian.findUnique({ where: { id: d.guardianId }, include: { user: true } });
     if (!g) throw new NotFoundException('ولي الأمر غير موجود');
     const subtotalMinor = d.lines.reduce((a, l) => a + l.amountMinor, 0);
-    const discount = d.discountCode ? await this.marketing.price(tx, d.discountCode, d.guardianId, d.planId, subtotalMinor) : null;
-    const totalMinor = subtotalMinor - (discount?.amountMinor ?? 0);
+    const discountMinor = (d.discounts ?? []).reduce((a, x) => a + x.amountMinor, 0), code = d.discounts?.find((x) => x.codeId);
+    const totalMinor = subtotalMinor - discountMinor;
     const issuedOn = today();
     const free = totalMinor === 0;
     const draft = await tx.invoice.create({
       data: {
         number: `tmp-${crypto.randomUUID()}`, guardianId: d.guardianId, subscriptionId: d.subscriptionId, billTo: g.user.fullName, lines: d.lines, currency: s.currency, subtotalMinor,
-        discountMinor: discount?.amountMinor ?? 0, totalMinor, issuedOn, dueOn: d.dueOn ?? new Date(issuedOn.getTime() + s.invoiceDueDays * DAY), status: free ? 'PAID' : 'OPEN',
+        discountMinor, discounts: d.discounts?.length ? (d.discounts as unknown as Prisma.InputJsonValue) : undefined, totalMinor, issuedOn, dueOn: d.dueOn ?? new Date(issuedOn.getTime() + s.invoiceDueDays * DAY), status: free ? 'PAID' : 'OPEN',
       },
     });
     const inv = await tx.invoice.update({ where: { id: draft.id }, data: { number: `${s.invoicePrefix}-${issuedOn.getUTCFullYear()}-${String(draft.seq).padStart(5, '0')}` } });
-    if (discount) await tx.discountRedemption.create({ data: { codeId: discount.codeId, guardianId: d.guardianId, invoiceId: inv.id, amountMinor: discount.amountMinor } });
+    if (code) await tx.discountRedemption.create({ data: { codeId: code.codeId!, guardianId: d.guardianId, invoiceId: inv.id, amountMinor: code.amountMinor } });
     if (free && d.subscriptionId) await tx.subscription.update({ where: { id: d.subscriptionId }, data: { status: 'ACTIVE' } });
     return inv;
   }
@@ -198,16 +214,18 @@ export class FinanceService {
     return (await tx.creditEntry.aggregate({ where: { guardianId }, _sum: { amountMinor: true } }))._sum.amountMinor ?? 0;
   }
 
-  async pay(user: AuthUser, id: string, dto: { requestId: string; amountMinor: number; method: PaymentMethod; receivedOn: string; reference?: string; note?: string; failed?: boolean }) {
+  async pay(user: AuthUser, id: string, dto: { requestId: string; amountMinor: number; method: PaymentMethod; receivedOn: string; reference?: string; note?: string; failed?: boolean; accountId?: string }) {
     const receivedOn = toDateOnly(dto.receivedOn);
     if (receivedOn > today()) throw new BadRequestException('تاريخ الاستلام في المستقبل');
     const done = await this.prisma.payment.findUnique({ where: { requestId: dto.requestId } });
     if (done) return this.invoice(user, done.invoiceId);
-    let paid = false, reward: Awaited<ReturnType<MarketingService['qualify']>> = null;
+    let paid = false, repeated = false, reward: Awaited<ReturnType<MarketingService['qualify']>> = null;
     try {
       await this.prisma.$transaction(async (tx) => {
         const i = await this.lock(tx, id);
-        const row = { requestId: dto.requestId, invoiceId: id, method: dto.method, amountMinor: dto.amountMinor, receivedOn, reference: dto.reference || null, note: dto.note || null, recordedById: user.id };
+        // ضغطتان في اللحظة نفسها: الثانية انتظرت القفل، والدفعة سُجلت
+        if (await tx.payment.count({ where: { requestId: dto.requestId } })) return void (repeated = true);
+        const row = { requestId: dto.requestId, invoiceId: id, method: dto.method, amountMinor: dto.amountMinor, receivedOn, reference: dto.reference || null, note: dto.note || null, recordedById: user.id, accountId: dto.accountId ?? null };
         if (dto.failed) return void (await tx.payment.create({ data: { ...row, kind: 'FAILED' } }));
         if (dto.amountMinor > i.totalMinor - i.paidMinor) throw new BadRequestException('المبلغ أكبر من المتبقي على الفاتورة');
         if (dto.method === 'CREDIT') {
@@ -226,6 +244,7 @@ export class FinanceService {
       throw e;
     }
     const inv = await this.invoice(user, id);
+    if (repeated) return inv;
     await this.audit.log({ userId: user.id, action: dto.failed ? 'PAYMENT_FAILED' : 'PAYMENT_RECORDED', entity: 'Invoice', entityId: id, details: { number: inv.number, amount: dto.amountMinor, method: dto.method, reference: dto.reference } });
     if (!dto.failed) await this.notify.notify(await this.owner(id), { type: 'PAYMENT', title: 'تأكيد دفعة', body: `${inv.number} — ${money(dto.amountMinor, inv.currency)}`, link: '/parent/billing' });
     if (reward) await this.notify.notify([(reward as { userId: string }).userId], { type: 'REFERRAL', title: 'أُضيفت مكافأة إحالة إلى رصيدك', body: money((reward as { amountMinor: number }).amountMinor, inv.currency), link: '/parent/billing' });
@@ -294,7 +313,10 @@ export class FinanceService {
       this.subscriptions({ guardianId, pageSize: 100 }), this.invoices({ guardianId, pageSize: 100 }), this.credit(guardianId),
       this.prisma.creditEntry.findMany({ where: { guardianId }, orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, amountMinor: true, reason: true, createdAt: true } }), this.settings(),
     ]);
-    return { subscriptions: subs.items, invoices: invoices.items, creditMinor, credits, currency: s.currency, paymentInstructions: s.paymentInstructions, referral: s.referralEnabled ? await this.marketing.myReferral(guardianId, s) : null };
+    // آخر إثبات لكل فاتورة مفتوحة، حتى يعرف ولي الأمر أنه قيد المراجعة أو رُفض ولماذا
+    const proofs = await this.prisma.paymentProof.findMany({ where: { invoiceId: { in: invoices.items.filter((i) => i.status === 'OPEN').map((i) => i.id) } }, orderBy: { createdAt: 'asc' }, select: { invoiceId: true, status: true, rejectReason: true } });
+    const last = new Map(proofs.map((p) => [p.invoiceId, { status: p.status, rejectReason: p.rejectReason }]));
+    return { subscriptions: subs.items, invoices: invoices.items.map((i) => ({ ...i, proof: last.get(i.id) ?? null })), creditMinor, credits, currency: s.currency, paymentInstructions: s.paymentInstructions, referral: s.referralEnabled ? await this.marketing.myReferral(guardianId, s) : null };
   }
 
   // ------------------------------------------------------------ التقارير
@@ -349,6 +371,21 @@ export class FinanceService {
       const first = await this.prisma.subscription.updateMany({ where: { id: s.id, expiryNotifiedAt: null }, data: { expiryNotifiedAt: new Date() } });
       if (first.count) await this.notify.notify([s.guardian.userId], { type: 'SUBSCRIPTION', title: 'اقترب انتهاء الاشتراك', body: `${s.plan.name} — ${s.student.fullName} — ${iso(s.endsOn)}`, link: '/parent/billing' });
     }
+    return rows.length;
+  }
+
+  /** مهمة دورية: تذكير قبل الاستحقاق بيومين، وتنبيه حين تتأخر الفاتورة. كل منهما مرة واحدة */
+  async remindInvoices() {
+    const t = today(), soon = { gte: t, lte: new Date(+t + 2 * DAY) };
+    const rows = await this.prisma.invoice.findMany({ where: { status: 'OPEN', OR: [{ dueOn: soon, dueRemindedAt: null, createdAt: { lt: new Date(Date.now() - DAY) } }, { dueOn: { lt: t, gte: new Date(+t - 30 * DAY) }, overdueNotifiedAt: null }] }, include: { guardian: { select: { userId: true } } }, take: 200 });
+    let late = 0;
+    for (const i of rows) {
+      const over = i.dueOn < t, field = over ? 'overdueNotifiedAt' : 'dueRemindedAt';
+      if (!(await this.prisma.invoice.updateMany({ where: { id: i.id, [field]: null }, data: { [field]: new Date() } })).count) continue;
+      if (over) late++;
+      await this.notify.notify([i.guardian.userId], { type: 'INVOICE_DUE', title: over ? 'فاتورة متأخرة' : 'يقترب موعد فاتورة', body: `${i.number} — ${iso(i.dueOn)}`, link: '/parent/billing' });
+    }
+    if (late) await this.notify.notify(await this.notify.adminUserIds('finance.manage'), { type: 'INVOICE_DUE', title: 'فواتير متأخرة', body: `عدد الفواتير التي تأخرت الآن: ${late}`, link: '/admin/finance' });
     return rows.length;
   }
 }

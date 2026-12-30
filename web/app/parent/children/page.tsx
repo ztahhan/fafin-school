@@ -34,9 +34,9 @@ export default function ParentChildrenPage() {
                     <dl className="mt-2 grid grid-cols-2 gap-1 text-sm">
                       <dt className="text-slate-500">{tx('رقم الطالب')}</dt>
                       <dd>{c.studentNumber}</dd>
-                      <dt className="text-slate-500">{tx('المستوى')}</dt>
+                      <dt className="text-slate-500">{tx('الصف')}</dt>
                       <dd>{c.section ? `${sectionLabel(c.section)}` : '—'}</dd>
-                      <dt className="text-slate-500">{tx('مشرف المستوى')}</dt>
+                      <dt className="text-slate-500">{tx('مشرف الصف')}</dt>
                       <dd>{c.section?.homeroomTeacher?.user.fullName ?? '—'}</dd>
                       <dt className="text-slate-500">{tx('الجنس')}</dt>
                       <dd>{GENDER_LABELS[c.gender]}</dd>

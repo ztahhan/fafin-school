@@ -27,10 +27,10 @@ export function SubjectPath({ sid, cid }: { sid: string; cid: string }) {
     <DataState {...q}>
       {(d) => (
         <div>
-          <PageHeader back={home(d.curriculum.code)} title={`${SUBJECT_ICONS[d.curriculum.code] ?? '📘'} ${tr(d.curriculum.title)}`} subtitle={d.level.id === d.studentLevelId ? tx('مستوى طفلك: {0}', d.level.name) : tx('تتصفح مستوى آخر: {0}', d.level.name)} />
-          <Field label={tx('المستوى')} className="mb-4 max-w-sm"><Select value={d.level.id} onChange={(e) => setLevel(e.target.value)} options={d.levels.map((l) => ({ value: l.id, label: `${l.name}${l.id === d.studentLevelId ? ` — ${tx('مستوى طفلك')}` : ''}` }))} /></Field>
+          <PageHeader back={home(d.curriculum.code)} title={`${SUBJECT_ICONS[d.curriculum.code] ?? '📘'} ${tr(d.curriculum.title)}`} subtitle={d.level.id === d.studentLevelId ? tx('مستوى طفلك: {0}', d.level.name) : tx('تتصفح صف آخر: {0}', d.level.name)} />
+          <Field label={tx('الصف')} className="mb-4 max-w-sm"><Select value={d.level.id} onChange={(e) => setLevel(e.target.value)} options={d.levels.map((l) => ({ value: l.id, label: `${l.name}${l.id === d.studentLevelId ? ` — ${tx('مستوى طفلك')}` : ''}` }))} /></Field>
           <div className="space-y-4">
-            {!d.units.length && <Empty text={tx('لا وحدات في هذا المستوى بعد')} />}
+            {!d.units.length && <Empty text={tx('لا وحدات في هذا الصف بعد')} />}
             {d.units.map((u) => (
               <Card key={u.id} title={<span className="flex flex-wrap items-center gap-2">{u.title} <Badge>{u.track ? QURAN_TRACKS[u.track] : tx('الفصل {0}', u.termNo)}</Badge></span>}>
                 {u.description && <p className="mb-2 text-sm text-slate-600">{u.description}</p>}

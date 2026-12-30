@@ -7,6 +7,7 @@ import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { ASSESSMENT_STATUS, ATTENDANCE_COLORS, ATTENDANCE_LABELS, fmtDate, fmtDateTime, fmtNum, GENDER_LABELS, HOMEWORK_STATUS, NOTE_CATEGORIES, ROLE_LABELS, scoreColor, STUDENT_STATUS } from '@/lib/format';
 import { useFeedback } from './feedback';
+import { HomeworkState, HomeworkSubmit, Stars } from './homework-work';
 import { PhoneText } from './phone';
 import { Badge, Button, Card, Checkbox, DataState, Empty, Field, Modal, Select, StatCard, Table, Td, Textarea, Th } from './ui';
 import { periodLabel } from './lessons';
@@ -34,7 +35,7 @@ export function StudentGrades({ studentId }: { studentId: string }) {
   return (
     <DataState {...q}>
       {(d) => {
-        if (!d.enrollment) return <Empty text={tx('الطالب غير مسجل في مستوى خلال السنة الحالية')} />;
+        if (!d.enrollment) return <Empty text={tx('الطالب غير مسجل في صف خلال السنة الحالية')} />;
         const r = d.result;
         return (
           <div className="space-y-4">
@@ -43,7 +44,7 @@ export function StudentGrades({ studentId }: { studentId: string }) {
               {d.terms.map((t) => (
                 <StatCard key={t.id} label={tx('معدل {0}', t.name)} value={<span className={scoreColor(r?.termOverall[t.id], d.passMark)}>{fmtNum(r?.termOverall[t.id])}</span>} />
               ))}
-              {d.rank && <StatCard label={tx('الترتيب في المستوى')} value={d.rank.rank ? `${d.rank.rank} / ${d.rank.of}` : '—'} />}
+              {d.rank && <StatCard label={tx('الترتيب في الصف')} value={d.rank.rank ? `${d.rank.rank} / ${d.rank.of}` : '—'} />}
             </div>
             {me.role === 'PARENT' && <p className="text-xs text-slate-500">{tx('تظهر هنا العلامات المعتمدة من الإدارة فقط.')}</p>}
             {me.role !== 'PARENT' && <p className="text-xs text-slate-500">{tx('المعدلات تشمل العلامات غير المعتمدة بعد (مسودة/بانتظار الاعتماد).')}</p>}
@@ -330,18 +331,18 @@ interface ParentHomework {
   sectionSubject: { subject: { name: string } };
   teacher: { user: { fullName: string } } | null;
   attachments: { id: string; originalName: string }[];
-  children: { studentId: string; status: string }[];
+  children: { studentId: string; status: string; state: string; last: { score: number | null; stars: number | null; feedback: string | null } | null }[];
 }
 export function ParentHomeworkList({ studentId }: { studentId?: string }) {
+  const { me } = useSession();
+  const [open, setOpen] = useState<{ id: string; studentId: string } | null>(null);
   const q = useApi<ParentHomework[]>(`/homework${studentId ? `?studentId=${studentId}` : ''}`);
-  const now = Date.now();
   return (
     <DataState {...q} empty={(d) => d.length === 0}>
       {(items) => (
         <div className="grid gap-3 md:grid-cols-2">
           {items.map((h) => {
-            const due = new Date(h.dueDate).getTime();
-            const st = h.children.find((c) => !studentId || c.studentId === studentId)?.status ?? 'PENDING';
+            const mine = (h.children ?? []).find((c) => !studentId || c.studentId === studentId);
             return (
               <div key={h.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="mb-1 flex items-start justify-between gap-2">
@@ -349,11 +350,7 @@ export function ParentHomeworkList({ studentId }: { studentId?: string }) {
                     <div className="text-xs font-medium text-brand-700">{h.sectionSubject.subject.name}</div>
                     <div className="font-semibold text-slate-800">{h.title}</div>
                   </div>
-                  {due < now ? (
-                    <Badge color={st === 'SUBMITTED' ? 'green' : st === 'MISSING' ? 'red' : st === 'LATE' ? 'amber' : 'gray'}>{HOMEWORK_STATUS[st]}</Badge>
-                  ) : (
-                    <Badge color="blue">{tx('قادم')}</Badge>
-                  )}
+                  {mine && <HomeworkState state={mine.state} />}
                 </div>
                 {h.description && <p className="mb-2 whitespace-pre-line text-sm text-slate-600">{h.description}</p>}
                 <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
@@ -361,9 +358,13 @@ export function ParentHomeworkList({ studentId }: { studentId?: string }) {
                   {h.teacher && <span>{h.teacher.user.fullName}</span>}
                 </div>
                 {h.attachments.length > 0 && <AttachmentLinks files={h.attachments} />}
+                {!!mine?.last?.stars && <div className="mt-2"><Stars n={mine.last.stars} /></div>}
+                {mine?.last?.feedback && <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-sm text-emerald-950">{mine.last.feedback}</p>}
+                {mine && me.role === 'PARENT' && <Button size="sm" className="mt-3" variant={['PENDING', 'RESUBMIT'].includes(mine.state) ? 'primary' : 'secondary'} onClick={() => setOpen({ id: h.id, studentId: mine.studentId })}>{mine.state === 'RESUBMIT' ? tx('إعادة الحل') : mine.state === 'PENDING' ? tx('تسليم الحل') : tx('التفاصيل')}</Button>}
               </div>
             );
           })}
+          {open && <HomeworkSubmit {...open} onClose={() => setOpen(null)} onSaved={q.reload} />}
         </div>
       )}
     </DataState>
@@ -443,7 +444,7 @@ export function StudentInfo({ s }: { s: StudentFull }) {
       </Card>
       <div className="space-y-4">
         <Card title={tx('السجل الدراسي')}>
-          {s.enrollments.length === 0 && <p className="text-sm text-slate-400">{tx('غير مسجل في أي مستوى')}</p>}
+          {s.enrollments.length === 0 && <p className="text-sm text-slate-400">{tx('غير مسجل في أي صف')}</p>}
           <ul className="space-y-2 text-sm">
             {s.enrollments.map((e) => (
               <li key={e.id} className="flex items-center justify-between">

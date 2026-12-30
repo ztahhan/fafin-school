@@ -17,12 +17,15 @@ export interface Invoice {
   guardian: { id: string; fullName: string; phone: string | null; email: string | null };
 }
 interface InvoiceFull extends Invoice {
-  payments: { id: string; kind: 'PAYMENT' | 'REFUND' | 'FAILED'; method: string; amountMinor: number; receivedOn: string; reference: string | null; note: string | null }[];
+  payments: { id: string; kind: 'PAYMENT' | 'REFUND' | 'FAILED'; method: string; amountMinor: number; receivedOn: string; reference: string | null; note: string | null; account?: { name: string } | null }[];
+  proofs?: { id: string; status: string; amountMinor: number; paidOn: string; reference: string | null; rejectReason: string | null; account: { name: string } }[];
+  discounts?: { label: string; percent: number | null; amountMinor: number }[] | null;
+  subscription?: { student: { fullName: string }; plan: { name: string } } | null;
   redemption: { code: { code: string } } | null; paymentInstructions: string | null; creditMinor: number;
   school: { schoolName: string; address: string | null; phone: string | null; email: string | null } | null;
 }
-export interface FinanceSettings { currency: string; invoicePrefix: string; invoiceDueDays: number; paymentInstructions: string | null; referralEnabled: boolean; referralRewardMinor: number; referralMinPaidMinor: number; teachersSeeEarnings: boolean; payAllAbsentPercent: number; payCancelledPercent: number }
-export interface Subscription { id: string; state: string; startsOn: string; endsOn: string; priceMinor: number; cancelReason: string | null; plan: { id: string; name: string; months: number }; student: { id: string; fullName: string }; guardian: { id: string; user: { fullName: string } }; invoices: { id: string; number: string; status: string }[]; renewal: { id: string } | null }
+export interface FinanceSettings { currency: string; invoicePrefix: string; invoiceDueDays: number; paymentInstructions: string | null; referralEnabled: boolean; referralRewardMinor: number; referralMinPaidMinor: number; teachersSeeEarnings: boolean; maxDiscountPercent: number; trialEnabled: boolean; payAllAbsentPercent: number; payCancelledPercent: number }
+export interface Subscription { id: string; state: string; startsOn: string; endsOn: string; priceMinor: number; cancelReason: string | null; plan: { id: string; name: string; months: number; weeks: number | null; kind: string }; student: { id: string; fullName: string }; guardian: { id: string; user: { fullName: string } }; invoices: { id: string; number: string; status: string }[]; renewal: { id: string } | null }
 
 export const METHODS: Record<string, string> = { CASH: tx('نقداً'), TRANSFER: tx('حوالة بنكية'), CARD: tx('بطاقة'), CREDIT: tx('من رصيد الحساب'), OTHER: tx('أخرى') };
 const SUB_STATES: Record<string, [string, 'green' | 'amber' | 'red' | 'blue' | 'gray']> = { PENDING: [tx('بانتظار الدفع'), 'amber'], ACTIVE: [tx('فعّال'), 'green'], UPCOMING: [tx('يبدأ لاحقاً'), 'blue'], EXPIRED: [tx('منتهٍ'), 'gray'], CANCELLED: [tx('ملغى'), 'red'] };
@@ -48,7 +51,7 @@ function Totals({ i }: { i: InvoiceFull }) {
   return (
     <div className="ms-auto w-full max-w-xs text-sm">
       {!!i.discountMinor && row(tx('المجموع'), i.subtotalMinor)}
-      {!!i.discountMinor && row(i.redemption ? tx('خصم {0}', i.redemption.code.code) : tx('خصم'), -i.discountMinor)}
+      {i.discounts?.length ? i.discounts.map((d) => <div key={d.label}>{row(`${tr(d.label)}${d.percent ? ` (${d.percent}%)` : ''}`, -d.amountMinor)}</div>) : !!i.discountMinor && row(i.redemption ? tx('خصم {0}', i.redemption.code.code) : tx('خصم'), -i.discountMinor)}
       {row(tx('الإجمالي'), i.totalMinor, true)}
       {!!i.paidMinor && row(tx('المدفوع'), i.paidMinor)}
       {!!i.refundedMinor && row(tx('المسترد'), i.refundedMinor)}
@@ -91,13 +94,36 @@ function InvoiceSheet({ i, onDone }: { i: InvoiceFull; onDone: () => void }) {
   );
 }
 
+/** سند قبض لدفعة واحدة، نقداً كانت أو حوالة */
+function ReceiptSheet({ i, p, onDone }: { i: InvoiceFull; p: InvoiceFull['payments'][number]; onDone: () => void }) {
+  const row = (label: string, v: React.ReactNode) => <div className="flex justify-between gap-6 border-b border-slate-200 py-2.5"><dt className="text-slate-500">{label}</dt><dd className="font-semibold">{v}</dd></div>;
+  return (
+    <PrintSheets fileName={`${tx('سند قبض')} ${i.number}`} onDone={onDone}>
+      <section>
+        <header className="flex items-start justify-between border-b-2 border-brand-700 pb-4">
+          <div><h1 className="text-2xl font-bold text-slate-900">{p.kind === 'REFUND' ? tx('سند استرداد') : tx('سند قبض')}</h1><p dir="ltr" className="tabular mt-1 text-start text-lg font-semibold text-slate-700 rtl:text-right">{i.number}-{p.id.slice(0, 6).toUpperCase()}</p></div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/harf/logo.svg" alt={tx('منصة حرف التعليمية')} className="h-14 w-auto" />
+        </header>
+        <p className="mt-8 text-center text-3xl font-bold"><Money v={p.amountMinor} c={i.currency} /></p>
+        <dl className="mx-auto mt-6 max-w-lg text-sm">
+          {row(p.kind === 'REFUND' ? tx('أُعيد إلى') : tx('استلمنا من'), i.billTo)}{i.subscription && row(tx('عن الطالب'), i.subscription.student.fullName)}{row(tx('عن الفاتورة'), <bdi>{i.number}</bdi>)}{row(tx('الطريقة'), [METHODS[p.method], p.account?.name].filter(Boolean).join(' · '))}{row(tx('التاريخ'), fmtDate(p.receivedOn))}{p.reference && row(tx('رقم العملية'), <bdi>{p.reference}</bdi>)}{row(tx('المتبقي على الفاتورة'), <Money v={Math.max(0, i.dueMinor)} c={i.currency} />)}
+        </dl>
+        <div className="mt-16 flex justify-between px-8 text-sm text-slate-600"><span>{tx('توقيع المستلم')}: ........................</span><span>{tx('تاريخ الإصدار')}: {fmtDate(isoDate())}</span></div>
+        <footer className="mt-16 border-t border-slate-200 pt-3 text-xs text-slate-500">{tx('منصة حرف التعليمية')} · harfp.online · info@harfp.online</footer>
+      </section>
+    </PrintSheets>
+  );
+}
+
+const PROOF_TEXT: Record<string, [string, 'amber' | 'green' | 'red']> = { PENDING: [tx('إثباتك قيد المراجعة'), 'amber'], APPROVED: [tx('اعتُمد الإثبات'), 'green'], REJECTED: [tx('رُفض الإثبات'), 'red'] };
 type Act = 'pay' | 'refund' | null;
 /** تفاصيل فاتورة. manage: تسجيل الدفعات والاسترداد والإلغاء */
-export function InvoiceModal({ id, manage, onClose, onChanged }: { id: string; manage?: boolean; onClose: () => void; onChanged?: () => void }) {
+export function InvoiceModal({ id, manage, onClose, onChanged, onPay }: { id: string; manage?: boolean; onClose: () => void; onChanged?: () => void; onPay?: (i: { id: string; number: string; currency: string; dueMinor: number }) => void }) {
   const fb = useFeedback();
   const q = useApi<InvoiceFull>(`/finance/invoices/${id}`);
   const [act, setAct] = useState<Act>(null);
-  const [printing, setPrinting] = useState(false);
+  const [printing, setPrinting] = useState(false), [receipt, setReceipt] = useState<InvoiceFull['payments'][number] | null>(null);
   const update = (i: InvoiceFull) => { q.setData(i); setAct(null); onChanged?.(); };
   const voidIt = async () => {
     const r = await fb.confirm({ title: tx('إلغاء الفاتورة'), message: tx('تبقى الفاتورة في السجل بحالة ملغاة، ويُلغى الاشتراك المرتبط بها.'), danger: true, confirmText: tx('إلغاء الفاتورة'), reason: { label: tx('السبب'), minLength: 3 } });
@@ -130,11 +156,15 @@ export function InvoiceModal({ id, manage, onClose, onChanged }: { id: string; m
                       <Badge color={p.kind === 'PAYMENT' ? 'green' : p.kind === 'REFUND' ? 'amber' : 'red'}>{p.kind === 'PAYMENT' ? tx('دفعة') : p.kind === 'REFUND' ? tx('استرداد') : tx('دفعة فاشلة')}</Badge>
                       <Money v={p.amountMinor} c={i.currency} className="font-semibold" />
                       <span className="text-slate-500">{METHODS[p.method]} · {fmtDate(p.receivedOn)}{p.reference && <> · <bdi>{p.reference}</bdi></>}</span>
-                      {p.note && <span className="w-full text-xs text-slate-500">{p.note}</span>}
+                      {p.kind !== 'FAILED' && <button type="button" className="ms-auto text-xs font-medium text-brand-700 hover:underline" onClick={() => setReceipt(p)}>{p.kind === 'REFUND' ? tx('سند استرداد') : tx('سند قبض')}</button>}
+                      {p.note && <span className="w-full text-xs text-slate-500">{tr(p.note)}</span>}
                     </li>
                   ))}
                 </ul>
               </div>
+            )}
+            {!!i.proofs?.length && (
+              <ul className="space-y-2 text-sm">{i.proofs.map((p) => <li key={p.id} className="rounded-lg border border-slate-200 px-3 py-2"><Badge color={PROOF_TEXT[p.status]?.[1]}>{PROOF_TEXT[p.status]?.[0]}</Badge> <Money v={p.amountMinor} c={i.currency} className="font-semibold" /> <span className="text-slate-500">{p.account.name} · {fmtDate(p.paidOn)}</span>{p.rejectReason && <div className="mt-1 text-red-700">{tx('سبب الرفض')}: {p.rejectReason}</div>}</li>)}</ul>
             )}
             {i.status === 'OPEN' && i.paymentInstructions && <div className="rounded-lg bg-slate-50 p-3 text-sm"><b>{tx('طريقة الدفع')}</b><p className="mt-1 whitespace-pre-line text-slate-600">{i.paymentInstructions}</p></div>}
             {act ? (
@@ -142,12 +172,14 @@ export function InvoiceModal({ id, manage, onClose, onChanged }: { id: string; m
             ) : (
               <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                 {manage && i.status === 'OPEN' && <Button onClick={() => setAct('pay')}>{tx('تسجيل دفعة')}</Button>}
+                {onPay && i.status === 'OPEN' && !i.proofs?.some((p) => p.status === 'PENDING') && <Button onClick={() => onPay(i)}>{tx('ادفع وأرفق الإثبات')}</Button>}
                 <Button variant="secondary" onClick={() => setPrinting(true)}><FileDown className="h-4 w-4" /> {tx('تنزيل PDF')}</Button>
                 {manage && i.paidMinor > i.refundedMinor && <Button variant="secondary" onClick={() => setAct('refund')}>{tx('استرداد')}</Button>}
                 {manage && i.status !== 'VOID' && i.paidMinor === i.refundedMinor && <Button variant="ghost" className="text-red-600" onClick={voidIt}>{tx('إلغاء الفاتورة')}</Button>}
               </div>
             )}
             {printing && <InvoiceSheet i={i} onDone={() => setPrinting(false)} />}
+            {receipt && <ReceiptSheet i={i} p={receipt} onDone={() => setReceipt(null)} />}
           </div>
         )}
       </DataState>

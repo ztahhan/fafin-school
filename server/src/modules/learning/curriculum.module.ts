@@ -29,9 +29,11 @@ class StageDto {
 }
 class LevelDto {
   @IsUUID() stageId: string;
-  @Trim() @IsString() @IsNotEmpty({ message: 'اسم المستوى مطلوب' }) @MaxLength(80) name: string;
+  @Trim() @IsString() @IsNotEmpty({ message: 'اسم الصف مطلوب' }) @MaxLength(80) name: string;
   @IsInt() @Min(2) @Max(25) age: number;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  /** مفتوح للتسجيل ويظهر في الموقع */
+  @IsOptional() @IsBoolean() isOpen?: boolean;
 }
 class CurriculumDto {
   @IsUUID() subjectId: string;
@@ -199,7 +201,7 @@ export class CurriculumService {
     });
   }
 
-  // ------------------------------------------------------------ المراحل والمستويات
+  // ------------------------------------------------------------ المراحل والصفوف
 
   async createStage(u: AuthUser, d: CodeDto) {
     this.checkAges(d);
@@ -242,13 +244,13 @@ export class CurriculumService {
     return l;
   }
 
-  /** المرحلة أو المستوى لا يُحذف ما دام مرتبطاً بمحتوى أو طلاب */
+  /** المرحلة أو الصف لا يُحذف ما دام مرتبطاً بمحتوى أو طلاب */
   async remove(u: AuthUser, entity: 'AgeStage' | 'LearningLevel' | 'CurriculumUnit' | 'Lesson' | 'Quiz' | 'WeeklyChallenge', id: string) {
     const p = this.prisma;
     if (entity === 'AgeStage') await p.ageStage.delete({ where: { id } });
     if (entity === 'LearningLevel') {
       const inUse = await p.section.count({ where: { gradeLevel: { learningLevelId: id }, OR: [{ enrollments: { some: {} } }, { attendance: { some: {} } }, { subjects: { some: { OR: [{ assessments: { some: {} } }, { homework: { some: {} } }] } } }] } });
-      if (inUse) throw new ConflictException('في هذا المستوى طلاب أو علامات أو حضور، فلا يمكن حذفه. أخفِه بدلاً من ذلك');
+      if (inUse) throw new ConflictException('في هذا الصف طلاب أو علامات أو حضور، فلا يمكن حذفه. أخفِه بدلاً من ذلك');
       await p.$transaction([
         p.section.deleteMany({ where: { gradeLevel: { learningLevelId: id } } }),
         p.gradeLevel.deleteMany({ where: { learningLevelId: id } }),
@@ -543,8 +545,8 @@ export class CurriculumService {
   async reorder(u: AuthUser, d: ReorderDto) {
     const p = this.prisma;
     if (d.kind === 'levels') {
-      // الترتيب فريد: مرور مؤقت بقيم سالبة لتجنب التعارض. يجب إرسال كل المستويات
-      if (new Set(d.ids).size !== (await p.learningLevel.count())) throw new BadRequestException('أرسل جميع المستويات بترتيبها الجديد');
+      // الترتيب فريد: مرور مؤقت بقيم سالبة لتجنب التعارض. يجب إرسال كل الصفوف
+      if (new Set(d.ids).size !== (await p.learningLevel.count())) throw new BadRequestException('أرسل جميع الصفوف بترتيبها الجديد');
       await p.$transaction([
         ...d.ids.map((id, i) => p.learningLevel.update({ where: { id }, data: { order: -(i + 1) } })),
         ...d.ids.map((id, i) => p.learningLevel.update({ where: { id }, data: { order: i + 1 } })),

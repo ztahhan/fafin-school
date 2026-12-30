@@ -62,15 +62,17 @@ export function Field({ label, required, hint, error, children, className }: { l
   );
 }
 
+/** العرض الكامل افتراضي، ويتنحى حين تحدد الصفحة عرضاً بنفسها */
+const sized = (c?: string) => (/(^|\s)!?w-/.test(c ?? '') ? inputCls.replace('w-full', 'max-w-full') : inputCls);
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={cn(inputCls, props.className)} />;
+  return <input {...props} className={cn(sized(props.className), props.className)} />;
 }
 export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea rows={3} {...props} className={cn(inputCls, props.className)} />;
 }
 export function Select({ options, placeholder, className, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { options: { value: string; label: string }[]; placeholder?: string }) {
   return (
-    <select {...rest} className={cn(inputCls, 'pe-8', className)}>
+    <select {...rest} className={cn(sized(className), 'pe-8', className)}>
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -215,7 +217,7 @@ export function DataState<T>({ loading, error, data, reload, empty, children }: 
 export function Pagination({ page, pageSize, total, onChange }: { page: number; pageSize: number; total: number; onChange: (p: number) => void }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-sm text-slate-600 no-print">
+    <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-sm text-slate-600 no-print" data-pagination>
       <span>
         {tx('{0} سجل — صفحة {1} من {2}', total, page, pages)}
       </span>

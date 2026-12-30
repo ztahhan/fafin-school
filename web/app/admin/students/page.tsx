@@ -57,12 +57,12 @@ function StudentsInner() {
     <div>
       <PageHeader
         title={tx('إدارة الطلاب')}
-        subtitle={tx('إضافة الطلاب وتعديلهم وأرشفتهم وتسجيلهم في المستويات')}
+        subtitle={tx('إضافة الطلاب وتعديلهم وأرشفتهم وتسجيلهم في الصفوف')}
         actions={
           <>
             {selected.length > 0 && can('students.manage') && (
               <Button variant="secondary" onClick={() => setMoving(true)}>
-                <ArrowLeftRight className="h-4 w-4" /> {tx('تسجيل/نقل {0} طالب إلى مستوى', selected.length)}
+                <ArrowLeftRight className="h-4 w-4" /> {tx('تسجيل/نقل {0} طالب إلى صف', selected.length)}
               </Button>
             )}
             {can('students.manage') && (
@@ -76,9 +76,9 @@ function StudentsInner() {
       <Card padded={false}>
         <div className="grid gap-2 border-b border-slate-100 p-3 sm:grid-cols-2 lg:grid-cols-4">
           <SearchInput value={search} onChange={setSearch} placeholder={tx('بحث بالاسم أو الرقم…')} className="sm:col-span-2 lg:col-span-1" />
-          <SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل المستويات')} />
+          <SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل الصفوف')} />
           <Select value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: tx('كل الحالات') }, ...Object.entries(STUDENT_STATUS).map(([value, label]) => ({ value, label }))]} />
-          <Checkbox label={tx('غير مسجلين في أي مستوى')} checked={unassigned} onChange={setUnassigned} />
+          <Checkbox label={tx('غير مسجلين في أي صف')} checked={unassigned} onChange={setUnassigned} />
         </div>
         <DataState {...q} empty={(d) => d.items.length === 0}>
           {(d) => (
@@ -92,7 +92,7 @@ function StudentsInner() {
                     <Th>{tx('رقم الطالب')}</Th>
                     <Th>{tx('الاسم')}</Th>
                     <Th>{tx('الجنس')}</Th>
-                    <Th>{tx('المستوى')}</Th>
+                    <Th>{tx('الصف')}</Th>
                     <Th>{tx('ولي الأمر')}</Th>
                     <Th>{tx('الحالة')}</Th>
                   </tr>
@@ -128,7 +128,7 @@ function StudentsInner() {
       <Modal
         open={moving}
         onClose={() => setMoving(false)}
-        title={tx('تسجيل الطلاب في مستوى')}
+        title={tx('تسجيل الطلاب في صف')}
         size="sm"
         footer={
           <>
@@ -141,8 +141,8 @@ function StudentsInner() {
           </>
         }
       >
-        <p className="mb-3 text-sm text-slate-600">{tx('سيتم تسجيل {0} طالب في المستوى المختار للسنة الحالية. إن كان الطالب مسجلاً في مستوى آخر هذه السنة فسيُنقل إليه مع بقاء علاماته محفوظة.', selected.length)}</p>
-        <Field label={tx('المستوى')}>
+        <p className="mb-3 text-sm text-slate-600">{tx('سيتم تسجيل {0} طالب في الصف المختار للسنة الحالية. إن كان الطالب مسجلاً في صف آخر هذه السنة فسيُنقل إليه مع بقاء علاماته محفوظة.', selected.length)}</p>
+        <Field label={tx('الصف')}>
           <SectionSelect value={target} onChange={setTarget} />
         </Field>
       </Modal>

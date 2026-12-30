@@ -12,6 +12,7 @@ import { homeFor, Me, Role, SessionProvider } from '@/lib/session';
 import { Loading, cn, useActiveTab } from './ui';
 import { SiteFooter } from './site-footer';
 import { ADMIN_ROLE_LABELS, ROLE_LABELS } from '@/lib/format';
+import { PageDocButton } from './doc-print';
 import { PasswordPrompt } from './password-prompt';
 
 interface NavItem {
@@ -36,6 +37,7 @@ const NAV: Record<Role, NavGroup[]> = {
       icon: I(UserPlus),
       items: [
         { href: '/admin/inquiries', label: tx('طلبات التسجيل'), perm: 'students.manage' },
+        { href: '/admin/register', label: tx('تسجيل طالب'), perm: 'students.manage' },
         { href: '/admin/applications', label: tx('طلبات المعلمين'), perm: 'teachers.manage' },
       ],
     },
@@ -54,14 +56,15 @@ const NAV: Record<Role, NavGroup[]> = {
       items: [
         { href: '/admin/teachers', label: tx('المعلمون'), perm: 'teachers.view' },
         { href: '/admin/assignments', label: tx('توزيع المعلمين والمهام'), perm: 'assignments.manage' },
+        { href: '/admin/contracts', label: tx('العقود'), perm: 'contracts.manage' },
       ],
     },
     {
-      label: tx('الجدول والمستويات'),
+      label: tx('الجدول والصفوف'),
       icon: I(CalendarDays),
       items: [
         { href: '/admin/timetable', label: tx('الجدول الدراسي'), perm: 'timetable.view' },
-        { href: '/admin/classes', label: tx('المراحل والمستويات'), perm: 'classes.view' },
+        { href: '/admin/classes', label: tx('الصفوف والشعب'), perm: 'classes.view' },
         { href: '/admin/subjects', label: tx('المواد الدراسية'), perm: 'subjects.manage' },
       ],
     },
@@ -71,6 +74,7 @@ const NAV: Record<Role, NavGroup[]> = {
       items: [
         { href: '/admin/curriculum', label: tx('المناهج التعليمية'), perm: 'curriculum.contribute' },
         { href: '/admin/quran', label: tx('أكاديمية القرآن'), perm: 'curriculum.manage' },
+        { href: '/admin/library', label: tx('المكتبة'), perm: 'learning.view' },
         { href: '/admin/learning', label: tx('تقدّم الطلاب'), perm: 'learning.view' },
       ],
     },
@@ -101,6 +105,7 @@ const NAV: Record<Role, NavGroup[]> = {
       items: [
         { href: '/admin/finance', label: tx('الاشتراكات والفواتير'), perm: 'finance.view' },
         { href: '/admin/payroll', label: tx('رواتب المعلمين'), perm: 'payroll.manage' },
+        { href: '/admin/profits', label: tx('حصص الأرباح'), perm: 'profits.manage' },
         { href: '/admin/marketing', label: tx('التسويق والخصومات'), perm: 'marketing.manage' },
       ],
     },
@@ -126,7 +131,7 @@ const NAV: Record<Role, NavGroup[]> = {
       icon: I(GraduationCap),
       items: [
         { href: '/teacher/students', label: tx('طلابي'), perm: 'students.view' },
-        { href: '/teacher/classes', label: tx('مستوياتي وموادي'), perm: 'classes.view' },
+        { href: '/teacher/classes', label: tx('صفوفي وموادي'), perm: 'classes.view' },
         { href: '/teacher/notes', label: tx('الملاحظات التربوية'), perm: 'notes.view' },
       ],
     },
@@ -152,6 +157,7 @@ const NAV: Record<Role, NavGroup[]> = {
       icon: I(BookMarked),
       items: [
         { href: '/teacher/curriculum', label: tx('المناهج التعليمية'), perm: 'curriculum.contribute' },
+        { href: '/teacher/library', label: tx('المكتبة'), perm: 'learning.view' },
         { href: '/teacher/learning', label: tx('تقدّم الطلاب'), perm: 'learning.view' },
         { href: '/teacher/quran', label: tx('تلاوات الطلاب'), perm: 'learning.assess' },
       ],
@@ -164,7 +170,7 @@ const NAV: Record<Role, NavGroup[]> = {
         { href: '/teacher/announcements', label: tx('الإعلانات'), perm: 'announcements.view' },
       ],
     },
-    { label: tx('التقارير'), icon: I(FileBarChart), items: [{ href: '/teacher/reports', label: tx('التقارير'), perm: 'reports.view' }, { href: '/teacher/analytics', label: tx('مؤشرات عملي'), perm: 'reports.view' }, { href: '/teacher/earnings', label: tx('مستحقاتي') }] },
+    { label: tx('التقارير'), icon: I(FileBarChart), items: [{ href: '/teacher/reports', label: tx('التقارير'), perm: 'reports.view' }, { href: '/teacher/analytics', label: tx('مؤشرات عملي'), perm: 'reports.view' }, { href: '/teacher/earnings', label: tx('مستحقاتي') }, { href: '/teacher/contracts', label: tx('عقودي') }] },
   ],
   PARENT: [
     { label: tx('الرئيسية'), icon: I(Home), items: [{ href: '/parent', label: tx('الرئيسية') }] },
@@ -175,6 +181,7 @@ const NAV: Record<Role, NavGroup[]> = {
       icon: I(BookMarked),
       items: [
         { href: '/parent/learning', label: tx('التعلّم'), perm: 'learning.view' },
+        { href: '/parent/library', label: tx('المكتبة'), perm: 'learning.view' },
         { href: '/parent/quran', label: tx('أكاديمية القرآن'), perm: 'learning.view' },
       ],
     },
@@ -323,6 +330,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
               {me.demoMode && <span className="me-2 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{tx('بيئة تجريبية')}</span>}
               {tx('أهلاً،')} <span className="font-semibold text-slate-700">{me.fullName}</span>
             </div>
+            <PageDocButton className="rounded-lg p-2 text-slate-600 hover:bg-slate-100" />
             <LangSwitch className="rounded-lg p-2 text-sm font-medium text-slate-600 hover:bg-slate-100" />
             <Link href={`${base}/messages`} className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label={tx('الرسائل')}>
               <Mail className="h-5 w-5" />

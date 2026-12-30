@@ -101,7 +101,7 @@ export class AssessmentsService {
     return this.prisma.assessment.findMany({ where, include: listInclude, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], take: 500 });
   }
 
-  /** تفاصيل التقييم مع قائمة طلاب المستوى وعلاماتهم */
+  /** تفاصيل التقييم مع قائمة طلاب الصف وعلاماتهم */
   async get(user: AuthUser, id: string) {
     const a = await this.load(id);
     if (user.role === 'PARENT') throw new ForbiddenException(NO_ACCESS);
@@ -114,7 +114,7 @@ export class AssessmentsService {
         orderBy: { student: { fullName: 'asc' } },
       }),
     ]);
-    // نضيف أيضاً طلاباً لديهم علامات وغادروا المستوى لاحقاً
+    // نضيف أيضاً طلاباً لديهم علامات وغادروا الصف لاحقاً
     const students = enrollments.map((e) => e.student);
     const missing = full!.scores.filter((s) => !students.some((st) => st.id === s.studentId)).map((s) => s.studentId);
     if (missing.length) {
@@ -128,7 +128,7 @@ export class AssessmentsService {
     const ss = await this.scope.assertSectionSubjectAccess(user, dto.sectionSubjectId, 'write');
     await this.scope.assertYearWritable(ss.section.yearId);
     const term = await this.prisma.term.findUnique({ where: { id: dto.termId } });
-    if (!term || term.yearId !== ss.section.yearId) throw new BadRequestException('الفصل الدراسي لا يتبع سنة هذا المستوى');
+    if (!term || term.yearId !== ss.section.yearId) throw new BadRequestException('الفصل الدراسي لا يتبع سنة هذا الصف');
     const a = await this.prisma.assessment.create({
       data: { ...dto, date: toDateOnly(dto.date), teacherId: user.teacherId ?? (await this.firstTeacher(dto.sectionSubjectId)) },
       include: listInclude,
@@ -181,10 +181,10 @@ export class AssessmentsService {
     this.assertEditable(a);
     const enrolled = await this.prisma.enrollment.findMany({ where: { sectionId: a.sectionSubject.sectionId }, select: { studentId: true } });
     const existing = await this.prisma.score.findMany({ where: { assessmentId: id } });
-    // من غادر المستوى وله علامة سابقة يبقى في القائمة ويُحفظ معها
+    // من غادر الصف وله علامة سابقة يبقى في القائمة ويُحفظ معها
     const allowed = new Set([...enrolled, ...existing].map((e) => e.studentId));
     for (const s of dto.scores) {
-      if (!allowed.has(s.studentId)) throw new BadRequestException('أحد الطلاب غير مسجل في هذا المستوى');
+      if (!allowed.has(s.studentId)) throw new BadRequestException('أحد الطلاب غير مسجل في هذا الصف');
       if (s.value !== null && s.value !== undefined && (s.value < 0 || s.value > a.maxScore)) {
         throw new BadRequestException(`العلامة يجب أن تكون بين 0 و ${a.maxScore}`);
       }
@@ -294,7 +294,7 @@ export class AssessmentsService {
     });
   }
 
-  /** سجل علامات مادة في مستوى: الطلاب × التقييمات مع معدل الفصل */
+  /** سجل علامات مادة في صف: الطلاب × التقييمات مع معدل الفصل */
   async gradebook(user: AuthUser, sectionSubjectId: string, termId?: string) {
     const ss = await this.scope.assertSectionSubjectAccess(user, sectionSubjectId, 'write');
     const term = termId ? await this.prisma.term.findUnique({ where: { id: termId } }) : null;

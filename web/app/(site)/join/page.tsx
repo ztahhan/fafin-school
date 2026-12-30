@@ -18,7 +18,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/harf/nuqta.svg" alt="" width={120} height={120} className="mt-10 hidden h-44 w-44 md:block" />
       </div>
-      <JoinForm grades={d?.grades ?? []} programs={d?.programs ?? []} grade={sp.grade} program={sp.program} referral={sp.ref} campaign={sp.c} />
+      <JoinForm grades={d?.grades ?? []} programs={d?.programs ?? []} trial={d?.pricing?.trial} grade={sp.grade} program={sp.program} referral={sp.ref} campaign={sp.c} />
     </div>
   );
 }

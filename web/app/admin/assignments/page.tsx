@@ -29,7 +29,7 @@ export default function AssignmentsPage() {
 function Assignments() {
   const params = useSearchParams();
   const router = useRouter();
-  // روابط قديمة محفوظة: الإسناد حسب المستوى أو المعلم صار في صفحة كل منهما
+  // روابط قديمة محفوظة: الإسناد حسب الصف أو المعلم صار في صفحة كل منهما
   const section = params.get('section'), teacher = params.get('teacher');
   const moved = section ? `/admin/classes/${section}` : teacher ? `/admin/teachers/${teacher}` : null;
   useEffect(() => { if (moved) router.replace(moved); }, [moved, router]);
@@ -38,14 +38,14 @@ function Assignments() {
   if (moved) return <Loading />;
   return (
     <div>
-      <PageHeader title={tx('توزيع المعلمين وإسناد المهام')} subtitle={tx('نظرة عامة على التوزيع. للإسناد افتح المعلم أو المستوى من الجداول')} />
+      <PageHeader title={tx('توزيع المعلمين وإسناد المهام')} subtitle={tx('نظرة عامة على التوزيع. للإسناد افتح المعلم أو الصف من الجداول')} />
       <Tabs value={tab} onChange={setTab} tabs={[{ value: 'summary', label: tx('ملخص التوزيع') }, { value: 'all', label: tx('كل الإسنادات (بحث وتصفية)') }]} />
       <div className="mt-4">{tab === 'summary' ? <Summary /> : <AllAssignments teachers={teachers} />}</div>
     </div>
   );
 }
 
-/** كل الإسنادات مع التصفية حسب المرحلة والمستوى والمادة والمعلم والبحث */
+/** كل الإسنادات مع التصفية حسب المرحلة والصف والمادة والمعلم والبحث */
 function AllAssignments({ teachers }: { teachers: { value: string; label: string }[] }) {
   const opts = useApi<AssignOptions>('/assignment-options');
   const subjects = useApi<{ id: string; name: string }[]>('/subjects');
@@ -64,7 +64,7 @@ function AllAssignments({ teachers }: { teachers: { value: string; label: string
     <Card padded={false}>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
         <Select className="w-36" value={stage} onChange={(e) => { setStage(e.target.value); setSectionId(''); }} placeholder={tx('كل المراحل')} options={stagesOf(opts.data?.grades ?? [])} />
-        <Select className="w-56" value={sectionId} onChange={(e) => setSectionId(e.target.value)} placeholder={tx('كل المستويات')} options={grades.flatMap((g) => g.sections.map((s) => ({ value: s.id, label: sectionLabel({ name: s.name, gradeLevel: g }) })))} />
+        <Select className="w-56" value={sectionId} onChange={(e) => setSectionId(e.target.value)} placeholder={tx('كل الصفوف')} options={grades.flatMap((g) => g.sections.map((s) => ({ value: s.id, label: sectionLabel({ name: s.name, gradeLevel: g }) })))} />
         <Select className="w-40" value={subjectId} onChange={(e) => setSubjectId(e.target.value)} placeholder={tx('كل المواد')} options={(subjects.data ?? []).map((s) => ({ value: s.id, label: s.name }))} />
         <Select className="w-48" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder={tx('كل المعلمين')} options={teachers} />
         <SearchInput value={search} onChange={setSearch} className="w-56" placeholder={tx('بحث باسم المعلم أو المادة')} />
@@ -80,7 +80,7 @@ function AllAssignments({ teachers }: { teachers: { value: string; label: string
   );
 }
 
-/** ملخص توزيع المستويات والمواد والمعلمين في السنة الحالية */
+/** ملخص توزيع الصفوف والمواد والمعلمين في السنة الحالية */
 function Summary() {
   const q = useApi<Staffing>('/staffing');
   return (
@@ -88,10 +88,10 @@ function Summary() {
       {(d) => (
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label={tx('المستويات')} value={d.totals.gradeLevels} icon={<Layers />} color="green" href="/admin/classes" />
+            <StatCard label={tx('الصفوف')} value={d.totals.gradeLevels} icon={<Layers />} color="green" href="/admin/classes" />
             <StatCard label={tx('المواد')} value={d.totals.subjects} icon={<BookOpen />} color="blue" hint={d.totals.subjectsShort ? tx('{0} مادة ينقصها معلمون', d.totals.subjectsShort) : tx('لا نقص في المعلمين')} href="/admin/subjects" />
             <StatCard label={tx('المعلمون')} value={d.totals.teachers} icon={<Users />} color="purple" hint={d.totals.teachersWithoutSubjects ? tx('{0} بلا مواد مرتبطة', d.totals.teachersWithoutSubjects) : tx('جميعهم مرتبطون بمواد')} href="/admin/teachers" />
-            <StatCard label={tx('مواد في المستويات بلا معلم')} value={d.totals.uncovered} icon={<Users />} color={d.totals.uncovered ? 'red' : 'green'} hint={tx('من {0} مادة مقررة في المستويات', d.totals.sectionSubjects)} />
+            <StatCard label={tx('مواد في الصفوف بلا معلم')} value={d.totals.uncovered} icon={<Users />} color={d.totals.uncovered ? 'red' : 'green'} hint={tx('من {0} مادة مقررة في الصفوف', d.totals.sectionSubjects)} />
           </div>
           <div className="grid gap-5 xl:grid-cols-2">
             <Card padded={false} title={tx('المواد والمعلمون')}>
@@ -101,7 +101,7 @@ function Summary() {
                     <Th>{tx('المادة')}</Th>
                     <Th>{tx('المعلمون (مرتبط / مطلوب)')}</Th>
                     <Th>{tx('المسندون')}</Th>
-                    <Th>{tx('المستويات المسندة')}</Th>
+                    <Th>{tx('الصفوف المسندة')}</Th>
                     <Th>{tx('الحصص')}</Th>
                   </tr>
                 </thead>
@@ -133,7 +133,7 @@ function Summary() {
                   <tr>
                     <Th>{tx('المعلم')}</Th>
                     <Th>{tx('المواد')}</Th>
-                    <Th>{tx('المستويات')}</Th>
+                    <Th>{tx('الصفوف')}</Th>
                     <Th>{tx('الحصص (المسندة / في الجدول)')}</Th>
                   </tr>
                 </thead>
@@ -157,11 +157,11 @@ function Summary() {
               </Table>
             </Card>
           </div>
-          <Card padded={false} title={tx('الطلاب حسب المستويات')}>
+          <Card padded={false} title={tx('الطلاب حسب الصفوف')}>
             <Table>
               <thead>
                 <tr>
-                  <Th>{tx('المستوى')}</Th>
+                  <Th>{tx('الصف')}</Th>
                   <Th>{tx('الطلاب')}</Th>
                 </tr>
               </thead>
@@ -175,7 +175,7 @@ function Summary() {
               </tbody>
             </Table>
             <div className="border-t border-slate-100 p-3 text-xs">
-              <Link href="/admin/classes" className="text-brand-700 hover:underline">{tx('فتح صفحة المراحل والمستويات ←')}</Link>
+              <Link href="/admin/classes" className="text-brand-700 hover:underline">{tx('فتح صفحة المراحل والصفوف ←')}</Link>
             </div>
           </Card>
         </div>

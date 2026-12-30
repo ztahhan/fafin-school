@@ -51,7 +51,7 @@ describe('Lesson scheduling and Zoom management (e2e)', () => {
     await resetDb();
     app = await createApp();
     f = await createFixtures(prisma);
-    // ولي أمر الطالب الثاني في مستوى الطالب الأول نفسه: لا يرى حصة زميل ابنه الفردية
+    // ولي أمر الطالب الثاني في صف الطالب الأول نفسه: لا يرى حصة زميل ابنه الفردية
     const hash = (await prisma.user.findUniqueOrThrow({ where: { id: f.parent1.userId } })).passwordHash;
     await prisma.guardian.create({ data: { user: { create: { username: 'parentb', role: 'PARENT', fullName: 'ولي أمر 2', passwordHash: hash } }, students: { create: { studentId: f.s2.id, relation: 'الأم' } } } });
     [admin, t1, t2, p1, p2, pB] = await Promise.all(['admin2', 'teacher1', 'teacher2', 'parent1', 'parent2', 'parentb'].map(async (u) => client(app, await login(app, u))));
@@ -100,7 +100,7 @@ describe('Lesson scheduling and Zoom management (e2e)', () => {
       await c.patch(`/api/schedule/${solo.id}`, { title: 'x' }).expect(403);
       await c.post(`/api/schedule/${solo.id}/confirm`).expect(403);
     }
-    // حصة المستوى كله: لا يرى ولي الأمر أسماء بقية الطلاب
+    // حصة الصف كله: لا يرى ولي الأمر أسماء بقية الطلاب
     const all = (await add(t1, { startTime: '18:00' }).expect(201)).body.lesson;
     const seen = (await pB.get(`/api/schedule/${all.id}`).expect(200)).body;
     expect(JSON.stringify(seen)).not.toContain(f.s1.fullName);
@@ -115,13 +115,13 @@ describe('Lesson scheduling and Zoom management (e2e)', () => {
   it('refuses overlaps by real time: teacher, student, level, weekly timetable, past and bad input', async () => {
     expect((await add(t1, { startTime: '17:30', studentIds: [f.s2.id] }).expect(409)).body.message).toContain('الأستاذ لديه حصة');
     expect((await add(t2, { sectionSubjectId: f.ssAAr.id, startTime: '17:44', studentIds: [f.s1.id] }).expect(409)).body.message).toContain('لأحد طلاب الحصة');
-    // معلم آخر وطالب آخر في الوقت نفسه: لا تعارض، ثم لا يتسع الوقت لحصة المستوى كله
+    // معلم آخر وطالب آخر في الوقت نفسه: لا تعارض، ثم لا يتسع الوقت لحصة الصف كله
     await add(t2, { sectionSubjectId: f.ssAAr.id, startTime: '17:00', studentIds: [f.s2.id] }).expect(201);
     await add(t2, { sectionSubjectId: f.ssAAr.id, startTime: '16:30' }).expect(409);
     // ملاصقة تماماً: مسموحة
     await add(t1, { startTime: '16:15', studentIds: [f.s1.id] }).expect(201);
     const first = (await admin.get('/api/periods')).body[0];
-    expect((await add(t1, { startTime: first.startTime, timezone: 'Asia/Damascus' }).expect(409)).body.message).toContain('للمستوى حصة');
+    expect((await add(t1, { startTime: first.startTime, timezone: 'Asia/Damascus' }).expect(409)).body.message).toContain('للصف حصة');
     // أبعد من 60 يوماً: حصة الجدول لم تتولد بعد لكنها محسوبة
     await add(t1, { date: plus(sun, 84), startTime: first.startTime, timezone: 'Asia/Damascus' }).expect(409);
     await add(t1, { date: plus(todayIso(), -1) }).expect(400);

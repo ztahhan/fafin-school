@@ -1,13 +1,14 @@
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Audience, Prisma } from '@prisma/client';
-import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsBoolean, IsDateString, IsEnum, IsIn, ValidateIf, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../core/audit.service';
 import { NotifyService } from '../../core/notify.service';
 import { NO_ACCESS, ScopeService } from '../../core/scope.service';
 import { CurrentUser, RequirePermissions } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
+import { ownFiles } from '../../core/attachments';
 
 // =================================================================== الإعلانات
 class AnnouncementDto {
@@ -17,9 +18,16 @@ class AnnouncementDto {
   @IsOptional() @IsUUID() gradeLevelId?: string;
   @IsOptional() @IsUUID() sectionId?: string;
   @IsOptional() @IsBoolean() pinned?: boolean;
+  /** مدة النشر. فارغة: الآن وبلا نهاية */
+  @ValidateIf((_, v) => v !== null && v !== undefined) @IsDateString() startsAt?: string | null;
+  @ValidateIf((_, v) => v !== null && v !== undefined) @IsDateString() endsAt?: string | null;
+  @IsOptional() @IsIn(['NORMAL', 'IMPORTANT', 'URGENT']) priority?: string;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+  @IsOptional() @IsBoolean() notify?: boolean;
+  @IsOptional() @IsArray() @ArrayMaxSize(10) @IsUUID('all', { each: true }) attachmentIds?: string[];
 }
 
-export const AUDIENCE_LABELS: Record<Audience, string> = { ALL: 'الجميع', TEACHERS: 'الأساتذة', PARENTS: 'أولياء الأمور', GRADE: 'مستوى محدد', SECTION: 'مستوى محدد' };
+export const AUDIENCE_LABELS: Record<Audience, string> = { ALL: 'الجميع', TEACHERS: 'الأساتذة', PARENTS: 'أولياء الأمور', GRADE: 'صف محدد', SECTION: 'شعبة محددة' };
 
 // =================================================================== الرسائل
 class NewConversationDto {
@@ -54,39 +62,26 @@ export class CommunicationService {
   constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService, private notify: NotifyService) {}
 
   // ------------------------------------------------------------- الإعلانات
-  private async announcementWhere(user: AuthUser): Promise<Prisma.AnnouncementWhereInput> {
-    if (user.role === 'ADMIN') return {};
-    const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true } });
-    const sectionIds = user.role === 'TEACHER' ? await this.scope.teacherSectionIds(user.teacherId!, year?.id) : await this.scope.parentSectionIds(user.guardianId!, year?.id);
-    const sections = await this.prisma.section.findMany({ where: { id: { in: sectionIds } }, select: { gradeLevelId: true } });
-    return {
-      OR: [
-        { audience: 'ALL' },
-        { audience: user.role === 'TEACHER' ? 'TEACHERS' : 'PARENTS' },
-        { audience: 'SECTION', sectionId: { in: sectionIds } },
-        { audience: 'GRADE', gradeLevelId: { in: sections.map((s) => s.gradeLevelId) } },
-        { authorId: user.id },
-      ],
-    };
-  }
-
   async announcements(user: AuthUser) {
     const items = await this.prisma.announcement.findMany({
-      where: await this.announcementWhere(user),
-      include: { author: { select: { fullName: true, role: true } }, section: { include: { gradeLevel: true } }, gradeLevel: true },
+      where: await this.scope.announcementWhere(user),
+      include: { author: { select: { fullName: true, role: true } }, section: { include: { gradeLevel: true } }, gradeLevel: true, attachments: { select: { id: true, originalName: true, size: true, mimeType: true } } },
       orderBy: [{ pinned: 'desc' }, { createdAt: 'desc' }],
       take: 200,
     });
-    return items.map((a) => ({ ...a, audienceLabel: AUDIENCE_LABELS[a.audience] }));
+    const now = new Date(), rank = (a: { pinned: boolean; priority: string }) => (a.pinned ? 0 : 3) + ['URGENT', 'IMPORTANT', 'NORMAL'].indexOf(a.priority);
+    const state = (a: (typeof items)[number]) => (!a.isActive ? 'HIDDEN' : a.startsAt && a.startsAt > now ? 'SCHEDULED' : a.endsAt && a.endsAt <= now ? 'ENDED' : 'LIVE');
+    // المثبت أولاً، ثم العاجل فالمهم، ثم الأحدث
+    return items.map((a) => ({ ...a, state: state(a), audienceLabel: AUDIENCE_LABELS[a.audience] })).sort((a, b) => rank(a) - rank(b));
   }
 
-  private async audienceUserIds(dto: AnnouncementDto): Promise<string[]> {
+  private async audienceUserIds(dto: { audience: Audience; sectionId?: string | null; gradeLevelId?: string | null }): Promise<string[]> {
     const active = { isActive: true };
     if (dto.audience === 'ALL') return (await this.prisma.user.findMany({ where: { ...active, role: { in: ['TEACHER', 'PARENT'] } }, select: { id: true } })).map((u) => u.id);
     if (dto.audience === 'TEACHERS') return (await this.prisma.user.findMany({ where: { ...active, role: 'TEACHER' }, select: { id: true } })).map((u) => u.id);
     if (dto.audience === 'PARENTS') return (await this.prisma.user.findMany({ where: { ...active, role: 'PARENT' }, select: { id: true } })).map((u) => u.id);
     const year = await this.scope.currentYear();
-    const sectionIds = dto.audience === 'SECTION' ? [dto.sectionId!] : (await this.prisma.section.findMany({ where: { gradeLevelId: dto.gradeLevelId, yearId: year.id }, select: { id: true } })).map((s) => s.id);
+    const sectionIds = dto.audience === 'SECTION' ? [dto.sectionId!] : (await this.prisma.section.findMany({ where: { gradeLevelId: dto.gradeLevelId!, yearId: year.id }, select: { id: true } })).map((s) => s.id);
     const enr = await this.prisma.enrollment.findMany({ where: { sectionId: { in: sectionIds } }, select: { studentId: true } });
     const parents = await this.notify.guardianUserIds(enr.map((e) => e.studentId));
     const teachers = await this.prisma.teacher.findMany({
@@ -96,31 +91,56 @@ export class CommunicationService {
     return [...parents, ...teachers.map((t) => t.userId)];
   }
 
-  async createAnnouncement(user: AuthUser, dto: AnnouncementDto) {
-    if (dto.audience === 'SECTION' && !dto.sectionId) throw new BadRequestException('اختر المستوى');
-    if (dto.audience === 'GRADE' && !dto.gradeLevelId) throw new BadRequestException('اختر المستوى');
+  /** تحقق الجمهور والمدة. الأستاذ ينشر لشعبه فقط */
+  private async checked(user: AuthUser, dto: AnnouncementDto) {
+    if (dto.audience === 'SECTION' && !dto.sectionId) throw new BadRequestException('اختر الشعبة');
+    if (dto.audience === 'GRADE' && !dto.gradeLevelId) throw new BadRequestException('اختر الصف');
+    const startsAt = dto.startsAt ? new Date(dto.startsAt) : null, endsAt = dto.endsAt ? new Date(dto.endsAt) : null;
+    if (endsAt && endsAt <= (startsAt ?? new Date(0))) throw new BadRequestException('نهاية النشر قبل بدايته');
     if (user.role !== 'ADMIN') {
-      // الأستاذ ينشر لمستوياته فقط
-      if (dto.audience !== 'SECTION') throw new ForbiddenException('يمكن للأستاذ نشر الإعلانات لمستوياته فقط');
-      const ids = await this.scope.teacherSectionIds(user.teacherId!);
-      if (!ids.includes(dto.sectionId!)) throw new ForbiddenException(NO_ACCESS);
-      dto.pinned = false;
+      if (dto.audience !== 'SECTION') throw new ForbiddenException('يمكن للأستاذ نشر الإعلانات لصفوفه فقط');
+      if (!(await this.scope.teacherSectionIds(user.teacherId!)).includes(dto.sectionId!)) throw new ForbiddenException(NO_ACCESS);
     }
-    const a = await this.prisma.announcement.create({
-      data: {
-        title: dto.title,
-        body: dto.body,
-        audience: dto.audience,
-        sectionId: dto.audience === 'SECTION' ? dto.sectionId : null,
-        gradeLevelId: dto.audience === 'GRADE' ? dto.gradeLevelId : null,
-        pinned: !!dto.pinned,
-        authorId: user.id,
-      },
+    return { title: dto.title, body: dto.body, audience: dto.audience, sectionId: dto.audience === 'SECTION' ? dto.sectionId! : null, gradeLevelId: dto.audience === 'GRADE' ? dto.gradeLevelId! : null, pinned: user.role === 'ADMIN' && !!dto.pinned, startsAt, endsAt, priority: dto.priority ?? 'NORMAL', isActive: dto.isActive ?? true, notify: dto.notify ?? true };
+  }
+
+  async createAnnouncement(user: AuthUser, dto: AnnouncementDto) {
+    const data = await this.checked(user, dto);
+    const a = await this.prisma.$transaction(async (tx) => {
+      const files = await ownFiles(tx, user, dto.attachmentIds ?? []);
+      const row = await tx.announcement.create({ data: { ...data, authorId: user.id, attachments: { connect: files.map((f) => ({ id: f.id })) } } });
+      await this.audit.log({ userId: user.id, action: 'ANNOUNCEMENT_CREATED', entity: 'Announcement', entityId: row.id, details: { title: dto.title, audience: dto.audience } }, tx);
+      return row;
     });
-    await this.audit.log({ userId: user.id, action: 'ANNOUNCEMENT_CREATED', entity: 'Announcement', entityId: a.id, details: { title: dto.title, audience: dto.audience } });
-    const targets = (await this.audienceUserIds(dto)).filter((id) => id !== user.id);
-    await this.notify.notify(targets, { type: 'ANNOUNCEMENT', title: `إعلان: ${dto.title}`, body: dto.body.slice(0, 150), link: '/announcements' });
+    await this.publishDue(a.id);
     return a;
+  }
+
+  /** تعديل بلا إشعار ثانٍ. إعلان لم يحن موعده يُشعَر أهله حين يحين */
+  async updateAnnouncement(user: AuthUser, id: string, dto: AnnouncementDto) {
+    const old = await this.prisma.announcement.findUnique({ where: { id }, include: { attachments: { select: { id: true } } } });
+    if (!old) throw new NotFoundException('الإعلان غير موجود');
+    if (user.role !== 'ADMIN' && old.authorId !== user.id) throw new ForbiddenException('يعدّل الإعلان كاتبه أو الإدارة فقط');
+    const data = await this.checked(user, dto), keep = old.attachments.map((x) => x.id), ids = dto.attachmentIds ?? keep;
+    const a = await this.prisma.$transaction(async (tx) => {
+      const added = await ownFiles(tx, user, ids.filter((x) => !keep.includes(x)));
+      const row = await tx.announcement.update({ where: { id }, data: { ...data, attachments: { disconnect: keep.filter((x) => !ids.includes(x)).map((x) => ({ id: x })), connect: added.map((f) => ({ id: f.id })) } } });
+      await this.audit.log({ userId: user.id, action: 'ANNOUNCEMENT_UPDATED', entity: 'Announcement', entityId: id, details: { title: dto.title, audience: dto.audience, isActive: row.isActive }, before: { title: old.title, body: old.body, audience: old.audience, isActive: old.isActive } }, tx);
+      return row;
+    });
+    await this.publishDue(id);
+    return a;
+  }
+
+  /** إشعارات ما حان نشره، مرة واحدة لكل إعلان. تعمل عند الحفظ وفي المهمة الدورية */
+  async publishDue(id?: string, now = new Date()) {
+    const due = await this.prisma.announcement.findMany({ where: { id, notifiedAt: null, notify: true, isActive: true, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }] } });
+    for (const a of due) {
+      if (!(await this.prisma.announcement.updateMany({ where: { id: a.id, notifiedAt: null }, data: { notifiedAt: now } })).count) continue;
+      const targets = (await this.audienceUserIds(a)).filter((x) => x !== a.authorId);
+      await this.notify.notify(targets, { type: 'ANNOUNCEMENT', title: `إعلان: ${a.title}`, body: a.body.slice(0, 150), link: '/announcements' });
+    }
+    return due.length;
   }
 
   async togglePin(user: AuthUser, id: string, pinned: boolean) {
@@ -369,6 +389,8 @@ export class CommunicationController {
   announcements(@CurrentUser() u: AuthUser) { return this.s.announcements(u); }
   @Post('announcements') @RequirePermissions('announcements.manage')
   createAnnouncement(@CurrentUser() u: AuthUser, @Body() dto: AnnouncementDto) { return this.s.createAnnouncement(u, dto); }
+  @Put('announcements/:id') @RequirePermissions('announcements.manage')
+  editAnnouncement(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: AnnouncementDto) { return this.s.updateAnnouncement(u, id, dto); }
   @Patch('announcements/:id/pin') @RequirePermissions('settings.manage')
   pin(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body('pinned') pinned: boolean) { return this.s.togglePin(u, id, !!pinned); }
   @Delete('announcements/:id') @RequirePermissions('announcements.manage')
@@ -403,5 +425,5 @@ export class CommunicationController {
   read(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.markRead(u, id); }
 }
 
-@Module({ controllers: [CommunicationController], providers: [CommunicationService] })
+@Module({ controllers: [CommunicationController], providers: [CommunicationService], exports: [CommunicationService] })
 export class CommunicationModule {}

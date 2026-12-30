@@ -1,5 +1,5 @@
 /**
- * يضيف المراحل والمستويات والمناهج وأكاديمية القرآن إلى قاعدة قائمة أو جديدة.
+ * يضيف المراحل والصفوف والمناهج وأكاديمية القرآن إلى قاعدة قائمة أو جديدة.
  *  - يعمل مرة واحدة: إن وُجدت مراحل عمرية لا يفعل شيئاً، فلا يمس تعديلات الإدارة.
  *  - لا يعدّل ولا يحذف أي سجل قائم؛ يضيف المواد الناقصة فقط.
  *  - الدروس المكتوبة تدخل بحالة «بانتظار المراجعة»، والعناوين وحدها «قيد الإعداد». لا شيء معتمد تلقائياً.
@@ -131,12 +131,12 @@ async function main() {
       await tx.lessonActivity.createMany({ data: data.activities });
       await tx.quiz.createMany({ data: data.quizzes });
       await tx.question.createMany({ data: data.questions });
-      // قاعدة جديدة: المستويات هي أساس التسجيل. في القواعد القديمة ينقلها scripts/convert-to-levels.ts
+      // قاعدة جديدة: الصفوف هي أساس التسجيل. في القواعد القديمة ينقلها scripts/convert-to-levels.ts
       if (!(await tx.gradeLevel.count())) await syncLevelsAndGroups(tx);
     },
     { timeout: 120_000, maxWait: 20_000 },
   );
-  console.log(`✔ المناهج: ${data.levels.length} مستويات، ${data.curricula.length} منهجاً، ${data.units.length} وحدة، ${data.lessons.length} درساً (${data.lessons.filter((l) => l.content).length} مكتوبة بانتظار المراجعة)، ${data.questions.length} سؤالاً`);
+  console.log(`✔ المناهج: ${data.levels.length} صفوف، ${data.curricula.length} منهجاً، ${data.units.length} وحدة، ${data.lessons.length} درساً (${data.lessons.filter((l) => l.content).length} مكتوبة بانتظار المراجعة)، ${data.questions.length} سؤالاً`);
 }
 
 main()

@@ -38,7 +38,7 @@ export function PlanCreditFields({ v, onChange }: { v: PlanCredits; onChange: (v
       </div>
       {v.lessonCredits && (
         <>
-          <div><div className="mb-1 text-sm font-medium text-slate-700">{tx('الحصص التي تُحسم من الرصيد')}</div><div className="flex flex-wrap gap-x-5 gap-y-2">{[['INDIVIDUAL', tx('فردية')], ['GROUP', tx('مجموعة مختارة')], ['CLASS', tx('المستوى كله')]].map(([k, l]) => <Checkbox key={k} label={l} checked={v.creditKinds.includes(k)} onChange={(on) => onChange({ ...v, creditKinds: on ? [...v.creditKinds, k] : v.creditKinds.filter((x) => x !== k) })} />)}</div></div>
+          <div><div className="mb-1 text-sm font-medium text-slate-700">{tx('الحصص التي تُحسم من الرصيد')}</div><div className="flex flex-wrap gap-x-5 gap-y-2">{[['INDIVIDUAL', tx('فردية')], ['GROUP', tx('مجموعة مختارة')], ['CLASS', tx('الصف كله')]].map(([k, l]) => <Checkbox key={k} label={l} checked={v.creditKinds.includes(k)} onChange={(on) => onChange({ ...v, creditKinds: on ? [...v.creditKinds, k] : v.creditKinds.filter((x) => x !== k) })} />)}</div></div>
           <div className="space-y-3">
             <p className="text-xs text-slate-600">{tx('ما تتركه بلا قرار لا تحسمه المنصة من نفسها، بل يظهر في «قرارات الرصيد» لتقرر كل حالة.')}</p>
             <div className="grid gap-3 sm:grid-cols-2">

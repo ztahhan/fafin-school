@@ -25,7 +25,7 @@ export interface TTData {
 const palette = ['bg-teal-50 border-teal-200', 'bg-sky-50 border-sky-200', 'bg-amber-50 border-amber-200', 'bg-violet-50 border-violet-200', 'bg-rose-50 border-rose-200', 'bg-lime-50 border-lime-200', 'bg-orange-50 border-orange-200', 'bg-cyan-50 border-cyan-200', 'bg-fuchsia-50 border-fuchsia-200', 'bg-emerald-50 border-emerald-200'];
 const colorFor = (s: string) => palette[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % palette.length];
 
-/** شبكة الجدول الأسبوعي. mode=section يعرض الأستاذ، mode=teacher يعرض المستوى */
+/** شبكة الجدول الأسبوعي. mode=section يعرض الأستاذ، mode=teacher يعرض الصف */
 export function TimetableGrid({ data, mode, onAdd, onDelete }: { data: TTData; mode: 'section' | 'teacher'; onAdd?: (day: number, period: number) => void; onDelete?: (e: TTEntry) => void }) {
   const cell = (day: number, p: number) => data.entries.find((e) => e.day === day && e.periodNo === p);
   return (

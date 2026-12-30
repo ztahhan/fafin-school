@@ -14,7 +14,7 @@ const nice = (max: number) => {
   const p = 10 ** Math.floor(Math.log10(max));
   return [1, 2, 2.5, 5, 10].map((m) => m * p).find((v) => v >= max)!;
 };
-export const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(rtl ? 'ar-SY-u-nu-latn' : 'en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+export const monthLabel = (m: string) => m.length > 7 ? m.slice(5).split('-').reverse().map(Number).join('/') : new Date(`${m}-01T00:00:00Z`).toLocaleDateString(rtl ? 'ar-SY-u-nu-latn' : 'en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
 
 /** أعمدة للمبالغ والأعداد، وخط للنسب عبر الزمن. الشهر بلا بيانات يبقى فارغاً لا صفراً */
 export function TimeChart({ title, months, series, kind = 'column', max, format = String }: { title: string; months: string[]; series: Series[]; kind?: 'column' | 'line'; max?: number; format?: (n: number) => string }) {

@@ -10,12 +10,12 @@ export default function TeacherClassesPage() {
   const q = useMyTeaching();
   return (
     <div>
-      <PageHeader title={tx('مستوياتي وموادي')} subtitle={tx('المواد والمستويات المسندة إليك في السنة الحالية')} />
+      <PageHeader title={tx('صفوفي وموادي')} subtitle={tx('المواد والصفوف المسندة إليك في السنة الحالية')} />
       <DataState {...q}>
         {(t) => (
           <div className="space-y-5">
             {t.homeroom.length > 0 && (
-              <Card title={<span className="flex items-center gap-2"><Star className="h-4 w-4 text-amber-500" /> {tx('أنت مشرف مستوى')}</span>}>
+              <Card title={<span className="flex items-center gap-2"><Star className="h-4 w-4 text-amber-500" /> {tx('أنت مشرف صف')}</span>}>
                 <div className="flex flex-wrap gap-2">
                   {t.homeroom.map((h) => (
                     <Link key={h.id} href={`/teacher/students?section=${h.id}`} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-900 hover:bg-amber-100">

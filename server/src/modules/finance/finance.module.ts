@@ -8,6 +8,12 @@ import type { AuthUser } from '../../common/auth-user';
 import { FinanceService } from './finance.service';
 import { MarketingService } from './marketing.service';
 import { PayrollService } from './payroll.service';
+import { PricingService } from './pricing.service';
+import { ContractsController, ExpensesController, PaymentsController, ProfitsController } from './accounting.controllers';
+import { ContractsService } from './contracts.service';
+import { ExpensesService } from './expenses.service';
+import { PaymentsService } from './payments.service';
+import { ProfitsService } from './profits.service';
 
 const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 /** 10 ملايين من العملة: حد يمنع أصفاراً زائدة بالخطأ ويبقى ضمن مدى العدد في قاعدة البيانات */
@@ -24,6 +30,8 @@ class SettingsDto {
   @IsOptional() @IsBoolean() teachersSeeEarnings?: boolean;
   @IsOptional() @IsInt() @Min(0) @Max(100) payAllAbsentPercent?: number;
   @IsOptional() @IsInt() @Min(0) @Max(100) payCancelledPercent?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(100) maxDiscountPercent?: number;
+  @IsOptional() @IsBoolean() trialEnabled?: boolean;
 }
 const OUTCOMES = ['CONSUME', 'REFUND'];
 /** ما تركته الإدارة فارغاً لا يُخمَّن: يظهر في قائمة القرارات */
@@ -49,6 +57,43 @@ class PlanDto {
   @IsOptional() @IsIn(['TOTAL', 'MONTH']) creditPeriod?: string;
   @IsOptional() @IsArray() @ArrayUnique() @IsIn(['CLASS', 'GROUP', 'INDIVIDUAL'], { each: true }) creditKinds?: string[];
   @IsOptional() @ValidateNested() @Type(() => CreditRulesDto) creditRules?: CreditRulesDto;
+  /** السعر لهذا العدد من الأسابيع. فارغ: باقة بالأشهر */
+  @ValidateIf((_, v) => v !== null && v !== undefined) @IsInt() @Min(1) @Max(52) weeks?: number | null;
+  @IsOptional() @IsIn(['GENERAL', 'SUBJECT', 'BUNDLE', 'CUSTOM']) kind?: string;
+  @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(20) @IsUUID('all', { each: true }) subjectIds?: string[];
+  @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(20) @IsUUID('all', { each: true }) gradeLevelIds?: string[];
+  @IsOptional() @IsBoolean() showOnSite?: boolean;
+}
+class RuleDto {
+  @IsIn(['SIBLING', 'OFFER', 'SPECIAL']) kind: string;
+  @Trim() @IsString() @IsNotEmpty({ message: 'اسم الخصم مطلوب' }) @MaxLength(100) name: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(100) nameEn?: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(300) description?: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(300) descriptionEn?: string;
+  @ValidateIf((_, v) => v != null) @IsInt() @Min(1) @Max(100) percent?: number | null;
+  @ValidateIf((_, v) => v != null) @IsInt() @Min(1) @Max(MAX) amountMinor?: number | null;
+  @ValidateIf((_, v) => v != null) @IsInt() @Min(1) @Max(MAX) maxMinor?: number | null;
+  @ValidateIf((_, v) => v != null) @IsInt() @Min(2) @Max(10) siblingNo?: number | null;
+  @ValidateIf((_, v) => v != null) @IsUUID() guardianId?: string | null;
+  @IsOptional() @IsArray() @ArrayUnique() @IsUUID('all', { each: true }) planIds?: string[];
+  @IsOptional() @IsArray() @ArrayUnique() @IsUUID('all', { each: true }) gradeLevelIds?: string[];
+  @IsOptional() @IsDateString() startsOn?: string;
+  @IsOptional() @IsDateString() endsOn?: string;
+  @IsOptional() @IsBoolean() firstInvoiceOnly?: boolean;
+  @IsOptional() @IsBoolean() stackable?: boolean;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+  @IsOptional() @IsBoolean() showOnSite?: boolean;
+  @IsOptional() @IsInt() @Min(0) sortOrder?: number;
+}
+class QuoteDto {
+  @IsOptional() @IsUUID() planId?: string;
+  @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(20) @IsUUID('all', { each: true }) subjectIds?: string[];
+  @IsOptional() @IsInt() @Min(1) @Max(52) weeks?: number;
+  @IsOptional() @IsUUID() studentId?: string;
+  @IsOptional() @IsUUID() guardianId?: string;
+  @IsOptional() @IsUUID() gradeLevelId?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(10) siblingNo?: number;
+  @IsOptional() @Trim() @IsString() @MaxLength(30) discountCode?: string;
 }
 class PageQuery {
   @IsOptional() @IsIn(['PENDING', 'ACTIVE', 'UPCOMING', 'ENDING', 'EXPIRED', 'CANCELLED', 'OPEN', 'PAID', 'VOID', 'OVERDUE']) state?: string;
@@ -60,7 +105,10 @@ class PageQuery {
 }
 class SubscribeDto {
   @IsUUID() studentId: string;
-  @IsUUID() planId: string;
+  /** باقة، أو مواد يُحسب لها أرخص سعر */
+  @IsOptional() @IsUUID() planId?: string;
+  @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(20) @IsUUID('all', { each: true }) subjectIds?: string[];
+  @IsOptional() @IsInt() @Min(1) @Max(52) weeks?: number;
   @IsDateString() startsOn: string;
   @IsOptional() @IsUUID() guardianId?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(30) discountCode?: string;
@@ -141,6 +189,7 @@ class CodeDto {
   @IsOptional() @IsInt() @Min(1) @Max(1000) maxPerGuardian?: number;
   @IsOptional() @IsArray() @IsUUID('all', { each: true }) planIds?: string[];
   @IsOptional() @IsBoolean() firstPaymentOnly?: boolean;
+  @IsOptional() @IsBoolean() stackable?: boolean;
   @IsOptional() @IsBoolean() isActive?: boolean;
   @ValidateIf((_, v) => v != null) @IsUUID() campaignId?: string | null;
 }
@@ -180,6 +229,18 @@ export class MarketingController {
   @Post('referrals/:id/reject') @HttpCode(200) reject(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: ReasonDto) { return this.s.rejectReferral(u, id, d.reason); }
 }
 
+/** قواعد الخصم التلقائية، ومعاينة السعر */
+@ApiTags('المالية')
+@Controller('finance/pricing')
+export class PricingController {
+  constructor(private s: PricingService) {}
+  @Post('quote') @HttpCode(200) @RequirePermissions('subscriptions.manage') quote(@Body() d: QuoteDto) { return this.s.quote(d); }
+  @Get('rules') @RequirePermissions('finance.view') rules() { return this.s.ruleList(); }
+  @Post('rules') @RequirePermissions('marketing.manage') add(@CurrentUser() u: AuthUser, @Body() d: RuleDto) { return this.s.saveRule(u, null, d); }
+  @Put('rules/:id') @RequirePermissions('marketing.manage') edit(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() d: RuleDto) { return this.s.saveRule(u, id, d); }
+  @Delete('rules/:id') @RequirePermissions('marketing.manage') remove(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.removeRule(u, id); }
+}
+
 /** تجربة الرمز قبل إنشاء الاشتراك، لمن يدير المالية ولو لم يدر التسويق */
 @ApiTags('المالية')
 @Controller('finance/discount')
@@ -193,6 +254,8 @@ class AgreementDto {
   @IsEnum(CompensationModel) model: CompensationModel;
   @IsOptional() @IsInt() @Min(0) @Max(MAX) rateMinor?: number;
   @IsOptional() @IsInt() @Min(1) @Max(100) percent?: number;
+  /** مبلغ شهري ثابت مع أجر الحصة أو الساعة */
+  @IsOptional() @IsInt() @Min(0) @Max(MAX) monthlyMinor?: number;
   @IsOptional() @Trim() @IsString() @MaxLength(500) note?: string;
   @IsDateString() effectiveFrom: string;
 }
@@ -233,5 +296,5 @@ export class PayrollController {
 }
 
 @Global()
-@Module({ controllers: [DiscountCheckController, FinanceController, MarketingController, PayrollController], providers: [FinanceService, MarketingService, PayrollService], exports: [FinanceService, MarketingService] })
+@Module({ controllers: [PaymentsController, ExpensesController, ContractsController, ProfitsController, PricingController, DiscountCheckController, FinanceController, MarketingController, PayrollController], providers: [FinanceService, MarketingService, PayrollService, PricingService, PaymentsService, ExpensesService, ContractsService, ProfitsService], exports: [ExpensesService, ContractsService, FinanceService, MarketingService, PricingService, PayrollService] })
 export class FinanceModule {}

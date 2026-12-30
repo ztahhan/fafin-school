@@ -109,7 +109,7 @@ export class FilesService {
   async assertAccess(user: AuthUser, id: string) {
     const a = await this.prisma.attachment.findUnique({
       where: { id },
-      include: { homework: true, message: { include: { conversation: { include: { participants: true } } } }, lesson: true, recitation: true, quranAudio: true, designAsset: true },
+      include: { homework: true, submission: { include: { homework: { select: { sectionSubjectId: true } } } }, announcement: true, paymentProof: { select: { guardianId: true } }, paymentAccount: { select: { isActive: true } }, expense: { select: { id: true } }, contract: { select: { teacherId: true, status: true } }, libraryItem: { select: { id: true } }, message: { include: { conversation: { include: { participants: true } } } }, lesson: true, recitation: true, quranAudio: true, designAsset: true },
     });
     if (!a) throw new NotFoundException('الملف غير موجود');
     // تسجيل الطفل خاص: يُتحقق منه قبل أي قاعدة أخرى، حتى لو كان المستخدم من رفعه
@@ -117,13 +117,24 @@ export class FilesService {
       await this.scope.assertRecitationAccess(user, a.recitation.studentId);
       return a;
     }
-    if (a.uploadedById === user.id ) return a;
+    if (a.uploadedById === user.id) return a;
     // المدير يفتح ما تسمح به صلاحياته. رسائل الناس لمن يراجع البلاغات فقط
     if (user.role === 'ADMIN') {
-      const need = a.message ? 'moderation.manage' : a.homework ? 'homework.view' : a.lesson || a.quranAudio ? 'learning.view' : null;
+      const need = a.message ? 'moderation.manage' : a.paymentProof || a.expense || a.paymentAccount ? 'finance.view' : a.contract ? 'contracts.manage' : a.homework || a.submission ? 'homework.view' : a.lesson || a.quranAudio ? 'learning.view' : null;
       if (!need || user.permissions.includes(need) || a.message?.conversation.participants.some((p) => p.userId === user.id)) return a;
       throw new ForbiddenException(NO_ACCESS);
     }
+    if (a.paymentProof) return this.only(a.paymentProof.guardianId === user.guardianId, a);
+    if (a.paymentAccount) return this.only(user.role === 'PARENT' && a.paymentAccount.isActive, a);
+    if (a.contract) return this.only(!!user.teacherId && a.contract.teacherId === user.teacherId && a.contract.status !== 'DRAFT', a);
+    if (a.expense) throw new ForbiddenException(NO_ACCESS);
+    if (a.submission) {
+      if (user.role === 'PARENT') await this.scope.assertStudentAccess(user, a.submission.studentId);
+      else await this.scope.assertSectionSubjectAccess(user, a.submission.homework.sectionSubjectId, 'read');
+      return a;
+    }
+    if (a.announcement) return this.only(!!(await this.prisma.announcement.count({ where: { AND: [{ id: a.announcement.id }, await this.scope.announcementWhere(user)] } })), a);
+    if (a.libraryItem) return this.only(!!(await this.prisma.libraryItem.count({ where: { AND: [{ id: a.libraryItem.id }, await this.scope.libraryWhere(user)] } })), a);
     // رسوم الشهادات والأوسمة بلا بيانات شخصية
     if (a.designAsset) return a;
     if (a.homework) {
@@ -135,6 +146,11 @@ export class FilesService {
     if (a.message && !a.message.hiddenAt && a.message.conversation.participants.some((p) => p.userId === user.id)) return a;
     if (a.mimeType.startsWith('image/') && (await this.canSeeQuestionImage(user, id))) return a;
     throw new ForbiddenException(NO_ACCESS);
+  }
+
+  private only<T>(ok: boolean, a: T): T {
+    if (!ok) throw new ForbiddenException(NO_ACCESS);
+    return a;
   }
 
   /** صورة السؤال تظهر لولي الأمر داخل اختبار بدأه طفله فقط */

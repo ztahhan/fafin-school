@@ -15,7 +15,7 @@ interface SubjectRow {
   assignments: { id: string; teacher: { id: string; user: { fullName: string } } }[];
 }
 
-/** معلمو مادة في مستوى. ما دام staff معطى يمكن الإسناد وإلغاؤه من المكان نفسه */
+/** معلمو مادة في صف. ما دام staff معطى يمكن الإسناد وإلغاؤه من المكان نفسه */
 export function SubjectTeachersCell({ row, staff, onChanged }: { row: SubjectRow; staff?: SectionStaff; onChanged: () => void }) {
   const fb = useFeedback();
   const [pick, setPick] = useState('');

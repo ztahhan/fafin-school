@@ -197,6 +197,9 @@ model SchoolSettings {
   /// أيام الدوام: 0=الأحد ... 6=السبت
   workDays          Int[]             @default([0, 1, 2, 3, 4])
   updatedAt         DateTime          @updatedAt
+  youtubeUrl        String?
+  tiktokUrl         String?
+  slogan            String?
 }
 
 enum YearStatus {
@@ -306,6 +309,8 @@ model GradeSubject {
   subject       Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   weeklyPeriods Int        @default(2)
   coefficient   Float      @default(1)
+  /// مدة الحصة بالدقائق لهذه المادة في هذا الصف. فارغة: مدة الفترة كلها
+  minutes       Int?
 
   @@unique([gradeLevelId, subjectId])
 }
@@ -329,6 +334,13 @@ model Section {
   attendance        AttendanceSession[]
   announcements     Announcement[]
   lessons           ScheduledLesson[]
+  /// MORNING أو EVENING أو فارغ
+  shift             String?
+  /// وقت بدء دوام الشعبة، مثل 10:00
+  startTime         String?
+  /// أيام الشعبة: 0=الأحد. فارغة: أيام الدوام في الإعدادات
+  weekdays          Int[]               @default([])
+  isActive          Boolean             @default(true)
 
   @@unique([yearId, gradeLevelId, name])
 }
@@ -392,6 +404,14 @@ model Teacher {
   canSubstitute    Boolean                 @default(true)
   replacedFrom     LessonReplacement[]     @relation("ReplacedFrom")
   replacedTo       LessonReplacement[]     @relation("ReplacedTo")
+  /// CENTRAL (زوم المركزي) أو GOOGLE أو ZOOM أو LINK. فارغ: المركزي
+  meetingProvider  String?
+  meetingAccountId String?
+  meetingAccount   MeetingAccount?         @relation(fields: [meetingAccountId], references: [id], onDelete: SetNull)
+  /// رابط غرفة ثابت للمعلم حين يكون المزوّد LINK
+  meetingLink      String?
+  contracts        TeacherContract[]
+  profitPartners   ProfitPartner[]
 }
 
 /// توزيع أستاذ على مادة في شعبة
@@ -424,6 +444,7 @@ model Guardian {
   referralsMade Referral[]           @relation("Referrer")
   referredBy    Referral?            @relation("Referred")
   playPurchases PlayPurchase[]
+  paymentProofs PaymentProof[]
 }
 
 enum Gender {
@@ -489,6 +510,9 @@ model Student {
   creditUses       LessonCreditUse[]
   creditEntries    LessonCreditEntry[]
   awards           StudentAward[]
+  homeworkTargets  HomeworkTarget[]
+  submissions      HomeworkSubmission[]
+  inquiries        Inquiry[]
 
   @@index([fullName])
   @@index([status])
@@ -610,6 +634,13 @@ model ScheduledLesson {
   replacements     LessonReplacement[]
   reports          LessonReport[]
   creditUses       LessonCreditUse[]
+  meeting          LessonMeeting?
+  /// حصة تجريبية مجانية: لا تُحسب من الرصيد
+  isTrial          Boolean             @default(false)
+  /// تعويض عن حصة ملغاة
+  makeupForId      String?             @unique
+  makeupFor        ScheduledLesson?    @relation("Makeup", fields: [makeupForId], references: [id], onDelete: SetNull)
+  makeup           ScheduledLesson?    @relation("Makeup")
 
   @@unique([timetableEntryId, originalDate])
   @@index([seriesId, startsAt])
@@ -777,18 +808,28 @@ model Score {
 // ---------------------------------------------------------------
 
 model Homework {
-  id               String           @id @default(uuid())
+  id               String               @id @default(uuid())
   sectionSubjectId String
-  sectionSubject   SectionSubject   @relation(fields: [sectionSubjectId], references: [id], onDelete: Restrict)
+  sectionSubject   SectionSubject       @relation(fields: [sectionSubjectId], references: [id], onDelete: Restrict)
   teacherId        String?
-  teacher          Teacher?         @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  teacher          Teacher?             @relation(fields: [teacherId], references: [id], onDelete: SetNull)
   title            String
   description      String?
-  assignedAt       DateTime         @default(now())
+  assignedAt       DateTime             @default(now())
   dueDate          DateTime
-  createdAt        DateTime         @default(now())
+  createdAt        DateTime             @default(now())
   attachments      Attachment[]
   statuses         HomeworkStatus[]
+  /// العلامة العظمى. فارغة: بلا علامة
+  maxScore         Float?
+  allowLate        Boolean              @default(true)
+  /// يسمح باستبدال التسليم قبل تصحيحه
+  allowResubmit    Boolean              @default(true)
+  /// أُرسل تذكير اقتراب الموعد
+  remindedAt       DateTime?
+  /// فارغة: كل طلاب الشعبة
+  targets          HomeworkTarget[]
+  submissions      HomeworkSubmission[]
 
   @@index([sectionSubjectId])
   @@index([dueDate])
@@ -900,18 +941,27 @@ enum Audience {
 }
 
 model Announcement {
-  id           String      @id @default(uuid())
+  id           String       @id @default(uuid())
   title        String
   body         String
   audience     Audience
   gradeLevelId String?
-  gradeLevel   GradeLevel? @relation(fields: [gradeLevelId], references: [id], onDelete: Cascade)
+  gradeLevel   GradeLevel?  @relation(fields: [gradeLevelId], references: [id], onDelete: Cascade)
   sectionId    String?
-  section      Section?    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  pinned       Boolean     @default(false)
+  section      Section?     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  pinned       Boolean      @default(false)
   authorId     String?
-  author       User?       @relation(fields: [authorId], references: [id], onDelete: SetNull)
-  createdAt    DateTime    @default(now())
+  author       User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt    DateTime     @default(now())
+  startsAt     DateTime?
+  endsAt       DateTime?
+  /// NORMAL أو IMPORTANT أو URGENT
+  priority     String       @default("NORMAL")
+  isActive     Boolean      @default(true)
+  /// متى أُرسلت إشعاراته. فارغ لإعلان مجدول لم يحن موعده
+  notifiedAt   DateTime?
+  notify       Boolean      @default(true)
+  attachments  Attachment[]
 
   @@index([createdAt])
 }
@@ -998,6 +1048,14 @@ model Inquiry {
   referralCode String?
   campaignId   String?
   campaign     Campaign?      @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  childAge     Int?
+  subjectIds   String[]       @default([])
+  /// MORNING أو EVENING
+  shift        String?
+  wantsTrial   Boolean        @default(false)
+  /// الطالب الذي أُنشئ من هذا الطلب
+  studentId    String?
+  student      Student?       @relation(fields: [studentId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
 }
@@ -1060,25 +1118,37 @@ model Notification {
 // ---------------------------------------------------------------
 
 model Attachment {
-  id           String                @id @default(uuid())
-  originalName String
-  storedName   String                @unique
-  mimeType     String
-  size         Int
-  uploadedById String?
-  uploadedBy   User?                 @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
-  homeworkId   String?
-  homework     Homework?             @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
-  messageId    String?
-  message      Message?              @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  lessonId     String?
-  lesson       Lesson?               @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  createdAt    DateTime              @default(now())
-  blob         AttachmentBlob?
-  recitation   RecitationSubmission?
-  quranAudio   QuranAudio?
-  bankQuestion BankQuestion?
-  designAsset  DesignAsset?
+  id             String                @id @default(uuid())
+  originalName   String
+  storedName     String                @unique
+  mimeType       String
+  size           Int
+  uploadedById   String?
+  uploadedBy     User?                 @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  homeworkId     String?
+  homework       Homework?             @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  messageId      String?
+  message        Message?              @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  lessonId       String?
+  lesson         Lesson?               @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  createdAt      DateTime              @default(now())
+  blob           AttachmentBlob?
+  recitation     RecitationSubmission?
+  quranAudio     QuranAudio?
+  bankQuestion   BankQuestion?
+  designAsset    DesignAsset?
+  submissionId   String?
+  submission     HomeworkSubmission?   @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  announcementId String?
+  announcement   Announcement?         @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  paymentProof   PaymentProof?
+  paymentAccount PaymentAccount?
+  expense        Expense?
+  contract       TeacherContract?
+  libraryItem    LibraryItem?
+
+  @@index([submissionId])
+  @@index([announcementId])
 }
 
 /// محتوى وسائط التعلم وتسجيلات التلاوة. يُحفظ في القاعدة لأن قرص الاستضافة المجانية يُمحى مع كل نشر
@@ -1122,6 +1192,8 @@ model LearningLevel {
   questions     Question[]
   attempts      LearningAttempt[]
   bankQuestions BankQuestion[]
+  /// مفتوح للتسجيل ويظهر في الموقع
+  isOpen        Boolean               @default(true)
 
   @@index([stageId])
 }
@@ -1655,6 +1727,10 @@ model FinanceSettings {
   payAllAbsentPercent  Int      @default(100)
   payCancelledPercent  Int      @default(0)
   updatedAt            DateTime @updatedAt
+  /// أقصى نسبة لمجموع الخصومات على الفاتورة
+  maxDiscountPercent   Int      @default(50)
+  /// الحصة الأولى تجريبية مجانية، وتظهر في الموقع
+  trialEnabled         Boolean  @default(true)
 }
 
 model Plan {
@@ -1681,6 +1757,14 @@ model Plan {
   creditRules   Json?
   /// متى بدأ عدّ حصص هذه الباقة. الاشتراكات الأقدم تُمنح رصيدها بقرار الإدارة
   creditsSince  DateTime?
+  /// مدة الوحدة بالأسابيع. حين تُحدد يكون السعر أسبوعياً ولا تُستعمل months
+  weeks         Int?
+  /// GENERAL أو SUBJECT (مادة واحدة) أو BUNDLE (باقة مواد) أو CUSTOM (مواد مختارة، يُحسب سعرها من أسعار المواد)
+  kind          String         @default("GENERAL")
+  subjectIds    String[]       @default([])
+  /// الصفوف المشمولة. فارغة: كلها
+  gradeLevelIds String[]       @default([])
+  showOnSite    Boolean        @default(false)
 }
 
 enum SubscriptionStatus {
@@ -1712,6 +1796,11 @@ model Subscription {
   invoices         Invoice[]
   playPurchase     PlayPurchase?
   creditBuckets    LessonCreditBucket[]
+  /// عدد الأسابيع المشتركة، للباقات الأسبوعية
+  weeks            Int?
+  subjectIds       String[]             @default([])
+  /// السعر الأسبوعي وقت الاشتراك
+  weeklyMinor      Int?
 
   @@index([studentId])
   @@index([status, endsOn])
@@ -1725,31 +1814,37 @@ enum InvoiceStatus {
 
 /// لا تُعدّل بعد إصدارها: التصحيح بإلغائها وإصدار غيرها
 model Invoice {
-  id             String              @id @default(uuid())
-  seq            Int                 @unique @default(autoincrement())
-  number         String              @unique
-  guardianId     String
-  guardian       Guardian            @relation(fields: [guardianId], references: [id], onDelete: Restrict)
-  subscriptionId String?
-  subscription   Subscription?       @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
-  billTo         String
-  lines          Json
-  currency       String
-  subtotalMinor  Int
-  discountMinor  Int                 @default(0)
-  totalMinor     Int
-  paidMinor      Int                 @default(0)
+  id                String              @id @default(uuid())
+  seq               Int                 @unique @default(autoincrement())
+  number            String              @unique
+  guardianId        String
+  guardian          Guardian            @relation(fields: [guardianId], references: [id], onDelete: Restrict)
+  subscriptionId    String?
+  subscription      Subscription?       @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  billTo            String
+  lines             Json
+  currency          String
+  subtotalMinor     Int
+  discountMinor     Int                 @default(0)
+  totalMinor        Int
+  paidMinor         Int                 @default(0)
   /// المسترد من المدفوع. الاسترداد لا يعيد الفاتورة مستحقة
-  refundedMinor  Int                 @default(0)
-  issuedOn       DateTime            @db.Date
-  dueOn          DateTime            @db.Date
-  status         InvoiceStatus       @default(OPEN)
-  voidedAt       DateTime?
-  voidReason     String?
-  createdAt      DateTime            @default(now())
-  payments       Payment[]
-  redemption     DiscountRedemption?
-  credits        CreditEntry[]
+  refundedMinor     Int                 @default(0)
+  issuedOn          DateTime            @db.Date
+  dueOn             DateTime            @db.Date
+  status            InvoiceStatus       @default(OPEN)
+  voidedAt          DateTime?
+  voidReason        String?
+  createdAt         DateTime            @default(now())
+  payments          Payment[]
+  redemption        DiscountRedemption?
+  credits           CreditEntry[]
+  /// تفصيل الخصومات وقت الإصدار: [{kind, label, percent, amountMinor}]
+  discounts         Json?
+  proofs            PaymentProof[]
+  /// تذكير واحد قبل الاستحقاق وآخر بعد التأخر
+  dueRemindedAt     DateTime?
+  overdueNotifiedAt DateTime?
 
   @@index([guardianId])
   @@index([status, dueOn])
@@ -1771,19 +1866,23 @@ enum PaymentMethod {
 
 /// سجل ثابت: لا يُعدّل ولا يُحذف، والتصحيح بحركة استرداد
 model Payment {
-  id           String        @id @default(uuid())
+  id           String          @id @default(uuid())
   /// يرسله المتصفح مرة واحدة لكل عملية، فالضغط المزدوج لا يسجل دفعتين
-  requestId    String        @unique
+  requestId    String          @unique
   invoiceId    String
-  invoice      Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
-  kind         PaymentKind   @default(PAYMENT)
+  invoice      Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  kind         PaymentKind     @default(PAYMENT)
   method       PaymentMethod
   amountMinor  Int
-  receivedOn   DateTime      @db.Date
+  receivedOn   DateTime        @db.Date
   reference    String?
   note         String?
   recordedById String?
-  createdAt    DateTime      @default(now())
+  createdAt    DateTime        @default(now())
+  /// الحساب الذي وصل إليه المال (شام كاش أو البنك)
+  accountId    String?
+  account      PaymentAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  proof        PaymentProof?
 
   @@index([invoiceId])
   @@index([receivedOn])
@@ -1824,6 +1923,8 @@ model DiscountCode {
   campaign         Campaign?            @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   createdAt        DateTime             @default(now())
   redemptions      DiscountRedemption[]
+  /// يُجمع مع الخصومات التلقائية
+  stackable        Boolean              @default(false)
 }
 
 model DiscountRedemption {
@@ -1900,6 +2001,10 @@ model CompensationAgreement {
   effectiveFrom DateTime          @db.Date
   endsOn        DateTime?         @db.Date
   createdAt     DateTime          @default(now())
+  /// راتب ثابت يُضاف إلى أجر الحصص أو الساعات (الأجر المختلط)
+  monthlyMinor  Int               @default(0)
+  contractId    String?
+  contract      TeacherContract?  @relation(fields: [contractId], references: [id], onDelete: SetNull)
 
   @@index([teacherId, effectiveFrom])
 }
@@ -2602,4 +2707,364 @@ model StudentAward {
   @@unique([achievementId, studentId, seq])
   @@index([studentId, status])
   @@index([status, createdAt])
+}
+
+// ============================================================================ الخصومات التلقائية
+/// خصم يُطبق وحده حين تتحقق شروطه: الإخوة، المواسم، الافتتاح، أو ولي أمر محدد
+model DiscountRule {
+  id               String    @id @default(uuid())
+  /// SIBLING أو OFFER أو SPECIAL
+  kind             String
+  name             String
+  nameEn           String?
+  description      String?
+  descriptionEn    String?
+  percent          Int?
+  amountMinor      Int?
+  /// أقصى قيمة للخصم
+  maxMinor         Int?
+  /// ترتيب الأخ الذي يستحقه (2 للثاني، 3 للثالث وما بعده)
+  siblingNo        Int?
+  guardianId       String?
+  planIds          String[]  @default([])
+  gradeLevelIds    String[]  @default([])
+  startsOn         DateTime? @db.Date
+  endsOn           DateTime? @db.Date
+  firstInvoiceOnly Boolean   @default(false)
+  /// يُجمع مع غيره من الخصومات القابلة للجمع
+  stackable        Boolean   @default(false)
+  isActive         Boolean   @default(false)
+  showOnSite       Boolean   @default(false)
+  sortOrder        Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([isActive, kind])
+}
+
+// ============================================================================ إثبات الدفع والمصروفات
+/// حساب يستقبل المدفوعات: شام كاش أو بنك. يظهر لولي الأمر مع التعليمات
+model PaymentAccount {
+  id           String         @id @default(uuid())
+  /// SHAM_CASH أو BANK
+  kind         String
+  name         String
+  holder       String?
+  number       String?
+  bankName     String?
+  iban         String?
+  swift        String?
+  currency     String?
+  instructions String?
+  /// صورة رمز الدفع
+  qrId         String?        @unique
+  qr           Attachment?    @relation(fields: [qrId], references: [id], onDelete: SetNull)
+  isActive     Boolean        @default(true)
+  sortOrder    Int            @default(0)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  proofs       PaymentProof[]
+  payments     Payment[]
+}
+
+/// إثبات تحويل رفعه ولي الأمر. اعتماده يسجل دفعة واحدة على الفاتورة
+model PaymentProof {
+  id           String         @id @default(uuid())
+  invoiceId    String
+  invoice      Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  guardianId   String
+  guardian     Guardian       @relation(fields: [guardianId], references: [id], onDelete: Restrict)
+  accountId    String
+  account      PaymentAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  amountMinor  Int
+  paidOn       DateTime       @db.Date
+  reference    String?
+  note         String?
+  attachmentId String         @unique
+  attachment   Attachment     @relation(fields: [attachmentId], references: [id], onDelete: Restrict)
+  /// PENDING أو APPROVED أو REJECTED
+  status       String         @default("PENDING")
+  rejectReason String?
+  reviewedById String?
+  reviewedAt   DateTime?
+  paymentId    String?        @unique
+  payment      Payment?       @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  createdAt    DateTime       @default(now())
+
+  @@index([status, createdAt])
+  @@index([invoiceId])
+  @@index([guardianId])
+}
+
+/// مصروف من مصروفات المنصة. لا يُحذف: يُلغى بسبب مكتوب. الرواتب لها كشوفها ولا تُسجل هنا
+model Expense {
+  id           String      @id @default(uuid())
+  requestId    String      @unique
+  category     String
+  title        String
+  amountMinor  Int
+  currency     String
+  spentOn      DateTime    @db.Date
+  vendor       String?
+  note         String?
+  receiptId    String?     @unique
+  receipt      Attachment? @relation(fields: [receiptId], references: [id], onDelete: SetNull)
+  recordedById String?
+  voidedAt     DateTime?
+  voidReason   String?
+  voidedById   String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([spentOn])
+}
+
+// ============================================================================ عقود المعلمين
+model TeacherContract {
+  id               String                  @id @default(uuid())
+  number           String                  @unique
+  teacherId        String
+  teacher          Teacher                 @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  title            String
+  startsOn         DateTime                @db.Date
+  endsOn           DateTime?               @db.Date
+  /// DRAFT أو ACTIVE أو ENDED. الانتهاء بالتاريخ يُحسب من endsOn
+  status           String                  @default("DRAFT")
+  /// MONTHLY أو PER_LESSON أو PER_HOUR أو MIXED
+  payModel         String
+  monthlyMinor     Int                     @default(0)
+  rateMinor        Int                     @default(0)
+  /// في الأجر المختلط: PER_LESSON أو PER_HOUR
+  rateUnit         String?
+  weeklyHours      Float?
+  weeklyLessons    Int?
+  subjectIds       String[]                @default([])
+  sectionIds       String[]                @default([])
+  terms            String?
+  fileId           String?                 @unique
+  file             Attachment?             @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  endReason        String?
+  activatedAt      DateTime?
+  endedAt          DateTime?
+  expiryNotifiedAt DateTime?
+  createdById      String?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+  agreements       CompensationAgreement[]
+
+  @@index([teacherId])
+  @@index([status, endsOn])
+}
+
+// ============================================================================ حصص الأرباح
+// من صافي أرباح المنصة كلها بعد المصروفات، ومنفصلة عن الرواتب
+/// نسبة مستفيد في مدة. لا تُعدّل بعد تسوية معتمدة: تُنهى ويُضاف غيرها
+model ProfitPartner {
+  id         String        @id @default(uuid())
+  name       String
+  teacherId  String?
+  teacher    Teacher?      @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  /// بالنقاط الأساسية: 1250 تعني 12.5%
+  shareBp    Int
+  startsOn   DateTime      @db.Date
+  endsOn     DateTime?     @db.Date
+  /// MONTHLY أو QUARTERLY أو YEARLY
+  cadence    String        @default("MONTHLY")
+  conditions String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  shares     ProfitShare[]
+}
+
+/// تسوية مدة واحدة لدورية واحدة. بعد الاعتماد تبقى أرقامها كما هي
+model ProfitPeriod {
+  id           String        @id @default(uuid())
+  cadence      String
+  from         DateTime      @db.Date
+  to           DateTime      @db.Date
+  currency     String
+  /// DRAFT أو APPROVED
+  status       String        @default("DRAFT")
+  netMinor     Int
+  /// تفصيل الحساب: المحصّل والمصروفات والرواتب
+  details      Json
+  approvedAt   DateTime?
+  approvedById String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  shares       ProfitShare[]
+
+  @@unique([cadence, from])
+}
+
+model ProfitShare {
+  id          String          @id @default(uuid())
+  periodId    String
+  period      ProfitPeriod    @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  partnerId   String
+  partner     ProfitPartner   @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  name        String
+  shareBp     Int
+  /// أيام الاستحقاق من أيام المدة
+  days        Int
+  totalDays   Int
+  amountMinor Int
+  payments    ProfitPayment[]
+
+  @@unique([periodId, partnerId])
+}
+
+model ProfitPayment {
+  id           String      @id @default(uuid())
+  requestId    String      @unique
+  shareId      String
+  share        ProfitShare @relation(fields: [shareId], references: [id], onDelete: Restrict)
+  amountMinor  Int
+  paidOn       DateTime    @db.Date
+  reference    String?
+  recordedById String?
+  createdAt    DateTime    @default(now())
+}
+
+// ============================================================================ حسابات الاجتماعات
+/// حساب Google أو Zoom ربطه صاحبه بـ OAuth. الرموز مشفّرة ولا تُعاد في أي رد
+model MeetingAccount {
+  id           String          @id @default(uuid())
+  /// GOOGLE أو ZOOM
+  provider     String
+  externalId   String
+  email        String
+  name         String?
+  accessToken  String?
+  refreshToken String?
+  expiresAt    DateTime?
+  scope        String?
+  /// CONNECTED أو EXPIRED
+  status       String          @default("CONNECTED")
+  lastError    String?
+  /// نوع الحساب عند المزوّد كما أعاده، مثل BASIC أو LICENSED
+  planType     String?
+  /// أقصى مدة للاجتماع بالدقائق. فارغ: بلا حد
+  maxMinutes   Int?
+  /// أقل فاصل بين اجتماعين على الحساب نفسه
+  breakMinutes Int             @default(5)
+  isActive     Boolean         @default(true)
+  connectedBy  String?
+  checkedAt    DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  teachers     Teacher[]
+  meetings     LessonMeeting[]
+
+  @@unique([provider, externalId])
+}
+
+/// اجتماع حصة على حساب مربوط. اجتماعات زوم المركزي تبقى في ZoomMeeting
+model LessonMeeting {
+  id         String          @id @default(uuid())
+  lessonId   String          @unique
+  lesson     ScheduledLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  accountId  String
+  account    MeetingAccount  @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  provider   String
+  externalId String
+  joinUrl    String
+  password   String?
+  startsAt   DateTime
+  endsAt     DateTime
+  /// CREATED أو STARTED أو ENDED
+  status     String          @default("CREATED")
+  /// من حضر كما أعاده المزوّد، إن أتاحه: [{name, joinedAt, leftAt}]
+  attendance Json?
+  syncedAt   DateTime?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([accountId, startsAt])
+}
+
+// ============================================================================ تسليم الواجبات
+/// الطلاب المقصودون بواجب. بلا صفوف: كل طلاب الشعبة
+model HomeworkTarget {
+  homeworkId String
+  homework   Homework @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  studentId  String
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([homeworkId, studentId])
+  @@index([studentId])
+}
+
+/// كل تسليم سطر جديد، فتبقى المحاولات السابقة وملاحظاتها
+model HomeworkSubmission {
+  id            String       @id @default(uuid())
+  homeworkId    String
+  homework      Homework     @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  studentId     String
+  student       Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  number        Int
+  text          String?
+  late          Boolean      @default(false)
+  /// SUBMITTED أو REVIEWING أو GRADED أو RESUBMIT أو REPLACED
+  status        String       @default("SUBMITTED")
+  score         Float?
+  /// تقييم من 1 إلى 5 نجوم
+  stars         Int?
+  feedback      String?
+  submittedById String?
+  submittedAt   DateTime     @default(now())
+  gradedById    String?
+  gradedAt      DateTime?
+  attachments   Attachment[]
+
+  @@unique([homeworkId, studentId, number])
+  @@index([studentId])
+  @@index([status])
+}
+
+// ============================================================================ المكتبة التعليمية
+model LibraryItem {
+  id           String      @id @default(uuid())
+  title        String
+  description  String?
+  /// VIDEO أو LESSON أو WORKSHEET أو IMAGE أو PDF أو ACTIVITY أو ENRICHMENT
+  type         String
+  /// YOUTUBE أو FACEBOOK أو INSTAGRAM أو TIKTOK أو LINK أو FILE
+  source       String
+  url          String?
+  externalId   String?
+  thumbnailUrl String?
+  fileId       String?     @unique
+  file         Attachment? @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  subjectId    String?
+  stageId      String?
+  levelId      String?
+  unitId       String?
+  lessonId     String?
+  minAge       Int?
+  maxAge       Int?
+  sortOrder    Int         @default(0)
+  isPublished  Boolean     @default(false)
+  /// يظهر في الموقع بلا تسجيل دخول
+  isPublic     Boolean     @default(false)
+  publishedAt  DateTime?
+  createdById  String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([source, externalId])
+  @@index([isPublished, sortOrder])
+}
+
+/// قناة رسمية تُزامن منها العناوين والروابط
+model LibraryChannel {
+  id          String    @id @default(uuid())
+  source      String    @unique
+  url         String
+  externalId  String?
+  isActive    Boolean   @default(true)
+  syncedAt    DateTime?
+  lastError   String?
+  /// الفيديو الجديد يظهر مباشرة. وإلا يصل مسودة تراجعها الإدارة
+  autoPublish Boolean   @default(false)
 }

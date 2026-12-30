@@ -7,7 +7,7 @@ import { useFeedback } from './feedback';
 import { AssignOptions, stagesOf } from './teacher-assign';
 import { Button, Checkbox, DataState, Modal } from './ui';
 
-/** المستويات التي تُدرَّس فيها المادة: تُحفظ في خطة المستوى وتُطبَّق على السنة الحالية معاً */
+/** الصفوف التي تُدرَّس فيها المادة: تُحفظ في خطة الصف وتُطبَّق على السنة الحالية معاً */
 export function SubjectPlacementModal({ subject, onClose, onSaved }: { subject: { id: string; name: string }; onClose: () => void; onSaved: () => void }) {
   const fb = useFeedback();
   const opts = useApi<AssignOptions>('/assignment-options');
@@ -23,11 +23,11 @@ export function SubjectPlacementModal({ subject, onClose, onSaved }: { subject: 
     else n.delete(id);
     setLevels(n);
   };
-  // مستويات ستُزال منها المادة ولها فيها معلمون: تنبيه قبل الحفظ
+  // صفوف ستُزال منها المادة ولها فيها معلمون: تنبيه قبل الحفظ
   const staffed = (opts.data?.grades ?? []).filter((g) => !levels.has(g.id) && g.sections.some((s) => s.subjects.some((x) => x.subjectId === subject.id && x.teachers.length))).map((g) => g.name).join(tx('، '));
 
   const save = async () => {
-    if (staffed && !(await fb.confirm({ title: tx('إزالة المادة من مستويات لها معلمون'), message: tx('ستُزال المادة وإسناداتها وحصصها في الجدول من: {0}. متابعة؟', staffed), danger: true, confirmText: tx('متابعة') }))) return;
+    if (staffed && !(await fb.confirm({ title: tx('إزالة المادة من صفوف لها معلمون'), message: tx('ستُزال المادة وإسناداتها وحصصها في الجدول من: {0}. متابعة؟', staffed), danger: true, confirmText: tx('متابعة') }))) return;
     setSaving(true);
     try {
       const r = await api.put<{ message: string }>(`/subjects/${subject.id}/grades`, { gradeLevelIds: [...levels] });
@@ -57,7 +57,7 @@ export function SubjectPlacementModal({ subject, onClose, onSaved }: { subject: 
       <DataState {...opts}>
         {(o) => (
           <div className="space-y-3">
-            <p className="text-xs text-slate-500">{tx('تُطبَّق على السنة الحالية مباشرة. تبقى المادة في المستوى إن سُجّلت لها فيه علامات أو واجبات أو حضور.')}</p>
+            <p className="text-xs text-slate-500">{tx('تُطبَّق على السنة الحالية مباشرة. تبقى المادة في الصف إن سُجّلت لها فيه علامات أو واجبات أو حضور.')}</p>
             {stagesOf(o.grades).map((st) => (
               <div key={st.value}>
                 <div className="mb-1 text-sm font-semibold text-slate-700">{st.label}</div>

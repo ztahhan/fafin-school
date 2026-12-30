@@ -2,7 +2,7 @@
 import { canonicalNames, localizeNames, tr, tx } from './i18n';
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public code?: string) {
+  constructor(public status: number, message: string, public code?: string, public details?: Record<string, unknown>) {
     super(message);
   }
 }
@@ -25,7 +25,7 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
   } catch {
     throw new ApiError(0, tx('تعذر الاتصال بالخادم. تحقق من الاتصال وحاول مجدداً'));
   }
-  if (res.status === 401 && !path.startsWith('/auth/login')) {
+  if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/confirm-password')) {
     if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
       window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
     }
@@ -44,7 +44,7 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
     }
     const code = (data as { code?: string })?.code;
     if (code === 'PASSWORD_REQUIRED' && passwordPrompt.ask && (await passwordPrompt.ask())) return request<T>(method, path, body);
-    throw new ApiError(res.status, tr(msg), code);
+    throw new ApiError(res.status, tr(msg), code, (data as { details?: Record<string, unknown> })?.details);
   }
   return localizeNames(data as T);
 }

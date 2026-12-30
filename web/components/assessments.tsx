@@ -306,6 +306,8 @@ function HistoryModal({ id, onClose }: { id: string; onClose: () => void }) {
 export interface SSOption {
   id: string;
   label: string;
+  sectionId?: string;
+  subject?: string;
 }
 
 export function AssessmentForm({ initial, options, onClose, onSaved, defaultSS }: { initial?: Partial<AssessmentFull>; options?: SSOption[]; onClose: () => void; onSaved: (id: string) => void; defaultSS?: string }) {
@@ -363,7 +365,7 @@ export function AssessmentForm({ initial, options, onClose, onSaved, defaultSS }
     >
       <div className="grid gap-3 sm:grid-cols-2">
         {!initial?.id && options && (
-          <Field label={tx('المادة والمستوى')} required className="sm:col-span-2">
+          <Field label={tx('المادة والصف')} required className="sm:col-span-2">
             <Select value={f.sectionSubjectId} onChange={(e) => setF({ ...f, sectionSubjectId: e.target.value })} placeholder={tx('اختر')} options={options.map((o) => ({ value: o.id, label: o.label }))} />
           </Field>
         )}
@@ -392,7 +394,7 @@ export function AssessmentForm({ initial, options, onClose, onSaved, defaultSS }
   );
 }
 
-/** سجل العلامات لمادة في مستوى */
+/** سجل العلامات لمادة في صف */
 export function Gradebook({ sectionSubjectId, assessmentHref }: { sectionSubjectId: string; assessmentHref: (id: string) => string }) {
   const q = useApi<{
     sectionSubject: { subject: { name: string }; section: { name: string; gradeLevel: { name: string } } };

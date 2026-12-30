@@ -53,7 +53,7 @@ const plain = (s: string) => s.normalize('NFKD').replace(/[\u064B-\u065F\u0670]/
 export class AttendanceService {
   constructor(private prisma: PrismaService, private audit: AuditService, private scope: ScopeService, private notify: NotifyService, private schedule: ScheduleService, private credits: CreditsService) {}
 
-  /** معلم المستوى، أو معلم هذه الحصة بعينها (البديل) */
+  /** معلم الصف، أو معلم هذه الحصة بعينها (البديل) */
   private async assertCanRecord(user: AuthUser, sectionId: string, date: Date, periodNo: number) {
     if (user.role === 'PARENT') throw new ForbiddenException(NO_ACCESS);
     if (user.role === 'TEACHER' && (await this.prisma.scheduledLesson.count({ where: { sectionId, date, periodNo, status: 'SCHEDULED', teacherId: user.teacherId! } }))) return this.prisma.section.findUniqueOrThrow({ where: { id: sectionId }, include: { gradeLevel: true } });
@@ -62,7 +62,11 @@ export class AttendanceService {
 
   /** من دخل اجتماع الحصة ومتى. دليل مساعد: لا يغيّر حالة أحد وحده */
   private async zoomActivity(at: { sectionId: string; date: Date; periodNo: number }) {
-    const rows = await this.prisma.zoomParticipant.findMany({ where: { meeting: { lesson: { ...at, status: 'SCHEDULED' } } }, orderBy: { joinedAt: 'asc' } });
+    const own = await this.prisma.lessonMeeting.findFirst({ where: { lesson: { ...at, status: 'SCHEDULED' } }, select: { attendance: true } });
+    const rows = [
+      ...(await this.prisma.zoomParticipant.findMany({ where: { meeting: { lesson: { ...at, status: 'SCHEDULED' } } }, orderBy: { joinedAt: 'asc' } })),
+      ...((own?.attendance ?? []) as unknown as { key: string; name: string; joinedAt: string; leftAt: string | null }[]).map((x) => ({ ...x, joinedAt: new Date(x.joinedAt), leftAt: x.leftAt ? new Date(x.leftAt) : null })).sort((a, b) => +a.joinedAt - +b.joinedAt),
+    ];
     const map = new Map<string, { key: string; name: string; firstJoinAt: Date; lastLeaveAt: Date | null; minutes: number; sessions: number }>();
     for (const r of rows) {
       const x = map.get(r.key) ?? { key: r.key, name: r.name, firstJoinAt: r.joinedAt, lastLeaveAt: null, minutes: 0, sessions: 0 };
@@ -121,7 +125,7 @@ export class AttendanceService {
     };
   }
 
-  /** حفظ الحضور: جلسة واحدة لكل مستوى/تاريخ/حصة، وسجل واحد لكل طالب في الجلسة (لا تكرار) */
+  /** حفظ الحضور: جلسة واحدة لكل صف/تاريخ/حصة، وسجل واحد لكل طالب في الجلسة (لا تكرار) */
   async save(user: AuthUser, dto: SheetDto) {
     const date = toDateOnly(dto.date);
     const section = await this.assertCanRecord(user, dto.sectionId, date, dto.periodNo);
@@ -131,7 +135,7 @@ export class AttendanceService {
     const ids = dto.records.map((r) => r.studentId);
     if (new Set(ids).size !== ids.length) throw new BadRequestException('يوجد طالب مكرر في القائمة');
     const enrolled = new Set((await this.prisma.enrollment.findMany({ where: { sectionId: dto.sectionId } })).map((e) => e.studentId));
-    if (ids.some((id) => !enrolled.has(id))) throw new BadRequestException('أحد الطلاب غير مسجل في هذا المستوى');
+    if (ids.some((id) => !enrolled.has(id))) throw new BadRequestException('أحد الطلاب غير مسجل في هذا الصف');
     const free = await this.freeLesson(user, dto.sectionId, date, dto.periodNo);
     if (free) {
       if (free.status === 'CANCELLED') throw new BadRequestException('أُلغيت هذه الحصة');
@@ -141,7 +145,7 @@ export class AttendanceService {
     }
     if (dto.sectionSubjectId) {
       const ss = await this.prisma.sectionSubject.findUnique({ where: { id: dto.sectionSubjectId } });
-      if (!ss || ss.sectionId !== dto.sectionId) throw new BadRequestException('المادة لا تتبع هذا المستوى');
+      if (!ss || ss.sectionId !== dto.sectionId) throw new BadRequestException('المادة لا تتبع هذا الصف');
     }
 
     const zoom = await this.zoomActivity({ sectionId: dto.sectionId, date, periodNo: dto.periodNo });

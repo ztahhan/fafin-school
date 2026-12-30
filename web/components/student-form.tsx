@@ -2,6 +2,7 @@
 import { tx } from '@/lib/i18n';
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { withConfirm } from '@/lib/confirm-codes';
 import { useApi } from '@/lib/hooks';
 import { GENDER_LABELS } from '@/lib/format';
 import { useFeedback } from './feedback';
@@ -28,14 +29,15 @@ export function StudentForm({ initial, onClose, onSaved }: { initial?: StudentFu
     healthNotes: initial?.healthNotes ?? '',
     sectionId: '',
   });
-  // المستوى المناسب للعمر في السنة الدراسية؛ من هو خارج 4–12 يأخذ أقرب مستوى
-  const levels = useApi<{ age: number | null; sections: { id: string }[] }[]>(initial ? null : '/grade-levels');
+  // الصف المناسب للعمر في السنة الدراسية، وأول شعبة مفتوحة فيها مكان
+  const levels = useApi<{ age: number | null; isOpen: boolean; sections: { id: string; isActive: boolean; capacity: number; _count: { enrollments: number } }[] }[]>(initial ? null : '/grade-levels');
   const year = useCurrentYear();
   const forAge = (birthDate: string) => {
     if (!birthDate || !year || !levels.data) return '';
     const age = Number(year.startDate.slice(0, 4)) - Number(birthDate.slice(0, 4));
-    const usable = levels.data.filter((l) => l.age != null && l.sections.length);
-    return usable.length ? usable.reduce((b, l) => (Math.abs(l.age! - age) < Math.abs(b.age! - age) ? l : b)).sections[0].id : '';
+    const free = (l: { sections: { id: string; isActive: boolean; capacity: number; _count: { enrollments: number } }[] }) => l.sections.find((s) => s.isActive && s._count.enrollments < s.capacity);
+    const fit = levels.data.find((l) => l.isOpen && l.age === age);
+    return (fit && free(fit)?.id) ?? '';
   };
   const [saving, setSaving] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -52,7 +54,8 @@ export function StudentForm({ initial, onClose, onSaved }: { initial?: StudentFu
         fb.success(tx('تم حفظ تعديلات الطالب'));
         onSaved(initial.id);
       } else {
-        const r = await api.post<{ id: string; studentNumber: string }>('/students', body);
+        const r = await withConfirm(fb.confirm, (flags) => api.post<{ id: string; studentNumber: string }>('/students', { ...body, ...flags }));
+        if (!r) return;
         fb.success(tx('تمت إضافة الطالب برقم {0}', r.studentNumber));
         onSaved(r.id);
       }
@@ -119,7 +122,7 @@ export function StudentForm({ initial, onClose, onSaved }: { initial?: StudentFu
           <Input value={f.studentNumber} onChange={set('studentNumber')} dir="ltr" />
         </Field>
         {!initial && (
-          <Field label={tx('المستوى (السنة الحالية)')} hint={tx('يُختار تلقائياً حسب العمر، ويمكنك تغييره')} className="sm:col-span-2">
+          <Field label={tx('الصف والشعبة (السنة الحالية)')} hint={tx('يُختار تلقائياً حسب العمر، ويمكنك تغييره')} className="sm:col-span-2">
             <SectionSelect value={f.sectionId} onChange={(v) => setF({ ...f, sectionId: v })} placeholder={tx('بدون — يمكن التسجيل لاحقاً')} />
           </Field>
         )}

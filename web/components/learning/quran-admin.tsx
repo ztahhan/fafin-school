@@ -210,7 +210,7 @@ function RuleModal({ r, narrationId, onClose, onSaved }: { r: Rule | null; narra
     <Modal open size="lg" onClose={onClose} title={r ? tx('تعديل الحكم') : tx('حكم جديد')} footer={<Button disabled={!f.title} onClick={() => fb.run(() => (r ? api.put(`/quran/rules/${r.id}`, { ...f, narrationId }) : api.post('/quran/rules', { ...f, narrationId })), tx('تم الحفظ، وينتظر الاعتماد'), () => { onSaved(); onClose(); })}>{tx('حفظ')}</Button>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={tx('الحكم')} required><Input maxLength={150} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
-        <Field label={tx('المستوى')} required><Select value={f.tier} onChange={(e) => setF({ ...f, tier: e.target.value as TajweedTier })} options={Object.entries(TIERS).map(([value, label]) => ({ value, label }))} /></Field>
+        <Field label={tx('الصف')} required><Select value={f.tier} onChange={(e) => setF({ ...f, tier: e.target.value as TajweedTier })} options={Object.entries(TIERS).map(([value, label]) => ({ value, label }))} /></Field>
         <Field className="sm:col-span-2" label={tx('الشرح')} hint={tx('يكتبه أو يراجعه مختص، لهذه الرواية وحدها')}><Textarea rows={6} maxLength={5000} value={f.explanation} onChange={(e) => setF({ ...f, explanation: e.target.value })} /></Field>
         <Field className="sm:col-span-2" label={tx('أمثلة من الرواية نفسها')}><Textarea maxLength={3000} value={f.examples} onChange={(e) => setF({ ...f, examples: e.target.value })} /></Field>
         <Field className="sm:col-span-2" label={tx('المرجع')}><Input maxLength={500} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} /></Field>

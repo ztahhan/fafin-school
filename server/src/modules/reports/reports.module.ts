@@ -73,7 +73,7 @@ export class ReportsService {
     ]);
   }
 
-  // ------------------------------------------------------------ تقرير المستوى
+  // ------------------------------------------------------------ تقرير الصف
   async sectionGrades(user: AuthUser, sectionId: string, approvedOnly: boolean) {
     const section = await this.scope.assertSectionAccess(user, sectionId);
     if (user.role === 'PARENT') throw new ForbiddenException(NO_ACCESS);
@@ -202,7 +202,7 @@ export class ReportsService {
         title: 'تقرير الحضور والغياب',
         subtitle: `من ${d.from.toISOString().slice(0, 10)} إلى ${d.to.toISOString().slice(0, 10)}`,
         columns: [
-          { header: 'رقم الطالب', key: 'studentNumber', width: 12 }, { header: 'الاسم', key: 'fullName', width: 28 }, { header: 'المستوى', key: 'section', width: 20 },
+          { header: 'رقم الطالب', key: 'studentNumber', width: 12 }, { header: 'الاسم', key: 'fullName', width: 28 }, { header: 'الصف', key: 'section', width: 20 },
           { header: 'حضور', key: 'present', width: 9 }, { header: 'غياب', key: 'absent', width: 9 }, { header: 'تأخر', key: 'late', width: 9 }, { header: 'خروج مبكر', key: 'leftEarly', width: 10 }, { header: 'مبرر', key: 'excused', width: 9 }, { header: 'نسبة الحضور %', key: 'rate', width: 13 },
         ],
         rows: d.rows,
@@ -373,7 +373,7 @@ export class ReportsController {
       columns: [
         { header: 'الأستاذ', key: 'fullName', width: 24 }, { header: 'الاختصاص', key: 'specialization' }, { header: 'عدد الإسنادات', key: 'assignments', width: 12 }, { header: 'حصص أسبوعية', key: 'weeklyPeriods', width: 12 },
         { header: 'تقييمات مسودة', key: 'assessmentsDraft', width: 12 }, { header: 'بانتظار الاعتماد', key: 'assessmentsSubmitted', width: 14 }, { header: 'معتمدة', key: 'assessmentsApproved', width: 10 },
-        { header: 'الواجبات', key: 'homework', width: 10 }, { header: 'جلسات حضور', key: 'attendanceSessions', width: 12 }, { header: 'متوسط علامات الطلاب %', key: 'studentsAverage', width: 18 }, { header: 'المواد والمستويات', key: 'classes', width: 50 },
+        { header: 'الواجبات', key: 'homework', width: 10 }, { header: 'جلسات حضور', key: 'attendanceSessions', width: 12 }, { header: 'متوسط علامات الطلاب %', key: 'studentsAverage', width: 18 }, { header: 'المواد والصفوف', key: 'classes', width: 50 },
       ],
       rows,
     }]);
@@ -399,7 +399,7 @@ export class ReportsController {
     return sendExcel(res, 'تقرير-الواجبات', [{
       name: 'الواجبات', title: 'تقرير الواجبات',
       columns: [
-        { header: 'الواجب', key: 'title', width: 28 }, { header: 'المادة', key: 'subject' }, { header: 'المستوى', key: 'section', width: 20 }, { header: 'الأستاذ', key: 'teacher', width: 20 },
+        { header: 'الواجب', key: 'title', width: 28 }, { header: 'المادة', key: 'subject' }, { header: 'الصف', key: 'section', width: 20 }, { header: 'الأستاذ', key: 'teacher', width: 20 },
         { header: 'موعد التسليم', key: 'due', width: 14 }, { header: 'الطلاب', key: 'students', width: 9 }, { header: 'سلّموا', key: 'submitted', width: 9 }, { header: 'متأخر', key: 'late', width: 9 }, { header: 'لم يسلّم', key: 'missing', width: 9 }, { header: 'نسبة الإنجاز %', key: 'completion', width: 13 },
       ],
       rows: rows.map((r) => ({ ...r, due: new Date(r.dueDate).toISOString().slice(0, 10) })),
@@ -412,7 +412,7 @@ export class ReportsController {
     if (format !== 'xlsx') return d;
     if (!hasPermission(u, 'reports.export')) throw new ForbiddenException('ليس لديك صلاحية تصدير التقارير');
     return sendExcel(res, 'التقرير-الإداري', [
-      { name: 'المستويات', title: `التقرير الإداري — ${d.year.name}`, columns: [{ header: 'المستوى', key: 'name', width: 22 }, { header: 'الطلاب', key: 'students' }, { header: 'السعة', key: 'capacity' }, { header: 'المواد', key: 'subjects' }, { header: 'مشرف المستوى', key: 'homeroom', width: 22 }], rows: d.sections },
+      { name: 'الصفوف', title: `التقرير الإداري — ${d.year.name}`, columns: [{ header: 'الصف', key: 'name', width: 22 }, { header: 'الطلاب', key: 'students' }, { header: 'السعة', key: 'capacity' }, { header: 'المواد', key: 'subjects' }, { header: 'مشرف الصف', key: 'homeroom', width: 22 }], rows: d.sections },
       { name: 'الأكثر غياباً', title: 'الطلاب الأكثر غياباً', columns: [{ header: 'الطالب', key: 'fullName', width: 28 }, { header: 'عدد الغيابات', key: 'absences' }], rows: d.topAbsentees },
     ]);
   }

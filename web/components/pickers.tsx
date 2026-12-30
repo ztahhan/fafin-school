@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, qs } from '@/lib/api';
 import { useApi, useDebounced } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
+import { STAGE_LABELS } from '@/lib/format';
 import { Select, SearchInput, cn } from './ui';
 
 export interface SectionLite {
@@ -27,10 +28,15 @@ export interface Year {
   _count?: { sections: number; enrollments: number };
 }
 
-/** مجموعة إضافية في المستوى نفسه (من بيانات قديمة)؛ المجموعة الأصلية بلا اسم */
-export const groupLabel = (name: string) => tx('مجموعة {0}', name);
+/** «الشعبة الصباحية» أو «شعبة أ». شعبة بلا اسم تُعرض باسم صفها وحده */
+export const groupLabel = (name: string) => (/^(ال|Morning$|Evening$)/.test(name) ? tx('الشعبة {0}', name) : tx('شعبة {0}', name));
 export const sectionLabel = (s: { name: string; gradeLevel: { name: string } }) => (s.name ? `${s.gradeLevel.name} — ${groupLabel(s.name)}` : s.gradeLevel.name);
 
+/** المراحل كما ضبطتها الإدارة: الرمز والاسم بالأعمار. قبل وصولها تُعرض الأسماء المعروفة */
+export function useStageLabels(): Record<string, string> {
+  const q = useApi<{ code: string; name: string; minAge: number; maxAge: number; isActive: boolean }[]>('/curriculum/stages');
+  return q.data ? Object.fromEntries(q.data.filter((s) => s.isActive).map((s) => [s.code, `${s.name} (${tx('{0}–{1} سنة', s.minAge, s.maxAge)})`])) : STAGE_LABELS;
+}
 export function useSections(yearId?: string) {
   return useApi<SectionLite[]>(`/sections${qs({ yearId })}`);
 }
@@ -42,9 +48,9 @@ export function useCurrentYear() {
   return data?.find((y) => y.isCurrent) ?? null;
 }
 
-export function SectionSelect({ value, onChange, placeholder = tx('اختر المستوى'), yearId, className }: { value: string; onChange: (id: string) => void; placeholder?: string; yearId?: string; className?: string }) {
+export function SectionSelect({ value, onChange, placeholder = tx('اختر الصف'), yearId, className }: { value: string; onChange: (id: string) => void; placeholder?: string; yearId?: string; className?: string }) {
   const { data } = useSections(yearId);
-  return <Select className={className} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} options={(data ?? []).map((s) => ({ value: s.id, label: sectionLabel(s) }))} />;
+  return <Select aria-label={tx('الصف')} className={className} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} options={(data ?? []).map((s) => ({ value: s.id, label: sectionLabel(s) }))} />;
 }
 
 export function TermSelect({ value, onChange, placeholder, className }: { value: string; onChange: (id: string) => void; placeholder?: string; className?: string }) {

@@ -19,6 +19,9 @@ interface Settings {
   supportEmail: string | null;
   facebookUrl: string | null;
   instagramUrl: string | null;
+  youtubeUrl: string | null;
+  tiktokUrl: string | null;
+  slogan: string | null;
   principalName: string | null;
   passMark: number;
   roundingDecimals: number;
@@ -68,6 +71,9 @@ function SchoolTab() {
         supportEmail: f.supportEmail || null,
         facebookUrl: f.facebookUrl || null,
         instagramUrl: f.instagramUrl || null,
+        youtubeUrl: f.youtubeUrl || null,
+        tiktokUrl: f.tiktokUrl || null,
+        slogan: f.slogan ?? '',
         principalName: f.principalName ?? undefined,
         passMark: Number(f.passMark),
         roundingDecimals: Number(f.roundingDecimals),
@@ -91,6 +97,9 @@ function SchoolTab() {
               <div className="grid gap-3">
                 <Field label={tx('اسم المنصة')} required>
                   <Input value={f.schoolName} onChange={(e) => setF({ ...f, schoolName: e.target.value })} />
+                </Field>
+                <Field label={tx('العبارة تحت الاسم')}>
+                  <Input maxLength={200} value={f.slogan ?? ''} onChange={(e) => setF({ ...f, slogan: e.target.value })} />
                 </Field>
                 <Field label={tx('المدير')}>
                   <Input value={f.principalName ?? ''} onChange={(e) => setF({ ...f, principalName: e.target.value })} />
@@ -118,6 +127,12 @@ function SchoolTab() {
                   </Field>
                   <Field label={tx('رابط إنستغرام')}>
                     <Input type="url" value={f.instagramUrl ?? ''} onChange={(e) => setF({ ...f, instagramUrl: e.target.value })} dir="ltr" />
+                  </Field>
+                  <Field label={tx('رابط يوتيوب')}>
+                    <Input type="url" value={f.youtubeUrl ?? ''} onChange={(e) => setF({ ...f, youtubeUrl: e.target.value })} dir="ltr" />
+                  </Field>
+                  <Field label={tx('رابط تيك توك')}>
+                    <Input type="url" value={f.tiktokUrl ?? ''} onChange={(e) => setF({ ...f, tiktokUrl: e.target.value })} dir="ltr" />
                   </Field>
                 </div>
               </div>
@@ -246,7 +261,7 @@ function YearsTab() {
                 padded={false}
               >
                 <div className="px-4 py-2 text-sm text-slate-500">
-                  {tx('من {0} إلى {1} · {2} مستوى · {3} طالب مسجل', fmtDate(y.startDate), fmtDate(y.endDate), y._count?.sections ?? 0, y._count?.enrollments ?? 0)}
+                  {tx('من {0} إلى {1} · {2} صف · {3} طالب مسجل', fmtDate(y.startDate), fmtDate(y.endDate), y._count?.sections ?? 0, y._count?.enrollments ?? 0)}
                 </div>
                 <Table>
                   <thead>

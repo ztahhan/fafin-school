@@ -15,7 +15,10 @@ export function PublicForm({ path, children }: { path: string; children: ReactNo
     setError('');
     setState('sending');
     // الحقول الاختيارية الفارغة لا تُرسل
-    const body = Object.fromEntries([...new FormData(e.currentTarget)].filter(([, v]) => String(v).trim() !== ''));
+    const data = new FormData(e.currentTarget);
+    const body: Record<string, unknown> = Object.fromEntries([...data].filter(([, v]) => String(v).trim() !== ''));
+    if (body.subjectIds) body.subjectIds = data.getAll('subjectIds');
+    if (body.wantsTrial) body.wantsTrial = true;
     try {
       await api.post(path, body);
       setState('done');

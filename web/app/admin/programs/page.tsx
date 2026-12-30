@@ -74,7 +74,7 @@ export default function ProgramsAdminPage() {
             <Field label={f.isNews ? tx('عنوان الإعلان') : tx('اسم الدورة')} required><Input maxLength={120} value={f.title ?? ''} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
             <Field label={f.isNews ? tx('نص الإعلان') : tx('الوصف')} required><Textarea rows={4} maxLength={600} value={f.summary ?? ''} onChange={(e) => setF({ ...f, summary: e.target.value })} /></Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={tx('الفئة')} hint={tx('مثال: المستويات 1–4')}><Input maxLength={80} value={f.audience ?? ''} onChange={(e) => setF({ ...f, audience: e.target.value })} /></Field>
+              <Field label={tx('الفئة')} hint={tx('مثال: الصفوف 1–4')}><Input maxLength={80} value={f.audience ?? ''} onChange={(e) => setF({ ...f, audience: e.target.value })} /></Field>
               <Field label={tx('الموعد')} hint={tx('مثال: السبت 10:00')}><Input maxLength={120} value={f.schedule ?? ''} onChange={(e) => setF({ ...f, schedule: e.target.value })} /></Field>
             </div>
             <Field label={tx('الترتيب في الموقع')}><Input type="number" min={0} value={f.sortOrder ?? 0} onChange={(e) => setF({ ...f, sortOrder: Number(e.target.value) })} /></Field>

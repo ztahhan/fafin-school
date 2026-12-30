@@ -34,10 +34,10 @@ function Students() {
   const q = useApi<{ items: Row[]; total: number; page: number; pageSize: number }>(`/students${qs({ sectionId, search: ds, page, pageSize: 50 })}`);
   return (
     <div>
-      <PageHeader title={tx('طلابي')} subtitle={tx('طلاب المستويات التي تدرّسها فقط')} />
+      <PageHeader title={tx('طلابي')} subtitle={tx('طلاب الصفوف التي تدرّسها فقط')} />
       <Card padded={false}>
         <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
-          <SectionSelect className="w-56" value={sectionId} onChange={(v) => { setSectionId(v); setPage(1); }} placeholder={tx('كل مستوياتي')} />
+          <SectionSelect className="w-56" value={sectionId} onChange={(v) => { setSectionId(v); setPage(1); }} placeholder={tx('كل صفوفي')} />
           <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} className="w-64" />
         </div>
         <DataState {...q} empty={(d) => d.items.length === 0}>
@@ -49,7 +49,7 @@ function Students() {
                     <Th>{tx('الطالب')}</Th>
                     <Th>{tx('الرقم')}</Th>
                     <Th>{tx('الجنس')}</Th>
-                    <Th>{tx('المستوى')}</Th>
+                    <Th>{tx('الصف')}</Th>
                   </tr>
                 </thead>
                 <tbody>

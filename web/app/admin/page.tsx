@@ -1,13 +1,12 @@
 'use client';
 import { tx } from '@/lib/i18n';
 import Link from 'next/link';
-import { AlertTriangle, BookOpen, CalendarDays, ClipboardCheck, CreditCard, ReceiptText, Wallet, GraduationCap, Layers, Library, UserX, Users, UsersRound } from 'lucide-react';
+import { AlertTriangle, BookOpen, CalendarDays, ClipboardCheck, Library, UserX, Users } from 'lucide-react';
 import { useApi } from '@/lib/hooks';
 import { AUDIT_ACTIONS, fmtDateTime } from '@/lib/format';
 import { Badge, Card, DataState, Empty, LinkButton, PageHeader, StatCard, Table, Td, Th } from '@/components/ui';
 import { sectionLabel } from '@/components/pickers';
-import { Money } from '@/components/finance';
-import { fmtMoney } from '@/lib/money';
+import { Kpis } from '@/components/kpis';
 
 interface AdminDash {
   work: { lessonsLeft: number; todo: { inquiries: number; applications: number; exams: number; reports: number; deletions: number }; finance: { currency: string; collectedMinor: number; outstandingMinor: number; overdueMinor: number; active: number; expired: number } | null };
@@ -47,7 +46,7 @@ export default function AdminDashboard() {
   return (
     <DataState {...q}>
       {(d) => {
-        const max = Math.max(1, ...d.byGrade.map((g) => g.students));
+        const busy = new Set(d.byGrade.filter((g) => g.students).map((g) => g.stage)), byGrade = busy.size ? d.byGrade.filter((g) => busy.has(g.stage)) : d.byGrade, max = Math.max(1, ...byGrade.map((g) => g.students));
         const stages = [...new Set(d.byGrade.map((g) => g.stage))];
         return (
           <div className="space-y-5">
@@ -64,26 +63,17 @@ export default function AdminDashboard() {
               </div>
             )}
             <Todo t={d.work.todo} />
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-              <StatCard label={tx('المستويات')} value={d.byGrade.length} icon={<Layers />} color="green" href="/admin/classes" />
-              <StatCard label={tx('إجمالي المواد')} value={d.counts.subjects} icon={<Library />} color="blue" href="/admin/subjects" hint={d.counts.subjectsShort ? tx('{0} مادة ينقصها معلمون', d.counts.subjectsShort) : tx('{0} مادة مقررة في المستويات', d.counts.sectionSubjects)} />
-              <StatCard label={tx('إجمالي المعلمين')} value={d.counts.teachers} icon={<Users />} color="purple" href="/admin/teachers" hint={d.counts.teachersWithoutSubjects ? tx('{0} بلا مواد مرتبطة', d.counts.teachersWithoutSubjects) : undefined} />
-              <StatCard label={tx('مواد في المستويات بلا معلم')} value={d.counts.uncovered} icon={<AlertTriangle />} color={d.counts.uncovered ? 'red' : 'green'} href="/admin/assignments" />
-              <StatCard label={tx('الطلاب الفعّالون')} value={d.counts.students} icon={<GraduationCap />} href="/admin/students" />
-              <StatCard label={tx('أولياء الأمور')} value={d.counts.guardians} icon={<UsersRound />} color="purple" href="/admin/parents" />
+            <Kpis />
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <StatCard label={tx('إجمالي المواد')} value={d.counts.subjects} icon={<Library />} color="blue" href="/admin/subjects" hint={d.counts.subjectsShort ? tx('{0} مادة ينقصها معلمون', d.counts.subjectsShort) : tx('{0} مادة مقررة في الصفوف', d.counts.sectionSubjects)} />
+              <StatCard label={tx('مواد في الصفوف بلا معلم')} value={d.counts.uncovered} icon={<AlertTriangle />} color={d.counts.uncovered ? 'red' : 'green'} href="/admin/assignments" />
               <StatCard label={tx('علامات بانتظار الاعتماد')} value={d.counts.pendingApprovals} icon={<ClipboardCheck />} color="amber" href="/admin/grades" />
               <StatCard label={tx('غياب اليوم')} value={d.counts.todayAbsent} icon={<UserX />} color="red" hint={tx('{0} حصة مسجلة اليوم', d.counts.todaySessions)} href="/admin/attendance" />
               <StatCard label={tx('واجبات خلال 7 أيام')} value={d.counts.homeworkWeek} icon={<BookOpen />} color="blue" href="/admin/homework" />
-              <StatCard label={tx('طلاب غير مسجلين في مستوى')} value={d.counts.unenrolled} icon={<AlertTriangle />} color={d.counts.unenrolled ? 'red' : 'green'} href="/admin/students?unassigned=true" />
+              <StatCard label={tx('طلاب غير مسجلين في صف')} value={d.counts.unenrolled} icon={<AlertTriangle />} color={d.counts.unenrolled ? 'red' : 'green'} href="/admin/students?unassigned=true" />
+              <StatCard label={tx('حصص باقية اليوم')} value={d.work.lessonsLeft} icon={<CalendarDays />} href="/admin/timetable" />
+              <StatCard label={tx('معلمون بلا مواد')} value={d.counts.teachersWithoutSubjects} icon={<Users />} color={d.counts.teachersWithoutSubjects ? 'amber' : 'green'} href="/admin/teachers" />
             </div>
-            {d.work.finance && (
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <StatCard label={tx('المحصّل هذا الشهر')} value={<Money v={d.work.finance.collectedMinor} c={d.work.finance.currency} />} icon={<Wallet />} color="green" href="/admin/finance" />
-                <StatCard label={tx('بانتظار الدفع')} value={<Money v={d.work.finance.outstandingMinor} c={d.work.finance.currency} />} icon={<ReceiptText />} color="amber" href="/admin/finance" hint={tx('المتأخر منه: {0}', fmtMoney(d.work.finance.overdueMinor, d.work.finance.currency))} />
-                <StatCard label={tx('اشتراكات فعّالة')} value={d.work.finance.active} icon={<CreditCard />} color="blue" href="/admin/finance" hint={tx('منتهية: {0}', d.work.finance.expired)} />
-                <StatCard label={tx('حصص باقية اليوم')} value={d.work.lessonsLeft} icon={<CalendarDays />} href="/admin/timetable" />
-              </div>
-            )}
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
               <Card title={tx('علامات بانتظار الاعتماد')} className="lg:col-span-2" padded={false} actions={<LinkButton href="/admin/grades" size="sm">{tx('عرض الكل')}</LinkButton>}>
                 {d.pending.length === 0 ? (
@@ -94,7 +84,7 @@ export default function AdminDashboard() {
                       <tr>
                         <Th>{tx('التقييم')}</Th>
                         <Th>{tx('المادة')}</Th>
-                        <Th>{tx('المستوى')}</Th>
+                        <Th>{tx('الصف')}</Th>
                         <Th>{tx('الأستاذ')}</Th>
                         <Th>{tx('أُرسل')}</Th>
                       </tr>
@@ -119,9 +109,9 @@ export default function AdminDashboard() {
                   </Table>
                 )}
               </Card>
-              <Card title={tx('الطلاب حسب المستويات')}>
+              <Card title={tx('الطلاب حسب الصفوف')}>
                 <div className="space-y-2">
-                  {d.byGrade.map((g) => (
+                  {byGrade.map((g) => (
                     <div key={g.name} className="flex items-center gap-2 text-sm">
                       <span className="w-40 shrink-0">{g.name}</span>
                       <div className="h-3 flex-1 overflow-hidden rounded-full bg-slate-100">

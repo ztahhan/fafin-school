@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useAction } from '@/components/learning/action';
+import { MeetingAccounts } from '@/components/meetings';
 import { Badge, Button, Card, DataState, Input, PageHeader } from '@/components/ui';
 
 interface Host { id: string; email: string; isActive: boolean; usable: boolean; busyNow: boolean; upcoming: number; conflicts: number; licenseType: number | null; checkedAt: string | null; checkError: string | null; _count: { meetings: number } }
@@ -18,8 +19,10 @@ export default function ZoomPage() {
   const q = useApi<Status>('/zoom');
   const [email, setEmail] = useState('');
   return (
-    <div className="max-w-3xl">
-      <PageHeader title={tx('الحصص المباشرة عبر Zoom')} />
+    <div className="max-w-5xl">
+      <PageHeader title={tx('الحصص المباشرة')} subtitle={tx('Google Meet وZoom: لكل معلم مزوّده، وتتغيّر بلا تعديل في المنصة')} />
+      <div className="mb-6"><MeetingAccounts /></div>
+      <h2 className="mb-3 text-lg font-bold text-slate-700">{tx('Zoom المركزي للمنصة')}</h2>
       <DataState {...q}>
         {(d) => (
           <div className="space-y-5">

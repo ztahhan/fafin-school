@@ -6,14 +6,15 @@ import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { homeFor, type Role } from '@/lib/session';
 
-export function SiteHeader({ hasPrograms }: { hasPrograms: boolean }) {
+export function SiteHeader({ hasPrograms, hasPrices }: { hasPrograms: boolean; hasPrices?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [home, setHome] = useState<string | null>(null);
   const pathname = usePathname();
   const links = [
     { href: '/#follow', label: t('متابعة الأهل') },
-    { href: '/#grades', label: t('المستويات والمواد') },
+    { href: '/#grades', label: t('الصفوف والمواد') },
+    ...(hasPrices ? [{ href: '/#prices', label: t('الأسعار') }] : []),
     ...(hasPrograms ? [{ href: '/programs', label: t('الدورات') }] : []),
     { href: '/#faq', label: t('أسئلة شائعة') },
   ];

@@ -19,7 +19,7 @@ export async function createApp() {
 
 export type Fixtures = Awaited<ReturnType<typeof createFixtures>>;
 
-/** بيانات اختبار ثابتة: سنة حالية بفصلين، مستويان فيهما طلاب، أستاذان، ثلاثة طلاب، وليّا أمر */
+/** بيانات اختبار ثابتة: سنة حالية بفصلين، صفان فيهما طلاب، أستاذان، ثلاثة طلاب، وليّا أمر */
 export async function createFixtures(prisma: PrismaClient) {
   const hash = await bcrypt.hash(PASSWORD, 10);
   const year = await prisma.academicYear.create({ data: { name: 'TEST-2026', startDate: new Date('2026-09-01'), endDate: new Date('2027-07-15'), isCurrent: true } });

@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { tx } from '@/lib/i18n';
 import { api } from '@/lib/api';
-import { EMPLOYMENT_LABELS, STAGE_LABELS } from '@/lib/format';
+import { EMPLOYMENT_LABELS } from '@/lib/format';
+import { useStageLabels } from './pickers';
 import { useApi } from '@/lib/hooks';
 import { useAction } from './learning/action';
 import { CredentialsModal } from './credentials';
@@ -24,6 +25,7 @@ export interface TeacherRow {
 const toggle = (list: string[], v: string, on: boolean) => (on ? [...list, v] : list.filter((x) => x !== v));
 
 export function TeacherForm({ initial, onClose, onSaved }: { initial?: TeacherRow | null; onClose: () => void; onSaved: () => void }) {
+  const stageLabels = useStageLabels();
   const a = useAction(), u = initial?.user;
   const subjects = useApi<{ id: string; name: string }[]>(initial ? null : '/subjects');
   const [f, setF] = useState({
@@ -65,7 +67,7 @@ export function TeacherForm({ initial, onClose, onSaved }: { initial?: TeacherRo
         <Field label={tx('الاختصاص')}><Input value={f.specialization} onChange={set('specialization')} /></Field>
         <Field label={tx('سنوات الخبرة')}><Input type="number" min={0} max={60} value={years} onChange={(e) => setYears(e.target.value)} /></Field>
         <Field label={tx('اللغات التي يدرّس بها')} hint={tx('افصل بينها بفاصلة')}><Input value={langs} onChange={(e) => setLangs(e.target.value)} placeholder={tx('العربية، الإنجليزية')} /></Field>
-        <div className="sm:col-span-2"><span className="mb-1 block text-sm font-medium text-slate-700">{tx('الأعمار التي يدرّسها')}</span><div className="flex flex-wrap gap-x-5 gap-y-2">{Object.entries(STAGE_LABELS).map(([k, l]) => <Checkbox key={k} label={l} checked={stages.includes(k)} onChange={(on) => setStages(toggle(stages, k, on))} />)}</div></div>
+        <div className="sm:col-span-2"><span className="mb-1 block text-sm font-medium text-slate-700">{tx('الأعمار التي يدرّسها')}</span><div className="flex flex-wrap gap-x-5 gap-y-2">{Object.entries(stageLabels).map(([k, l]) => <Checkbox key={k} label={l} checked={stages.includes(k)} onChange={(on) => setStages(toggle(stages, k, on))} />)}</div></div>
         {!initial && !!subjects.data?.length && <div className="sm:col-span-2"><span className="mb-1 block text-sm font-medium text-slate-700">{tx('المواد التي يدرّسها')}</span><div className="flex flex-wrap gap-x-5 gap-y-2">{subjects.data.map((s) => <Checkbox key={s.id} label={s.name} checked={subjectIds.includes(s.id)} onChange={(on) => setSubjects(toggle(subjectIds, s.id, on))} />)}</div></div>}
         <Field label={tx('نوع العمل')}><Select value={f.employmentStatus} onChange={set('employmentStatus')} placeholder={tx('غير محدد')} options={Object.entries(EMPLOYMENT_LABELS).map(([value, label]) => ({ value, label }))} /></Field>
         <Field label={tx('مرجع اتفاق الأجر')} hint={tx('رقم العقد أو الملف. الأجر نفسه يُضبط في صفحة الرواتب')}><Input maxLength={60} value={f.agreementRef} onChange={set('agreementRef')} /></Field>

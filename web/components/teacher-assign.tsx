@@ -12,7 +12,7 @@ import { Badge, Button, Checkbox, DataState, Empty, Field, Loading, Modal, Selec
 
 // ------------------------------------------------------------------ الأنواع
 type Stage = string;
-/** المراحل كما وردت مع المستويات */
+/** المراحل كما وردت مع الصفوف */
 export const stagesOf = (grades: { stage: string; stageLabel: string }[]) => [...new Map(grades.map((g) => [g.stage, g.stageLabel]))].map(([value, label]) => ({ value, label }));
 interface OptSubject {
   sectionSubjectId: string;
@@ -68,8 +68,8 @@ function toggle<T>(set: Set<T>, v: T, on: boolean) {
 
 // ------------------------------------------------------------------ نافذة توزيع المهام
 /**
- * توزيع المهام على معلم: المرحلة ← المستوى (واحد أو أكثر) ← المادة (واحدة أو أكثر).
- * تُنشأ إسنادات مستقلة لكل (مادة × مستوى)، وتُعرض المعاينة قبل الحفظ.
+ * توزيع المهام على معلم: المرحلة ← الصف (واحد أو أكثر) ← المادة (واحدة أو أكثر).
+ * تُنشأ إسنادات مستقلة لكل (مادة × صف)، وتُعرض المعاينة قبل الحفظ.
  */
 export function TeacherAssignModal({ teacherId, teacherName, yearId, onClose, onSaved }: { teacherId: string; teacherName: string; yearId?: string; onClose: () => void; onSaved: () => void }) {
   const fb = useFeedback();
@@ -85,13 +85,13 @@ export function TeacherAssignModal({ teacherId, teacherName, yearId, onClose, on
   const groups = allGrades.flatMap((g) => g.sections.map((s) => ({ ...s, grade: g, label: sectionLabel({ name: s.name, gradeLevel: g }) })));
   const chosenSections = groups.filter((s) => stages.has(s.grade.stage) && sections.has(s.id));
 
-  // عند إلغاء مرحلة تُزال مستوياتها المختارة
+  // عند إلغاء مرحلة تُزال صفوفها المختارة
   const setStage = (st: Stage, on: boolean) => {
     setStages(toggle(stages, st, on));
     if (!on) setSections(new Set([...sections].filter((id) => groups.find((s) => s.id === id)?.grade.stage !== st)));
   };
 
-  // معاينة الإسنادات: جديدة / مسندة مسبقاً / المادة غير مقررة في المستوى
+  // معاينة الإسنادات: جديدة / مسندة مسبقاً / المادة غير مقررة في الصف
   const preview = useMemo(() => {
     const rows: { key: string; label: string; status: 'new' | 'exists' | 'missing'; others: string[] }[] = [];
     for (const s of chosenSections) {
@@ -176,7 +176,7 @@ export function TeacherAssignModal({ teacherId, teacherName, yearId, onClose, on
               </div>
             </div>
             <div className={step}>
-              {stepTitle(2, tx('المستوى'), tx('مستوى واحد أو أكثر'))}
+              {stepTitle(2, tx('الصف'), tx('صف واحد أو أكثر'))}
               {!stages.size ? (
                 <p className="text-xs text-slate-500">{tx('اختر المرحلة أولاً')}</p>
               ) : (
@@ -207,13 +207,13 @@ export function TeacherAssignModal({ teacherId, teacherName, yearId, onClose, on
                   );
                 })}
               </div>
-              {chosenSections.length > 0 && <p className="mt-2 text-xs text-slate-400">{tx('الرقم بين القوسين: عدد المستويات المختارة المقررة فيها المادة.')}</p>}
+              {chosenSections.length > 0 && <p className="mt-2 text-xs text-slate-400">{tx('الرقم بين القوسين: عدد الصفوف المختارة المقررة فيها المادة.')}</p>}
             </div>
           </div>
           <div className={step}>
             {stepTitle(4, tx('المعاينة'))}
             {preview.length === 0 ? (
-              <Empty text={tx('اختر المرحلة والمستوى والمادة لعرض الإسنادات')} />
+              <Empty text={tx('اختر المرحلة والصف والمادة لعرض الإسنادات')} />
             ) : (
               <>
                 <div className="mb-2 flex flex-wrap gap-2 text-xs">
@@ -223,8 +223,8 @@ export function TeacherAssignModal({ teacherId, teacherName, yearId, onClose, on
                 </div>
                 {counts.missing > 0 && (
                   <div className="mb-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
-                    <Checkbox label={tx('إضافة المادة إلى المستويات التي لا تتضمنها ثم الإسناد')} checked={addMissing} onChange={setAddMissing} />
-                    <p className="mt-1">{tx('وإلا تُتخطّى هذه المستويات. تُضاف المادة بعدد حصص خطة المستوى (أو حصتين).')}</p>
+                    <Checkbox label={tx('إضافة المادة إلى الصفوف التي لا تتضمنها ثم الإسناد')} checked={addMissing} onChange={setAddMissing} />
+                    <p className="mt-1">{tx('وإلا تُتخطّى هذه الصفوف. تُضاف المادة بعدد حصص خطة الصف (أو حصتين).')}</p>
                   </div>
                 )}
                 <ul className="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto text-sm">
@@ -297,7 +297,7 @@ export function AssignmentEditModal({ assignment, onClose, onSaved }: { assignme
           <Field label={tx('المعلم')} className="sm:col-span-2" hint={assignment.scheduledPeriods ? tx('تنتقل حصص الإسناد في الجدول ({0}) إلى المعلم الجديد إن لم تتعارض مع حصصه', assignment.scheduledPeriods) : undefined}>
             <Select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} options={teachers} />
           </Field>
-          <Field label={tx('المستوى')} className="sm:col-span-2">
+          <Field label={tx('الصف')} className="sm:col-span-2">
             <Select
               value={sectionId}
               onChange={(e) => {
@@ -311,7 +311,7 @@ export function AssignmentEditModal({ assignment, onClose, onSaved }: { assignme
             <Select value={ssId} onChange={(e) => setSsId(e.target.value)} placeholder={tx('اختر المادة')} options={(section?.subjects ?? []).map((s) => ({ value: s.sectionSubjectId, label: s.name }))} />
           </Field>
           {moved && assignment.scheduledPeriods > 0 && (
-            <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800 sm:col-span-2">{tx('لهذا الإسناد {0} حصة في الجدول؛ لا يمكن تغيير المادة أو المستوى قبل حذفها من الجدول.', assignment.scheduledPeriods)}</p>
+            <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800 sm:col-span-2">{tx('لهذا الإسناد {0} حصة في الجدول؛ لا يمكن تغيير المادة أو الصف قبل حذفها من الجدول.', assignment.scheduledPeriods)}</p>
           )}
         </div>
       )}
@@ -348,7 +348,7 @@ export function AssignmentsTable({ rows, showTeacher = true, editable, onChanged
           <tr>
             {showTeacher && <Th>{tx('المعلم')}</Th>}
             <Th>{tx('المادة')}</Th>
-            <Th>{tx('المستوى')}</Th>
+            <Th>{tx('الصف')}</Th>
             <Th>{tx('الحصص (في الجدول / المقررة)')}</Th>
             {editable && <Th />}
           </tr>

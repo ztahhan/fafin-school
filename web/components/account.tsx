@@ -7,20 +7,22 @@ import { fmtDate } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { useAction } from './learning/action';
+import { MyMeetings } from './meetings';
 import { MySessions } from './sessions';
 import { Badge, Button, Card, Checkbox, DataState, Field, Input, LinkButton, PageHeader, Textarea } from './ui';
 
 interface Prefs { mutedTypes: string[]; email: boolean; reminders: boolean; marketing: boolean; address: string | null; emailVerified: boolean; mailEnabled: boolean; types: string[] }
 interface Deletion { status: 'PENDING' | 'DONE' | 'REJECTED' | 'WITHDRAWN'; note: string | null; createdAt: string }
-const TYPES: Record<string, string> = { LESSON: tx('مواعيد الحصص'), REMINDER: tx('التذكير بالحصص'), MESSAGE: tx('الرسائل'), ANNOUNCEMENT: tx('الإعلانات'), ATTENDANCE: tx('الحضور والغياب'), GRADES: tx('العلامات'), HOMEWORK: tx('الواجبات'), NOTE: tx('الملاحظات'), LEARNING: tx('التعلّم'), EXAM: tx('الاختبارات'), REPORT: tx('تقارير الحصص'), ACHIEVEMENT: tx('الإنجازات'), CERTIFICATE: tx('الشهادات'), BILLING: tx('الاشتراك والفواتير'), MARKETING: tx('العروض') };
+const TYPES: Record<string, string> = { LESSON: tx('مواعيد الحصص'), REMINDER: tx('التذكير بالحصص'), MESSAGE: tx('الرسائل'), ANNOUNCEMENT: tx('الإعلانات'), ATTENDANCE: tx('الحضور والغياب'), GRADES: tx('العلامات'), HOMEWORK: tx('الواجبات'), NOTE: tx('الملاحظات'), LEARNING: tx('التعلّم'), EXAM: tx('الاختبارات'), REPORT: tx('تقارير الحصص'), ACHIEVEMENT: tx('الإنجازات'), CERTIFICATE: tx('الشهادات'), BILLING: tx('الاشتراك والفواتير'), MARKETING: tx('العروض'), WORK: tx('العقود والمستحقات') };
 
 export function AccountPage() {
-  const { me } = useSession();
+  const { me, can } = useSession();
   const q = useApi<Prefs>('/account/preferences');
   return (
     <div className="max-w-4xl">
       <PageHeader title={tx('حسابي')} subtitle={`${me.fullName} · ${me.username}`} actions={<LinkButton href="/change-password"><KeyRound className="h-4 w-4" /> {tx('تغيير كلمة المرور')}</LinkButton>} />
       <DataState {...q}>{(d) => <div className="space-y-5"><Email d={d} onSaved={q.reload} /><Notify d={d} onSaved={q.setData} /></div>}</DataState>
+      {me.role === 'TEACHER' && can('lessons.manage') && <div className="mt-5"><MyMeetings /></div>}
       <div className="mt-5"><MySessions /></div>
       {me.role !== 'ADMIN' && <Privacy />}
     </div>

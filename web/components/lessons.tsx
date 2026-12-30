@@ -14,6 +14,7 @@ export interface Lesson {
   id: string; date: string; periodNo: number; startsAt: string; endsAt: string; room: string | null; status: 'SCHEDULED' | 'CANCELLED'; reason: string | null;
   movedFrom: { date: string; periodNo: number } | null; extra: boolean; subject: string;
   section: { id: string; name: string; gradeLevel: { name: string } }; teacher: { id: string; fullName: string }; canManage: boolean; live: boolean;
+  isTrial: boolean; makeupForId: string | null; meetingProvider: string;
   title: string | null; kind: 'CLASS' | 'GROUP' | 'INDIVIDUAL'; online: boolean; state: LessonState; stage: string; durationMinutes: number; seriesId: string | null; previousStartsAt: string | null;
   freeTime: boolean; students: { id: string; fullName: string }[]; attendance: { present: number; late: number; absent: number; excused: number; leftEarly: number; review: number } | null; childAttendance: string | null;
   zoom: 'OFF' | 'PENDING' | 'ERROR' | 'CREATED' | 'STARTED' | 'ENDED'; zoomError: string | null; joinOpensAt: string; joinClosesAt: string;
@@ -37,7 +38,7 @@ export const STATE: Record<LessonState, { label: string; color: 'brand' | 'green
   CONFIRMED: { label: tx('مؤكدة'), color: 'green', box: 'border-emerald-600 bg-emerald-50 text-emerald-900' },
   RESCHEDULED: { label: tx('تغيّر موعدها'), color: 'amber', box: 'border-amber-500 bg-amber-50 text-amber-900' },
   REPLACEMENT_PENDING: { label: tx('تحتاج إلى معلم بديل'), color: 'amber', box: 'border-orange-600 bg-orange-50 text-orange-900' },
-  ZOOM_FAILED: { label: tx('تعذر إنشاء اجتماع Zoom'), color: 'red', box: 'border-rose-600 bg-rose-50 text-rose-900' },
+  ZOOM_FAILED: { label: tx('تعذر إنشاء الاجتماع'), color: 'red', box: 'border-rose-600 bg-rose-50 text-rose-900' },
   IN_PROGRESS: { label: tx('جارية الآن'), color: 'purple', box: 'border-violet-600 bg-violet-100 text-violet-900' },
   ENDED: { label: tx('بانتظار تسجيل الحضور'), color: 'gray', box: 'border-slate-400 bg-slate-100 text-slate-800' },
   COMPLETED: { label: tx('تمت'), color: 'blue', box: 'border-sky-600 bg-sky-50 text-sky-900' },
@@ -47,7 +48,7 @@ export const STATE: Record<LessonState, { label: string; color: 'brand' | 'green
 /** ما يراه ولي الأمر بعد الحصة: لا يعنيه أن الحضور لم يُسجل بعد */
 export const stateLabel = (l: Lesson, parent: boolean) => (parent && l.state === 'ENDED' ? tx('انتهت') : STATE[l.state].label);
 export const lessonTitle = (l: Lesson) => l.title || l.subject;
-export const kindLabel = (l: Lesson) => (l.kind === 'CLASS' ? null : l.kind === 'INDIVIDUAL' ? tx('فردية') : tx('مجموعة مختارة'));
+export const kindLabel = (l: Lesson) => (l.isTrial ? tx('تجريبية مجانية') : l.makeupForId ? tx('تعويض') : l.kind === 'CLASS' ? null : l.kind === 'INDIVIDUAL' ? tx('فردية') : tx('مجموعة مختارة'));
 /** رقم حصة الجدول، أو ساعة البداية لحصة بوقت حر */
 export const periodLabel = (periodNo: number, startsAt?: string | null) => (startsAt ? time(startsAt) : String(periodNo));
 
@@ -67,7 +68,7 @@ export function JoinLesson({ l, hint }: { l: Lesson; hint?: boolean }) {
   const fb = useFeedback();
   const [now, setNow] = useState(Date.now);
   const [busy, setBusy] = useState(false);
-  const [ready, setReady] = useState<{ url: string; password: string | null } | null>(null);
+  const [ready, setReady] = useState<{ url: string; password: string | null } | null>(null), meet = !!ready && ready.url.startsWith('https://meet.google.com/');
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
   if (!l.live || l.status === 'CANCELLED' || now > +new Date(l.joinClosesAt)) return null;
   if (now < +new Date(l.joinOpensAt)) return hint ? <p className="text-sm text-slate-600">{tx('يظهر زر الدخول {0}، الساعة {1}', dayTitle(new Date(l.joinOpensAt)), time(l.joinOpensAt))}</p> : null;
@@ -81,10 +82,10 @@ export function JoinLesson({ l, hint }: { l: Lesson; hint?: boolean }) {
       {ready && (
         <Modal open size="sm" onClose={() => setReady(null)} title={tx('الحصة جاهزة')}>
           {/* رابط يضغطه المستخدم بنفسه: المتصفحات تمنع النوافذ التي تُفتح بعد انتظار */}
-          <a href={ready.url} target="_blank" rel="noopener noreferrer" onClick={() => setReady(null)} className="flex items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white hover:bg-brand-800"><Video className="h-5 w-5" /> {tx('فتح Zoom')}</a>
+          <a href={ready.url} target="_blank" rel="noopener noreferrer" onClick={() => setReady(null)} className="flex items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white hover:bg-brand-800"><Video className="h-5 w-5" /> {tx('فتح {0}', meet ? 'Google Meet' : 'Zoom')}</a>
           <ol className="mt-4 list-inside list-decimal space-y-1.5 text-sm text-slate-700">
-            <li>{tx('اضغط «فتح Zoom»، ثم اسمح بفتح التطبيق إن سألك الجهاز.')}</li>
-            <li>{tx('لا تطبيق لديك؟ اختر في صفحة Zoom الدخول من المتصفح: «Join from your browser».')}</li>
+            {meet ? <li>{tx('يفتح Google Meet في المتصفح، أو في تطبيقه على الهاتف.')}</li> : <><li>{tx('اضغط «فتح Zoom»، ثم اسمح بفتح التطبيق إن سألك الجهاز.')}</li>
+            <li>{tx('لا تطبيق لديك؟ اختر في صفحة Zoom الدخول من المتصفح: «Join from your browser».')}</li></>}
             <li>{tx('اكتب اسم الطالب ليعرفه المعلم، وانتظر أن يُدخلك.')}</li>
           </ol>
           {ready.password && <p className="mt-3 text-sm text-slate-600">{tx('إن طُلبت كلمة مرور فهي: {0}', ready.password)}</p>}
@@ -108,7 +109,7 @@ export function useSaveLesson() {
       }
       if (r.needsResolution) return r;
       fb.success(tr(r.message!));
-      if (r.zoomWarning) fb.toast(tx('حُفظت الحصة، ولم يُنشأ اجتماع Zoom بعد: {0}', tr(r.zoomWarning)));
+      if (r.zoomWarning) fb.toast(tx('حُفظت الحصة، ولم يُنشأ اجتماعها بعد: {0}', tr(r.zoomWarning)));
       return r;
     } catch (e) {
       fb.error(e);

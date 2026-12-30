@@ -92,7 +92,7 @@ async function main() {
     }
   }
 
-  // الجدول للمستويات التي فيها طلاب: كل معلم في مستوى واحد في كل حصة
+  // الجدول للصفوف التي فيها طلاب: كل معلم في صف واحد في كل حصة
   const active = groups.filter((g) => students.some((s) => s.groupId === g.id));
   const settings = await prisma.schoolSettings.findUniqueOrThrow({ where: { id: 1 } });
   const taught = (g: (typeof groups)[number]) => g.subjects.filter((s) => teachers.has(s.subject.code));
@@ -117,7 +117,7 @@ async function main() {
     for (const [i, ss] of taught(g).filter((s) => s.subject.code !== 'QURAN').entries()) {
       const teacher = teachers.get(ss.subject.code)!;
       for (const p of plan) {
-        // مثال واحد بانتظار اعتماد الإدارة في كل مستوى
+        // مثال واحد بانتظار اعتماد الإدارة في كل صف
         const approved = p.type === 'QUIZ' || i > 0;
         await prisma.assessment.create({
           data: {
@@ -153,7 +153,7 @@ async function main() {
       messages: { create: [{ senderId: parent1.id, body: 'مرحباً أستاذ، كيف مستوى ندى في الرياضيات؟' }] },
     },
   });
-  console.log(`✔ تم: ${students.length} طلاب، ${teachers.size} معلمين، ${FAMILIES.length} أولياء أمور، ${groups.length} مستويات`);
+  console.log(`✔ تم: ${students.length} طلاب، ${teachers.size} معلمين، ${FAMILIES.length} أولياء أمور، ${groups.length} صفوف`);
   console.log(`  كلمة المرور لجميع الحسابات التجريبية: ${DEMO_PASSWORD}  (admin / teacher1 / parent1)`);
 }
 

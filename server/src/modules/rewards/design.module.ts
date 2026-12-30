@@ -117,7 +117,7 @@ export class DesignService {
     const s = await this.prisma.student.findUniqueOrThrow({ where: { id: studentId }, select: { rewardStage: true, birthDate: true, enrollments: { orderBy: { year: { startDate: 'desc' } }, take: 1, select: { section: { select: { gradeLevel: { select: { stage: true } } } } } } } });
     const ok = (x?: string | null) => STAGES.find((v) => v === x);
     const age = ageOn(s.birthDate);
-    return ok(s.rewardStage) ?? (age !== null ? (age <= 6 ? 'FOUNDATION' : age <= 9 ? 'DEVELOPMENT' : 'MASTERY') : (ok(s.enrollments[0]?.section.gradeLevel.stage) ?? 'DEVELOPMENT'));
+    return ok(s.rewardStage) ?? (age !== null ? (age <= 5 ? 'FOUNDATION' : age <= 9 ? 'DEVELOPMENT' : 'MASTERY') : (ok(s.enrollments[0]?.section.gradeLevel.stage) ?? 'DEVELOPMENT'));
   }
   async assertUsable(ids: string[], kind: Kind) {
     if ((await this.prisma.designTemplate.count({ where: { id: { in: ids }, kind, status: 'PUBLISHED' } })) !== new Set(ids).size) throw new BadRequestException('انشر التصميم قبل استعماله');

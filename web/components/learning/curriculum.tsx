@@ -28,11 +28,11 @@ const colors = { DRAFT: 'gray', ACTIVE: 'green', ARCHIVED: 'amber' } as const;
 /** المناهج: الإدارة تدير كل شيء، والمعلم يضيف دروساً واختبارات في مواده لتراجعها الإدارة */
 export function CurriculumHome() {
   const { can } = useSession();
-  const [tab, setTab] = useState('curricula');
+  const [tab, setTab] = useState(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab')) || 'curricula');
   return (
     <div>
-      <PageHeader title={tx('المناهج التعليمية')} subtitle={can('curriculum.manage') ? tx('المراحل والمستويات والوحدات والدروس. لا يرى الأهل إلا ما تعتمده.') : tx('أضف دروساً واختبارات في موادك، ثم أرسلها للمراجعة. تظهر للأهل بعد اعتماد الإدارة.')} />
-      {can('curriculum.manage') && <Tabs value={tab} onChange={setTab} tabs={[{ value: 'curricula', label: tx('المناهج') }, { value: 'stages', label: tx('المراحل والمستويات') }, { value: 'challenges', label: tx('التحديات الأسبوعية') }]} />}
+      <PageHeader title={tx('المناهج التعليمية')} subtitle={can('curriculum.manage') ? tx('المراحل والصفوف والوحدات والدروس. لا يرى الأهل إلا ما تعتمده.') : tx('أضف دروساً واختبارات في موادك، ثم أرسلها للمراجعة. تظهر للأهل بعد اعتماد الإدارة.')} />
+      {can('curriculum.manage') && <Tabs value={tab} onChange={setTab} tabs={[{ value: 'curricula', label: tx('المناهج') }, { value: 'stages', label: tx('المراحل والصفوف') }, { value: 'challenges', label: tx('التحديات الأسبوعية') }]} />}
       {tab === 'curricula' && <Curricula />}
       {tab === 'stages' && <Stages />}
       {tab === 'challenges' && <Challenges />}
@@ -75,7 +75,7 @@ function Curricula() {
                       <div key={label} className="flex flex-col-reverse"><dt className="text-xs text-slate-600">{label}</dt><dd className="text-xl font-bold tabular text-slate-800">{n}</dd></div>
                     ))}
                   </dl>
-                  <p className="mb-3 text-xs text-slate-600">{tx('{0} وحدة في {1} مستويات · {2} درساً', c.units, c.levels, c.lessons.total)}</p>
+                  <p className="mb-3 text-xs text-slate-600">{tx('{0} وحدة في {1} صفوف · {2} درساً', c.units, c.levels, c.lessons.total)}</p>
                   <div className="mt-auto flex flex-wrap gap-2">
                     <LinkButton size="sm" variant={c.canEdit ? 'primary' : 'secondary'} href={`${base}/curriculum/${c.id}`}>{c.canEdit ? tx('الوحدات والدروس') : tx('عرض')}</LinkButton>
                     {manage && (
@@ -123,7 +123,7 @@ function CurriculumModal({ c, onClose, onSaved }: { c: Curriculum | null; onClos
   );
 }
 
-/** وحدات منهج في مستوى، مع دروسها واختباراتها */
+/** وحدات منهج في صف، مع دروسها واختباراتها */
 export function CurriculumUnits({ id }: { id: string }) {
   const { can, base } = useSession();
   const manage = can('curriculum.manage');
@@ -150,11 +150,11 @@ export function CurriculumUnits({ id }: { id: string }) {
   return (
     <div>
       <PageHeader back={`${base}/curriculum`} title={tr(c.title)} subtitle={`${CURRICULUM_STATUS[c.status]} · ${tx('الإصدار {0}', c.version)}`} actions={manage && level ? <Button onClick={() => setUnit('new')}><Plus className="h-4 w-4" /> {tx('وحدة جديدة')}</Button> : undefined} />
-      <Field label={tx('المستوى')} className="mb-4 max-w-sm"><Select value={level} onChange={(e) => setLevel(e.target.value)} options={levels.map((l) => ({ value: l.id, label: `${l.name} (${tx('عمر {0}', l.age)})` }))} /></Field>
+      <Field label={tx('الصف')} className="mb-4 max-w-sm"><Select value={level} onChange={(e) => setLevel(e.target.value)} options={levels.map((l) => ({ value: l.id, label: `${l.name} (${tx('عمر {0}', l.age)})` }))} /></Field>
       <DataState {...q}>
         {(units) => (
           <div className="space-y-4">
-            {!units.length && <Empty text={tx('لا وحدات في هذا المستوى بعد')} />}
+            {!units.length && <Empty text={tx('لا وحدات في هذا الصف بعد')} />}
             {units.map((x, i) => (
               <Card
                 key={x.id}
@@ -247,7 +247,7 @@ function UnitModal({ c, levels, levelId, unit, onClose, onSaved }: { c: Curricul
       <div className="space-y-4">
         <Field label={tx('عنوان الوحدة')} required><Input maxLength={150} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tx('المستوى')} required><Select value={f.levelId} onChange={(e) => setF({ ...f, levelId: e.target.value })} options={levels.map((l) => ({ value: l.id, label: l.name }))} /></Field>
+          <Field label={tx('الصف')} required><Select value={f.levelId} onChange={(e) => setF({ ...f, levelId: e.target.value })} options={levels.map((l) => ({ value: l.id, label: l.name }))} /></Field>
           <Field label={tx('الفصل')} required><Select value={f.termNo} onChange={(e) => setF({ ...f, termNo: e.target.value })} options={[1, 2, 3, 4].map((n) => ({ value: String(n), label: tx('الفصل {0}', n) }))} /></Field>
           {c.narrationId && <Field label={tx('المحور')} required><Select value={f.track} onChange={(e) => setF({ ...f, track: e.target.value })} options={Object.entries(QURAN_TRACKS).map(([value, label]) => ({ value, label }))} /></Field>}
         </div>
@@ -259,7 +259,7 @@ function UnitModal({ c, levels, levelId, unit, onClose, onSaved }: { c: Curricul
   );
 }
 
-// ------------------------------------------------------------------ المراحل والمستويات
+// ------------------------------------------------------------------ المراحل والصفوف
 
 function Stages() {
   const fb = useAction();
@@ -274,14 +274,14 @@ function Stages() {
         const del = async (url: string, name: string) => (await fb.confirm({ title: tx('حذف «{0}»', name), message: tx('لا يُحذف ما هو مرتبط بدروس أو طلاب. يمكنك إيقافه بدلاً من ذلك.'), danger: true, confirmText: tx('حذف') })) && fb.run(() => api.del(url), tx('تم الحذف'), q.reload);
         return (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-600">{tx('العمر نقطة بداية وليس حداً: مستوى كل طفل مستقل في كل مادة.')}</p><Button onClick={() => setStage('new')}><Plus className="h-4 w-4" /> {tx('مرحلة جديدة')}</Button></div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-600">{tx('العمر نقطة بداية وليس حداً: صف كل طفل مستقل في كل مادة.')}</p><Button onClick={() => setStage('new')}><Plus className="h-4 w-4" /> {tx('مرحلة جديدة')}</Button></div>
             {stages.map((s, i) => (
               <Card
                 key={s.id}
                 title={<span className="flex flex-wrap items-center gap-2">{s.name} <span className="text-sm font-normal text-slate-600">{tx('من {0} إلى {1} سنة', s.minAge, s.maxAge)}</span>{!s.isActive && <Badge color="red">{tx('متوقفة')}</Badge>}</span>}
                 actions={
                   <>
-                    <Button size="sm" variant="secondary" onClick={() => setLevel({ l: null, stageId: s.id })}><Plus className="h-3.5 w-3.5" /> {tx('مستوى')}</Button>
+                    <Button size="sm" variant="secondary" onClick={() => setLevel({ l: null, stageId: s.id })}><Plus className="h-3.5 w-3.5" /> {tx('صف')}</Button>
                     <Button size="sm" variant="ghost" aria-label={tx('تعديل المرحلة')} onClick={() => setStage(s)}><Pencil className="h-3.5 w-3.5" /></Button>
                     <Button size="sm" variant="ghost" aria-label={tx('إلى الأعلى')} disabled={!i} onClick={() => order('stages', move(stages, i, -1).map((x) => x.id))}><ArrowUp className="h-3.5 w-3.5" /></Button>
                     <Button size="sm" variant="ghost" aria-label={tx('إلى الأسفل')} disabled={i === stages.length - 1} onClick={() => order('stages', move(stages, i, 1).map((x) => x.id))}><ArrowDown className="h-3.5 w-3.5" /></Button>
@@ -295,12 +295,12 @@ function Stages() {
                     const at = levels.findIndex((x) => x.id === l.id);
                     return (
                       <li key={l.id} className="flex items-center justify-between gap-2 py-2">
-                        <span>{l.name} <span className="text-sm text-slate-600">{tx('عمر {0}', l.age)}</span> {!l.isActive && <Badge color="red">{tx('متوقف')}</Badge>}</span>
+                        <span>{l.name} <span className="text-sm text-slate-600">{tx('عمر {0}', l.age)}</span> {!l.isActive ? <Badge color="red">{tx('متوقف')}</Badge> : l.isOpen ? <Badge color="green">{tx('مفتوح للتسجيل')}</Badge> : <Badge>{tx('غير مفتوح')}</Badge>}</span>
                         <span className="flex">
-                          <Button size="sm" variant="ghost" aria-label={tx('تعديل المستوى')} onClick={() => setLevel({ l, stageId: s.id })}><Pencil className="h-3.5 w-3.5" /></Button>
+                          <Button size="sm" variant="ghost" aria-label={tx('تعديل الصف')} onClick={() => setLevel({ l, stageId: s.id })}><Pencil className="h-3.5 w-3.5" /></Button>
                           <Button size="sm" variant="ghost" aria-label={tx('إلى الأعلى')} disabled={!at} onClick={() => order('levels', move(levels, at, -1).map((x) => x.id))}><ArrowUp className="h-3.5 w-3.5" /></Button>
                           <Button size="sm" variant="ghost" aria-label={tx('إلى الأسفل')} disabled={at === levels.length - 1} onClick={() => order('levels', move(levels, at, 1).map((x) => x.id))}><ArrowDown className="h-3.5 w-3.5" /></Button>
-                          <Button size="sm" variant="ghost" className="text-red-700" aria-label={tx('حذف المستوى')} onClick={() => del(`/curriculum/levels/${l.id}`, l.name)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                          <Button size="sm" variant="ghost" className="text-red-700" aria-label={tx('حذف الصف')} onClick={() => del(`/curriculum/levels/${l.id}`, l.name)}><Trash2 className="h-3.5 w-3.5" /></Button>
                         </span>
                       </li>
                     );
@@ -343,15 +343,16 @@ function StageModal({ s, onClose, onSaved }: { s: Stage | null; onClose: () => v
 
 function LevelEditModal({ l, stageId, stages, onClose, onSaved }: { l: Level | null; stageId: string; stages: Stage[]; onClose: () => void; onSaved: () => void }) {
   const fb = useAction();
-  const [f, setF] = useState({ stageId, name: l?.name ?? '', age: String(l?.age ?? ''), isActive: l?.isActive ?? true });
+  const [f, setF] = useState({ stageId, name: l?.name ?? '', age: String(l?.age ?? ''), isActive: l?.isActive ?? true, isOpen: l?.isOpen ?? false });
   const body = { ...f, age: Number(f.age) };
   return (
-    <Modal open size="sm" onClose={onClose} title={l ? tx('تعديل المستوى') : tx('مستوى جديد')} footer={<Button disabled={!f.name || !f.age} onClick={() => fb.run(() => (l ? api.patch(`/curriculum/levels/${l.id}`, body) : api.post('/curriculum/levels', body)), tx('تم الحفظ'), () => { onSaved(); onClose(); })}>{tx('حفظ')}</Button>}>
+    <Modal open size="sm" onClose={onClose} title={l ? tx('تعديل الصف') : tx('صف جديد')} footer={<Button disabled={!f.name || !f.age} onClick={() => fb.run(() => (l ? api.patch(`/curriculum/levels/${l.id}`, body) : api.post('/curriculum/levels', body)), tx('تم الحفظ'), () => { onSaved(); onClose(); })}>{tx('حفظ')}</Button>}>
       <div className="space-y-4">
         <Field label={tx('المرحلة')} required><Select value={f.stageId} onChange={(e) => setF({ ...f, stageId: e.target.value })} options={stages.map((s) => ({ value: s.id, label: s.name }))} /></Field>
-        <Field label={tx('اسم المستوى')} required><Input maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label={tx('اسم الصف')} required><Input maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label={tx('العمر التقريبي')} required><Input type="number" min={2} max={25} value={f.age} onChange={(e) => setF({ ...f, age: e.target.value })} /></Field>
         <Checkbox label={tx('مفعّل')} checked={f.isActive} onChange={(v) => setF({ ...f, isActive: v })} />
+        <Checkbox label={tx('مفتوح للتسجيل ويظهر في الموقع')} checked={f.isOpen} onChange={(v) => setF({ ...f, isOpen: v })} />
       </div>
     </Modal>
   );
