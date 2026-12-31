@@ -253,17 +253,17 @@ function PlanForm({ p, currency, onClose, onSaved }: { p: Plan | null; currency:
         </div>
         <div className="rounded-xl bg-[#fff6da] p-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={tx('ملاحظة تظهر على إعلان الباقة')} hint={tx('مثل: وفّر 20%، أو عرض محدود. تحل محل نسبة التوفير المحسوبة')}><Input maxLength={60} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
-            <Field label={tx('الملاحظة بالإنجليزية')} hint={tx('اختياري، تظهر في الموقع الإنجليزي')}><Input dir="ltr" maxLength={60} value={f.noteEn} onChange={(e) => setF({ ...f, noteEn: e.target.value })} /></Field>
+            <Field label={tx('ملاحظة على الباقة')} hint={tx('تراها الإدارة وحدها، ولا تظهر في الموقع')}><Input maxLength={60} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
+            <Field label={tx('الملاحظة بالإنجليزية')} hint={tx('اختياري')}><Input dir="ltr" maxLength={60} value={f.noteEn} onChange={(e) => setF({ ...f, noteEn: e.target.value })} /></Field>
           </div>
-          {f.note.trim() && <p className="mt-2 text-sm text-slate-700">{tx('كما تظهر في الموقع')}: <span className="inline-block rounded-full bg-sun px-3 py-1 font-bold text-ink">{f.note.trim()}</span></p>}
+          {f.note.trim() && <p className="mt-2 text-sm text-slate-700">{tx('كما تظهر في القائمة')}: <span className="inline-block rounded-full bg-sun px-3 py-1 font-bold text-ink">{f.note.trim()}</span></p>}
         </div>
         <Field label={tx('الوصف')}><Textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         {['SUBJECT', 'BUNDLE'].includes(f.kind) && <fieldset><legend className="mb-2 text-sm font-medium">{f.kind === 'SUBJECT' ? tx('المادة') : tx('المواد')} <span className="text-red-500">*</span></legend><div className="flex flex-wrap gap-x-5 gap-y-2">{subjects.data?.map((x) => <Checkbox key={x.id} label={x.name} checked={f.subjectIds.includes(x.id)} onChange={() => flip('subjectIds', x.id, f.kind === 'SUBJECT')} />)}</div></fieldset>}
         <fieldset><legend className="mb-2 text-sm font-medium">{tx('الصفوف التي تشملها (بلا اختيار: كلها)')}</legend><div className="flex flex-wrap gap-x-5 gap-y-2">{grades.data?.map((x) => <Checkbox key={x.id} label={x.name} checked={f.gradeLevelIds.includes(x.id)} onChange={() => flip('gradeLevelIds', x.id)} />)}</div></fieldset>
         <PlanCreditFields v={cr} onChange={setCr} />
         <Field label={tx('رمز المنتج في Google Play')} hint={tx('يُترك فارغاً ما لم تُفعّل الشراء داخل التطبيق')}><Input dir="ltr" maxLength={100} value={f.playProductId} onChange={(e) => setF({ ...f, playProductId: e.target.value })} /></Field>
-        <div className="flex flex-wrap gap-5"><Checkbox label={tx('متاحة للاشتراك')} checked={f.isActive} onChange={(isActive) => setF({ ...f, isActive })} /><Checkbox label={tx('تظهر في الموقع')} checked={f.showOnSite} onChange={(showOnSite) => setF({ ...f, showOnSite })} /></div>
+        <div className="flex flex-wrap gap-5"><Checkbox label={tx('متاحة للاشتراك')} checked={f.isActive} onChange={(isActive) => setF({ ...f, isActive })} /><Checkbox label={tx('تظهر موادها في الموقع بلا سعر')} checked={f.showOnSite} onChange={(showOnSite) => setF({ ...f, showOnSite })} /></div>
       </div>
     </Modal>
   );

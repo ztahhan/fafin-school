@@ -218,7 +218,7 @@ function RuleForm({ r, currency, onClose, onSaved }: { r: Rule | null; currency:
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
         <Checkbox label={tx('يُجمع مع خصومات أخرى')} checked={f.stackable} onChange={(stackable) => setF({ ...f, stackable })} />
         <Checkbox label={tx('لأول فاتورة مدفوعة فقط')} checked={f.firstInvoiceOnly} onChange={(firstInvoiceOnly) => setF({ ...f, firstInvoiceOnly })} />
-        {f.kind !== 'SPECIAL' && <Checkbox label={tx('يظهر في الموقع أثناء مدته')} checked={f.showOnSite} onChange={(showOnSite) => setF({ ...f, showOnSite })} />}
+        {f.kind !== 'SPECIAL' && <Checkbox label={tx('يُذكر في الموقع أثناء مدته بلا نسبة أو مبلغ')} checked={f.showOnSite} onChange={(showOnSite) => setF({ ...f, showOnSite })} />}
         <Checkbox label={tx('يعمل')} checked={f.isActive} onChange={(isActive) => setF({ ...f, isActive })} />
       </div>
     </Modal>

@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return seo('/join', { title: t('طلب تسجيل طفل في دروس أونلاين | منصة حرف التعليمية'), description: t('سجّل طفلك من عمر 6 إلى 9 سنوات في حصص مباشرة: رياضيات وعربية وإنجليزية وقرآن كريم. أرسل الطلب بلا حساب، وتتصل بك الإدارة.') });
 }
 
-export default async function JoinPage({ searchParams }: { searchParams: Promise<{ grade?: string; program?: string; ref?: string; c?: string }> }) {
+export default async function JoinPage({ searchParams }: { searchParams: Promise<{ grade?: string; program?: string; ref?: string; c?: string; ask?: string; s?: string | string[] }> }) {
   const [d, sp, t] = await Promise.all([getSite(), searchParams, getT()]);
   return (
     <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1fr_1.3fr] md:py-20">
@@ -19,7 +19,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/harf/nuqta.svg" alt="" width={120} height={120} className="mt-10 hidden h-44 w-44 md:block" />
       </div>
-      <JoinForm grades={d?.grades ?? []} programs={d?.programs ?? []} trial={d?.pricing?.trial} grade={sp.grade} program={sp.program} referral={sp.ref} campaign={sp.c} />
+      <JoinForm grades={d?.grades ?? []} programs={d?.programs ?? []} trial={d?.pricing?.trial} prices={sp.ask === 'prices'} picked={String(sp.s ?? '').split(',')} grade={sp.grade} program={sp.program} referral={sp.ref} campaign={sp.c} />
     </div>
   );
 }

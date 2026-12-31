@@ -132,6 +132,7 @@ describe('Building stage: grades, registration, prices and accounting (e2e)', ()
   });
 
   const quote = async (d: object) => (await admin.post('/api/finance/pricing/quote', d).expect(200)).body;
+  const site = async () => (await client(app).get('/api/public/site').expect(200)).body.pricing;
   it('prices subjects, the bundle and brothers, and caps stacked offers', async () => {
     expect(await quote({ subjectIds: S('MATH') })).toMatchObject({ subtotalMinor: 500, totalMinor: 500, siblingNo: 1 });
     expect(await quote({ subjectIds: S('MATH', 'AR', 'EN') })).toMatchObject({ subtotalMinor: 1500 });
@@ -143,12 +144,13 @@ describe('Building stage: grades, registration, prices and accounting (e2e)', ()
     const offer = (await admin.post('/api/finance/pricing/rules', { kind: 'OFFER', name: 'عرض اختبار', percent: 50, startsOn: t, endsOn: plus(5), stackable: false, isActive: true }).expect(201)).body;
     const alone = await quote({ subjectIds: S('MATH'), weeks: 4, guardianId: family });
     expect(alone.discounts.map((x: { kind: string }) => x.kind)).toEqual(['OFFER']);
-    await admin.put(`/api/finance/pricing/rules/${offer.id}`, { kind: 'OFFER', name: 'عرض اختبار', percent: 50, startsOn: t, stackable: true, isActive: true }).expect(200);
+    await admin.put(`/api/finance/pricing/rules/${offer.id}`, { kind: 'OFFER', name: 'عرض اختبار', percent: 50, startsOn: t, stackable: true, showOnSite: true, isActive: true }).expect(200);
+    expect(await site()).toMatchObject({ offer: true });
     expect(await quote({ subjectIds: S('MATH'), weeks: 4, guardianId: family })).toMatchObject({ discountMinor: 1000, capped: true });
     // عرض منتهٍ لا يُطبق ولا يظهر في الموقع
     await admin.put(`/api/finance/pricing/rules/${offer.id}`, { kind: 'OFFER', name: 'عرض اختبار', percent: 50, startsOn: plus(-9), endsOn: plus(-1), showOnSite: true, isActive: true }).expect(200);
     expect(await quote({ subjectIds: S('MATH'), weeks: 4, guardianId: family })).toMatchObject({ discountMinor: 200 });
-    expect((await client(app).get('/api/public/site').expect(200)).body.pricing.offers.map((o: { name: string }) => o.name)).not.toContain('عرض اختبار');
+    expect(await site()).toMatchObject({ offer: false });
     await admin.post('/api/finance/pricing/rules', { kind: 'OFFER', name: 'خطأ', percent: 10, amountMinor: 10 }).expect(400);
     await t1.post('/api/finance/pricing/rules', { kind: 'OFFER', name: 'x', percent: 10 }).expect(403);
   });
@@ -344,8 +346,10 @@ describe('Building stage: grades, registration, prices and accounting (e2e)', ()
     expect(old).toMatchObject({ weeks: 12, period: 'MONTH' });
     await plan({ priceMinor: 100, period: 'WEEK' }).expect(400);
     await plan({ priceMinor: 100, period: 'MONTH', note: 'ط'.repeat(61) }).expect(400);
-    const shown = (await client(app).get('/api/public/site').expect(200)).body.pricing.plans.find((x: { id: string }) => x.id === month.id);
-    expect(shown).toMatchObject({ note: 'وفّر 10%', noteEn: 'Save 10%', period: 'MONTH' });
+    // الموقع العام يعرف المواد وحدها: لا سعر ولا نسبة خصم
+    const shown = await site();
+    expect(shown.subjects.map((x: { id: string }) => x.id)).toContain(math);
+    expect(JSON.stringify(shown)).not.toMatch(/Minor|percent|1801|%/);
     expect((await admin.put(`/api/finance/plans/${month.id}`, { name: 'باقة مدة', months: 1, priceMinor: 1801, period: 'MONTH', kind: 'SUBJECT', subjectIds: [math], note: '' }).expect(200)).body.note).toBeNull();
     for (const p of [month, year, old]) await admin.del(`/api/finance/plans/${p.id}`).expect(200);
   });

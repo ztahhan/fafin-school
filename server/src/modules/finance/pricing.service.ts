@@ -143,15 +143,16 @@ export class PricingService {
     return { message: 'حُذف الخصم' };
   }
 
-  /** الأسعار والعروض في الموقع: المتاح الآن فقط، والعرض المنتهي لا يظهر */
+  /** للموقع: المواد المعلنة وهل يوجد خصم سارٍ. السعر والنسبة لا يخرجان إلى الزوار */
   async site() {
     const t = today();
     const [plans, rules, s] = await Promise.all([
-      this.prisma.plan.findMany({ where: { isActive: true, showOnSite: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], select: { id: true, name: true, description: true, priceMinor: true, months: true, weeks: true, period: true, note: true, noteEn: true, kind: true, subjectIds: true } }),
-      this.prisma.discountRule.findMany({ where: { isActive: true, showOnSite: true, kind: { not: 'SPECIAL' }, OR: [{ endsOn: null }, { endsOn: { gte: t } }] }, orderBy: { sortOrder: 'asc' }, select: { id: true, kind: true, name: true, nameEn: true, description: true, descriptionEn: true, percent: true, amountMinor: true, siblingNo: true, startsOn: true, endsOn: true, firstInvoiceOnly: true } }),
-      this.prisma.financeSettings.findUnique({ where: { id: 1 }, select: { currency: true, trialEnabled: true } }),
+      this.prisma.plan.findMany({ where: { isActive: true, showOnSite: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], select: { subjectIds: true } }),
+      this.prisma.discountRule.findMany({ where: { isActive: true, showOnSite: true, kind: { not: 'SPECIAL' }, AND: [{ OR: [{ startsOn: null }, { startsOn: { lte: t } }] }, { OR: [{ endsOn: null }, { endsOn: { gte: t } }] }] }, select: { kind: true } }),
+      this.prisma.financeSettings.findUnique({ where: { id: 1 }, select: { trialEnabled: true } }),
     ]);
-    const subjects = new Map((await this.prisma.subject.findMany({ where: { id: { in: plans.flatMap((p) => p.subjectIds) } }, select: { id: true, name: true } })).map((x) => [x.id, x.name]));
-    return { currency: s?.currency ?? 'USD', trial: s?.trialEnabled ?? true, plans: plans.map(({ subjectIds, ...p }) => ({ ...p, subjects: subjectIds.map((id) => subjects.get(id)).filter(Boolean) })), offers: rules.map((r) => ({ ...r, upcoming: !!r.startsOn && r.startsOn > t })) };
+    const ids = [...new Set(plans.flatMap((p) => p.subjectIds))];
+    const names = new Map((await this.prisma.subject.findMany({ where: { id: { in: ids }, isActive: true }, select: { id: true, name: true } })).map((x) => [x.id, x]));
+    return { trial: s?.trialEnabled ?? true, subjects: ids.flatMap((id) => names.get(id) ?? []), siblings: rules.some((r) => r.kind === 'SIBLING'), offer: rules.some((r) => r.kind !== 'SIBLING') };
   }
 }

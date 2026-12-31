@@ -94,7 +94,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      {!!d?.pricing?.plans.length && <Pricing d={d.pricing} />}
+      {d && <Pricing d={d} />}
 
       {!!library.length && <SiteLibrary items={library} />}
 

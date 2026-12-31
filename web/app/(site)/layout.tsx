@@ -24,7 +24,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     <div className="flex min-h-screen flex-col bg-white text-ink">
       <JsonLd data={organization(s, lang)} />
       <JsonLd data={website(lang)} />
-      <SiteHeader hasPrograms={!!d?.programs.length} hasPrices={!!d?.pricing?.plans.length} hasBlog={!!articles.length} />
+      <SiteHeader hasPrograms={!!d?.programs.length} hasPrices={!!d} hasBlog={!!articles.length} />
       <main className="flex-1">{children}</main>
       <SiteFooter dark className={`bg-ink text-white ${waHref ? 'pb-20 sm:pb-0' : ''}`}>
         <div className="mx-auto grid max-w-6xl gap-8 px-5 py-12 lg:grid-cols-[1fr_2fr] lg:gap-12">

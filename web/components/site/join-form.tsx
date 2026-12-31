@@ -4,7 +4,7 @@ import { PhoneInput } from '@/components/phone';
 import { input, Row } from './field';
 import { PublicForm } from './public-form';
 
-export async function JoinForm({ grades, programs, trial, grade, program, referral, campaign }: { grades: SiteGrade[]; programs: SiteProgram[]; trial?: boolean; grade?: string; program?: string; referral?: string | string[]; campaign?: string | string[] }) {
+export async function JoinForm({ grades, programs, trial, prices, picked, grade, program, referral, campaign }: { grades: SiteGrade[]; programs: SiteProgram[]; trial?: boolean; prices?: boolean; picked?: string[]; grade?: string; program?: string; referral?: string | string[]; campaign?: string | string[] }) {
   const t = await getT();
   const subjects = [...new Map(grades.flatMap((g) => g.subjects).map((s) => [s.id, s])).values()], shifts = [...new Set(grades.flatMap((g) => (g.sections ?? []).map((s) => s.shift)).filter(Boolean))];
   return (
@@ -28,7 +28,7 @@ export async function JoinForm({ grades, programs, trial, grade, program, referr
       {!!subjects.length && (
         <fieldset>
           <legend className="mb-2 font-medium">{t('المواد التي تهمك')} <span className="font-normal text-slate-600">({t('اختياري')})</span></legend>
-          <div className="flex flex-wrap gap-2">{subjects.map((s) => <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded-full bg-white px-4 py-2.5 font-medium has-checked:bg-brand-700 has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-ink"><input type="checkbox" name="subjectIds" value={s.id} className="sr-only" />{s.name}</label>)}</div>
+          <div className="flex flex-wrap gap-2">{subjects.map((s) => <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded-full bg-white px-4 py-2.5 font-medium has-checked:bg-brand-700 has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-ink"><input type="checkbox" name="subjectIds" value={s.id} defaultChecked={picked?.includes(s.id)} className="sr-only" />{s.name}</label>)}</div>
         </fieldset>
       )}
       {shifts.length > 1 && (
@@ -45,7 +45,7 @@ export async function JoinForm({ grades, programs, trial, grade, program, referr
           </select>
         </Row>
       )}
-      <Row label={t('هل تريد أن تخبرنا بشيء؟')} hint={t('اختياري')}><textarea name="message" className={input} rows={3} maxLength={1000} /></Row>
+      <Row label={t('هل تريد أن تخبرنا بشيء؟')} hint={t('اختياري')}><textarea name="message" className={input} rows={3} maxLength={1000} defaultValue={prices ? t('أريد معرفة الأسعار') : undefined} /></Row>
     </PublicForm>
   );
 }
