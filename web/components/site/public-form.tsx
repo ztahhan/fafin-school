@@ -19,6 +19,11 @@ export function PublicForm({ path, children }: { path: string; children: ReactNo
     const body: Record<string, unknown> = Object.fromEntries([...data].filter(([, v]) => String(v).trim() !== ''));
     if (body.subjectIds) body.subjectIds = data.getAll('subjectIds');
     if (body.wantsTrial) body.wantsTrial = true;
+    // عمر لا صف مفتوحاً له
+    if (String(body.gradeLevelId).startsWith('age:')) {
+      body.childAge = Number(String(body.gradeLevelId).slice(4));
+      delete body.gradeLevelId;
+    }
     try {
       await api.post(path, body);
       setState('done');

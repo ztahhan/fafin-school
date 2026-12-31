@@ -6,7 +6,7 @@ import { getSite } from '@/lib/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return seo('/join', { title: t('طلب تسجيل طفل في دروس أونلاين | منصة حرف التعليمية'), description: t('سجّل طفلك من عمر 6 إلى 9 سنوات في حصص مباشرة: رياضيات وعربية وإنجليزية وقرآن كريم. أرسل الطلب بلا حساب، وتتصل بك الإدارة.') });
+  return seo('/join', { title: t('طلب تسجيل طفل في دروس أونلاين | منصة حرف التعليمية'), description: t('سجّل طفلك من عمر 4 إلى 12 سنة في حصص مباشرة: رياضيات وعربية وإنجليزية وقرآن كريم. أرسل الطلب بلا حساب، وتتصل بك الإدارة.') });
 }
 
 export default async function JoinPage({ searchParams }: { searchParams: Promise<{ grade?: string; program?: string; ref?: string; c?: string; ask?: string; s?: string | string[] }> }) {

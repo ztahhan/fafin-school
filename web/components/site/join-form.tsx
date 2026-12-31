@@ -7,6 +7,9 @@ import { PublicForm } from './public-form';
 export async function JoinForm({ grades, programs, trial, prices, picked, grade, program, referral, campaign }: { grades: SiteGrade[]; programs: SiteProgram[]; trial?: boolean; prices?: boolean; picked?: string[]; grade?: string; program?: string; referral?: string | string[]; campaign?: string | string[] }) {
   const t = await getT();
   const subjects = [...new Map(grades.flatMap((g) => g.subjects).map((s) => [s.id, s])).values()], shifts = [...new Set(grades.flatMap((g) => (g.sections ?? []).map((s) => s.shift)).filter(Boolean))];
+  // كل عمر نستقبله: صفه المفتوح إن وُجد، وإلا العمر وحده فتحدد الإدارة المستوى
+  const ages = Array.from({ length: 9 }, (_, i) => i + 4).filter((a) => !grades.some((g) => g.age === a)).map((age) => ({ age, value: `age:${age}`, name: t('نحدد المستوى معك') }));
+  const levels = [...grades.map((g) => ({ age: g.age, value: g.id, name: g.name })), ...ages].sort((a, b) => a.age - b.age);
   return (
     <PublicForm path="/public/inquiries">
       {typeof referral === 'string' && <input type="hidden" name="ref" value={referral.slice(0, 20)} />}
@@ -17,14 +20,12 @@ export async function JoinForm({ grades, programs, trial, prices, picked, grade,
       </div>
       <Row label={t('البريد الإلكتروني')} hint={t('اختياري، نرسل عليه تحديثات طلبك')}><input name="email" className={`${input} rtl:text-right`} type="email" maxLength={150} autoComplete="email" dir="ltr" /></Row>
       <Row label={t('اسم الطالب')}><input name="studentName" className={input} required maxLength={100} /></Row>
-      {!!grades.length && (
-        <Row label={t('عمر الطالب وصفه')} hint={t('اختياري')}>
-          <select name="gradeLevelId" className={input} defaultValue={grades.some((g) => g.id === grade) ? grade : ''}>
-            <option value="">{t('لم أحدد بعد')}</option>
-            {grades.map((g) => <option key={g.id} value={g.id}>{t(g.age > 10 ? '{0} سنة: {1}' : '{0} سنوات: {1}', g.age, g.name)}</option>)}
-          </select>
-        </Row>
-      )}
+      <Row label={t('عمر الطالب وصفه')} hint={t('اختياري')}>
+        <select name="gradeLevelId" className={input} defaultValue={grades.some((g) => g.id === grade) ? grade : ''}>
+          <option value="">{t('لم أحدد بعد')}</option>
+          {levels.map((l) => <option key={l.value} value={l.value}>{t(l.age > 10 ? '{0} سنة: {1}' : '{0} سنوات: {1}', l.age, l.name)}</option>)}
+        </select>
+      </Row>
       {!!subjects.length && (
         <fieldset>
           <legend className="mb-2 font-medium">{t('المواد التي تهمك')} <span className="font-normal text-slate-600">({t('اختياري')})</span></legend>

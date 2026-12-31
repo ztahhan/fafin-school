@@ -37,7 +37,7 @@ export default async function TeachersPage() {
       <section className="bg-sun">
         <div className="mx-auto max-w-6xl px-5 py-16 md:py-20">
           <h2 className="site-h2 max-w-2xl">{t('هل أنت معلم؟')}</h2>
-          <p className="mt-4 max-w-xl text-lg leading-relaxed">{t('نبحث عن معلمي رياضيات وعربية وإنجليزية وقرآن كريم يحبون العمل مع الأطفال من 6 إلى 9 سنوات.')}</p>
+          <p className="mt-4 max-w-xl text-lg leading-relaxed">{t('نبحث عن معلمي رياضيات وعربية وإنجليزية وقرآن كريم يحبون العمل مع الأطفال من 4 إلى 12 سنة.')}</p>
           <Link href="/teach" className="site-btn site-btn-lg mt-8 bg-ink text-white hover:bg-brand-800">{t('قدّم طلب انضمام')}</Link>
         </div>
       </section>

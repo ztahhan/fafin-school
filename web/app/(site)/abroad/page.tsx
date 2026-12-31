@@ -11,7 +11,7 @@ import { siteHref } from '@/lib/site-paths';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return seo('/abroad', { title: t('تعليم العربية لأطفال المغتربين أونلاين من 6 إلى 9 سنوات | منصة حرف'), description: t('كيف يتعلم طفلك القراءة والكتابة بالعربية وهو يعيش في الخارج؟ حصص مباشرة بتوقيت بلدك، وأوراق عمل مجانية، ومعلومات عن دروس اللغة الأم في المدارس.'), image: '/brand/harf/og/abroad.jpg' });
+  return seo('/abroad', { title: t('تعليم العربية لأطفال المغتربين أونلاين من 4 إلى 12 سنة | منصة حرف'), description: t('كيف يتعلم طفلك القراءة والكتابة بالعربية وهو يعيش في الخارج؟ حصص مباشرة بتوقيت بلدك، وأوراق عمل مجانية، ومعلومات عن دروس اللغة الأم في المدارس.'), image: '/brand/harf/og/abroad.jpg' });
 }
 
 export default async function AbroadPage() {

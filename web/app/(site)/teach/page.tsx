@@ -7,7 +7,7 @@ import { seo } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return seo('/teach', { title: t('انضم كمعلم أونلاين للأطفال | منصة حرف التعليمية'), description: t('علّم الرياضيات أو العربية أو الإنجليزية أو القرآن الكريم للأطفال من 6 إلى 9 سنوات في حصص مباشرة. قدّم طلبك وتتواصل معك إدارة منصة حرف.') });
+  return seo('/teach', { title: t('انضم كمعلم أونلاين للأطفال | منصة حرف التعليمية'), description: t('علّم الرياضيات أو العربية أو الإنجليزية أو القرآن الكريم للأطفال من 4 إلى 12 سنة في حصص مباشرة. قدّم طلبك وتتواصل معك إدارة منصة حرف.') });
 }
 
 export default async function TeachPage() {

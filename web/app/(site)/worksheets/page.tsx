@@ -41,7 +41,7 @@ export default async function WorksheetsPage() {
           <div><h2 className="font-display text-3xl font-extrabold">{t('كيف أطبعها؟')}</h2><p className="mt-4 text-lg leading-relaxed text-slate-600">{t('افتح الملف واختر ورق A4 بالحجم الفعلي. تكفي طابعة بالأبيض والأسود، فالألوان يضعها الطفل.')}</p></div>
         </div>
       </section>
-      <JoinBand title={t('بعد الورقة، حصة مع معلم')} text={t('رياضيات وعربية وإنجليزية وقرآن كريم في حصص مباشرة لأطفال من 6 إلى 9 سنوات.')} />
+      <JoinBand title={t('بعد الورقة، حصة مع معلم')} text={t('رياضيات وعربية وإنجليزية وقرآن كريم في حصص مباشرة لأطفال من 4 إلى 12 سنة.')} />
     </>
   );
 }

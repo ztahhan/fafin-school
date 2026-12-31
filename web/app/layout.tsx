@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(SITE_URL),
     title: { default: name, template: `%s | ${name}` },
-    description: t('منصة حرف التعليمية: حصص مباشرة للأطفال من 6 إلى 9 سنوات في الرياضيات والعربية والإنجليزية والقرآن الكريم، ومتابعة كاملة للأهل'),
+    description: t('منصة حرف التعليمية: حصص مباشرة للأطفال من 4 إلى 12 سنة في الرياضيات والعربية والإنجليزية والقرآن الكريم، ومتابعة كاملة للأهل'),
   };
 }
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#2B4BD8' };

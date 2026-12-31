@@ -56,7 +56,7 @@ export default async function SheetPage({ params }: P) {
           <li><Link href={`/subjects/${s.subject}`} className="site-btn bg-brand-50 text-ink hover:bg-brand-100">{t('كيف ندرّس {0}؟', SUBJECTS[s.subject].name[lang])}</Link></li>
         </ul>
       </nav>
-      <JoinBand title={t('بعد الورقة، حصة مع معلم')} text={t('رياضيات وعربية وإنجليزية وقرآن كريم في حصص مباشرة لأطفال من 6 إلى 9 سنوات.')} />
+      <JoinBand title={t('بعد الورقة، حصة مع معلم')} text={t('رياضيات وعربية وإنجليزية وقرآن كريم في حصص مباشرة لأطفال من 4 إلى 12 سنة.')} />
     </>
   );
 }

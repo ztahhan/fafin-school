@@ -27,7 +27,7 @@ const STEPS = [
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return seo('/', { title: t('منصة حرف التعليمية | تعليم الأطفال أونلاين من 6 إلى 9 سنوات'), description: t('منصة حرف التعليمية تقدم تعليماً مباشراً للأطفال من عمر 6 إلى 9 سنوات في الرياضيات واللغة العربية والإنجليزية والقرآن الكريم، مع متابعة الحضور والواجبات والتقدم الدراسي.') });
+  return seo('/', { title: t('منصة حرف التعليمية | تعليم الأطفال أونلاين من 4 إلى 12 سنة'), description: t('منصة حرف التعليمية تقدم تعليماً مباشراً للأطفال من عمر 4 إلى 12 سنة في الرياضيات واللغة العربية والإنجليزية والقرآن الكريم، مع متابعة الحضور والواجبات والتقدم الدراسي.') });
 }
 
 export default async function HomePage() {
@@ -38,7 +38,7 @@ export default async function HomePage() {
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-6 md:grid-cols-[1.05fr_1fr] md:pb-24 md:pt-10">
           <div>
             <p className="font-display text-2xl font-bold text-ink">{t('نقطة واحدة تغيّر الحرف')}</p>
-            <h1 className="mt-3 font-display text-[clamp(2.5rem,5.6vw,4.25rem)] font-extrabold leading-[1.15] text-ink text-balance">{t('تعليم مباشر أونلاين للأطفال من 6 إلى 9 سنوات')}</h1>
+            <h1 className="mt-3 font-display text-[clamp(2.5rem,5.6vw,4.25rem)] font-extrabold leading-[1.15] text-ink text-balance">{t('تعليم مباشر أونلاين للأطفال من 4 إلى 12 سنة')}</h1>
             <p className="mt-6 max-w-lg text-xl leading-relaxed text-ink">{t('في منصة حرف التعليمية يتعلم طفلك الرياضيات والعربية والإنجليزية والقرآن الكريم مع معلم، وتتابع أنت حضوره وواجباته وعلاماته.')}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/join" className="site-btn site-btn-lg bg-ink text-white hover:bg-brand-800">{t('سجّل طفلك')}</Link>
@@ -54,7 +54,7 @@ export default async function HomePage() {
           <div>
             <h2 className="site-h2">{t('ما هي منصة حرف؟')}</h2>
             <p className="mt-6 text-lg leading-relaxed">{t('منصة تعليم عن بعد للأطفال، حصصها مباشرة وليست مسجلة. يلتقي الطفل معلمه في شعبة صغيرة صباحية أو مسائية، ويسأل ويجيب كما في الصف.')}</p>
-            <p className="mt-4 text-lg leading-relaxed">{t('المفتوح الآن هو مرحلة بناء: أربعة صفوف لأعمار 6 و7 و8 و9 سنوات. تختار مادة واحدة أو أكثر.')}</p>
+            <p className="mt-4 text-lg leading-relaxed">{t('نستقبل الأطفال من 4 إلى 12 سنة. لأعمار 6 و7 و8 و9 أربعة صفوف في مرحلة بناء، ولبقية الأعمار تحدد الإدارة معك المستوى المناسب. تختار مادة واحدة أو أكثر.')}</p>
             <Link href="/about" className="mt-6 inline-block py-1 font-semibold text-brand-700 underline underline-offset-8">{t('اقرأ عنا أكثر')}</Link>
           </div>
           <div>

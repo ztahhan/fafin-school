@@ -8,7 +8,7 @@ import { getSite } from '@/lib/site';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return seo('/contact', { title: t('اتصل بنا | منصة حرف التعليمية'), description: t('تواصل مع منصة حرف التعليمية: واتساب والهاتف والبريد الإلكتروني وحساباتنا الرسمية، وطلب تسجيل طفلك من 6 إلى 9 سنوات.') });
+  return seo('/contact', { title: t('اتصل بنا | منصة حرف التعليمية'), description: t('تواصل مع منصة حرف التعليمية: واتساب والهاتف والبريد الإلكتروني وحساباتنا الرسمية، وطلب تسجيل طفلك من 4 إلى 12 سنة.') });
 }
 
 export default async function ContactPage() {

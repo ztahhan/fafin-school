@@ -17,8 +17,8 @@ export interface SubjectPage { name: L; title: L; description: L; h1: L; intro: 
 export const SUBJECTS: Record<SubjectKey, SubjectPage> = {
   math: {
     name: b('الرياضيات', 'Mathematics'), tone: 'bg-sun',
-    title: b('رياضيات للأطفال أونلاين من 6 إلى 9 سنوات | منصة حرف التعليمية', 'Online maths lessons for children aged 6 to 9 | HARF'),
-    description: b('حصص رياضيات مباشرة للأطفال من عمر 6 إلى 9 سنوات: الجمع والطرح، والضرب، والكسور، وحل المسائل خطوة بخطوة مع معلم، ومتابعة واضحة للأهل.', 'Live online maths for children aged 6 to 9: adding and subtracting, multiplication, fractions and word problems, step by step with a teacher.'),
+    title: b('رياضيات للأطفال أونلاين من 4 إلى 12 سنة | منصة حرف التعليمية', 'Online maths lessons for children aged 4 to 12 | HARF'),
+    description: b('حصص رياضيات مباشرة للأطفال من عمر 4 إلى 12 سنة: الجمع والطرح، والضرب، والكسور، وحل المسائل خطوة بخطوة مع معلم، ومتابعة واضحة للأهل.', 'Live online maths for children aged 4 to 12: adding and subtracting, multiplication, fractions and word problems, step by step with a teacher.'),
     h1: b('رياضيات للأطفال أونلاين، تبدأ بما تلمسه اليد', 'Online maths for children that starts with things they can touch'),
     intro: b('يعدّ الطفل أشياء من حوله أولاً، ثم يرسمها، ثم يكتبها أرقاماً. بهذا الترتيب يفهم لماذا يصح الجواب، ولا يكتفي بحفظه.', 'Children first count real things around them, then draw them, then write the numbers. In that order they understand why an answer is right instead of only memorising it.'),
     why: [
@@ -49,8 +49,8 @@ export const SUBJECTS: Record<SubjectKey, SubjectPage> = {
   },
   arabic: {
     name: b('اللغة العربية', 'Arabic'), tone: 'bg-mint',
-    title: b('تعليم اللغة العربية للأطفال أونلاين من 6 إلى 9 سنوات | منصة حرف', 'Online Arabic lessons for children aged 6 to 9 | HARF'),
-    description: b('حصص عربية مباشرة للأطفال: قراءة الكلمات والنصوص، والإملاء، والتعبير، وأول القواعد، من عمر 6 إلى 9 سنوات مع معلم ومتابعة للأهل.', 'Live online Arabic for children aged 6 to 9: reading words and texts, spelling, speaking and writing, and first grammar, with a teacher.'),
+    title: b('تعليم اللغة العربية للأطفال أونلاين من 4 إلى 12 سنة | منصة حرف', 'Online Arabic lessons for children aged 4 to 12 | HARF'),
+    description: b('حصص عربية مباشرة للأطفال: قراءة الكلمات والنصوص، والإملاء، والتعبير، وأول القواعد، من عمر 4 إلى 12 سنة مع معلم ومتابعة للأهل.', 'Live online Arabic for children aged 4 to 12: reading words and texts, spelling, speaking and writing, and first grammar, with a teacher.'),
     h1: b('اللغة العربية للأطفال، من صوت الحرف إلى الفقرة', 'Arabic for children, from the sound of a letter to a full paragraph'),
     intro: b('يسمع الطفل الصوت، ثم يراه مكتوباً، ثم يقرأه في كلمة يعرفها. وحين تثبت القراءة تأتي الكتابة والتعبير والقواعد.', 'Children hear a sound, see it written, then read it inside a word they already know. Once reading is steady, writing, expression and grammar follow.'),
     why: [
@@ -81,8 +81,8 @@ export const SUBJECTS: Record<SubjectKey, SubjectPage> = {
   },
   english: {
     name: b('اللغة الإنجليزية', 'English'), tone: 'bg-brand-100',
-    title: b('إنجليزي للأطفال أونلاين من 6 إلى 9 سنوات | منصة حرف التعليمية', 'Online English lessons for children aged 6 to 9 | HARF'),
-    description: b('حصص إنجليزية مباشرة للأطفال من عمر 6 إلى 9 سنوات: أصوات الحروف، والقراءة الأولى، والتعريف بالنفس، والمحادثة اليومية، مع معلم ومتابعة للأهل.', 'Live online English for Arabic-speaking children aged 6 to 9: letter sounds, first reading, introducing yourself and everyday conversation.'),
+    title: b('إنجليزي للأطفال أونلاين من 4 إلى 12 سنة | منصة حرف التعليمية', 'Online English lessons for children aged 4 to 12 | HARF'),
+    description: b('حصص إنجليزية مباشرة للأطفال من عمر 4 إلى 12 سنة: أصوات الحروف، والقراءة الأولى، والتعريف بالنفس، والمحادثة اليومية، مع معلم ومتابعة للأهل.', 'Live online English for Arabic-speaking children aged 4 to 12: letter sounds, first reading, introducing yourself and everyday conversation.'),
     h1: b('الإنجليزية للأطفال، كلمة تُقال قبل أن تُحفظ', 'English for children: words to say before words to memorise'),
     intro: b('يتكلم الطفل في الحصة من الدقائق الأولى: يحيّي، ويسمّي، ويسأل. ثم يتعلم قراءة ما قاله وكتابته.', 'Children speak from the first minutes of the lesson: greeting, naming, asking. Then they learn to read and write what they said.'),
     why: [
@@ -113,8 +113,8 @@ export const SUBJECTS: Record<SubjectKey, SubjectPage> = {
   },
   quran: {
     name: b('القرآن الكريم', 'The Holy Quran'), tone: 'bg-mint',
-    title: b('تعليم القرآن الكريم للأطفال أونلاين من 6 إلى 9 سنوات | منصة حرف', 'Online Quran lessons for children aged 6 to 9 | HARF'),
-    description: b('حصص قرآن مباشرة للأطفال من عمر 6 إلى 9 سنوات: قراءة صحيحة، وحفظ بحسب قدرة الطفل، ومراجعة منتظمة، وتجويد متدرج مع معلم.', 'Live online Quran lessons for children aged 6 to 9: correct reading, memorising at the child’s own pace, regular review and gradual tajweed.'),
+    title: b('تعليم القرآن الكريم للأطفال أونلاين من 4 إلى 12 سنة | منصة حرف', 'Online Quran lessons for children aged 4 to 12 | HARF'),
+    description: b('حصص قرآن مباشرة للأطفال من عمر 4 إلى 12 سنة: قراءة صحيحة، وحفظ بحسب قدرة الطفل، ومراجعة منتظمة، وتجويد متدرج مع معلم.', 'Live online Quran lessons for children aged 4 to 12: correct reading, memorising at the child’s own pace, regular review and gradual tajweed.'),
     h1: b('القرآن الكريم للأطفال: قراءة صحيحة، ثم حفظ على مهل', 'The Holy Quran for children: correct reading first, then memorising without rush'),
     intro: b('يستمع الطفل ويردد، ثم يقرأ، ثم يحفظ بقدر ما يستطيع. لا يوجد مقدار يومي واحد لكل الأطفال.', 'Children listen and repeat, then read, then memorise as much as they can. There is no single daily amount for every child.'),
     why: [
@@ -211,11 +211,11 @@ export const GRADES: GradePage[] = [
 
 /** أسئلة الأهل: في الرئيسية أول ثلاثة، وكلها في صفحتها */
 export const FAQ: [L, L][] = [
-  [b('ما هي منصة حرف التعليمية؟', 'What is HARF Educational Platform?'), b('منصة تعليم مباشر عبر الإنترنت للأطفال من عمر 6 إلى 9 سنوات. يحضر الطفل حصصاً مع معلم في الرياضيات والعربية والإنجليزية والقرآن الكريم، ويتابع ولي الأمر الحضور والواجبات والعلامات من حسابه.', 'A live online learning platform for children aged 6 to 9. Children attend lessons with a teacher in maths, Arabic, English and the Holy Quran, and parents follow attendance, homework and grades from their account.')],
+  [b('ما هي منصة حرف التعليمية؟', 'What is HARF Educational Platform?'), b('منصة تعليم مباشر عبر الإنترنت للأطفال من عمر 4 إلى 12 سنة. يحضر الطفل حصصاً مع معلم في الرياضيات والعربية والإنجليزية والقرآن الكريم، ويتابع ولي الأمر الحضور والواجبات والعلامات من حسابه.', 'A live online learning platform for children aged 4 to 12. Children attend lessons with a teacher in maths, Arabic, English and the Holy Quran, and parents follow attendance, homework and grades from their account.')],
   [b('كيف تُعطى الحصص؟', 'How are the lessons given?'), b('حصص مباشرة عبر الإنترنت مع معلم، في شعبة صغيرة صباحية أو مسائية. تدخل إلى الحصة من حسابك في المنصة.', 'Live online lessons with a teacher, in a small morning or evening section. You join the lesson from your account on the platform.')],
   [b('هل أستطيع اختيار مادة واحدة؟', 'Can I choose one subject?'), b('نعم. اختر مادة أو أكثر، أو الباقة الكاملة. وللأسعار تواصل معنا.', 'Yes. Choose one or more subjects, or the full plan. Contact us for prices.')],
   [b('ماذا نحتاج لحضور الحصة؟', 'What do we need for a lesson?'), b('حاسوب أو جهاز لوحي أو هاتف فيه كاميرا وميكروفون، واتصال إنترنت مستقر، ومكان هادئ. الشاشة الأكبر أريح للطفل.', 'A computer, tablet or phone with a camera and microphone, a steady internet connection, and a quiet place. A larger screen is easier for children.')],
-  [b('أي صف يناسب طفلي؟', 'Which grade suits my child?'), b('الأول لعمر 6 سنوات، والثاني لعمر 7، والثالث لعمر 8، والرابع لعمر 9. إن كان مستواه أعلى أو أقل من عمره فاكتب ذلك في الطلب.', 'Grade 1 for age 6, Grade 2 for 7, Grade 3 for 8 and Grade 4 for 9. If your child is ahead or behind, mention it in the request.')],
+  [b('أي صف يناسب طفلي؟', 'Which grade suits my child?'), b('الأول لعمر 6 سنوات، والثاني لعمر 7، والثالث لعمر 8، والرابع لعمر 9. ولعمر 4 و5 ومن 10 إلى 12 اختر العمر في الطلب، وتحدد الإدارة معك المستوى المناسب. إن كان مستواه أعلى أو أقل من عمره فاكتب ذلك في الطلب.', 'Grade 1 for age 6, Grade 2 for 7, Grade 3 for 8 and Grade 4 for 9. For ages 4, 5 and 10 to 12, choose the age in the request and the administration helps you find the right level. If your child is ahead or behind, mention it in the request.')],
   [b('هل إرسال الطلب يعني أن طفلي قُبل؟', 'Does sending a request mean my child is accepted?'), b('لا. الطلب يفتح التواصل مع الإدارة، والقبول يتم معها مباشرة.', 'No. The request opens contact with the administration, and acceptance is agreed with them directly.')],
   [b('لديّ أكثر من طفل في المنصة، هل أحتاج إلى أكثر من حساب؟', 'I have more than one child here. Do I need more than one account?'), b('لا. تربط الإدارة أبناءك كلهم بحساب واحد، وتنتقل بينهم من داخله.', 'No. The administration links all your children to one account, and you switch between them inside it.')],
   [b('من يستطيع رؤية علامات طفلي؟', 'Who can see my child’s grades?'), b('أنت ومعلمو طفلك والإدارة. حساب أي ولي أمر آخر لا يعرض إلا أبناءه.', 'You, your child’s teachers and the administration. Any other parent’s account shows only their own children.')],

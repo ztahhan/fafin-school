@@ -21,7 +21,7 @@ export default async function GradePage({ params }: P) {
   const join = live ? `/join?grade=${live.id}` : '/join', near = [GRADES[g.number - 2], GRADES[g.number]].filter(Boolean);
   return (
     <>
-      <JsonLd data={courseLd(lang, `/grades/${g.slug}`, g.h1[lang], g.description[lang])} />
+      <JsonLd data={courseLd(lang, `/grades/${g.slug}`, g.h1[lang], g.description[lang], g.age)} />
       <PageHead crumbs={[[t('مرحلة بناء'), '/stages/binaa'], [g.name[lang], `/grades/${g.slug}`]]} title={g.h1[lang]} intro={g.intro[lang]}>
         <Link href={join} className="site-btn site-btn-lg bg-ink text-white hover:bg-brand-800">{t('سجّل في هذا الصف')}</Link>
       </PageHead>

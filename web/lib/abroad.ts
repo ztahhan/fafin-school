@@ -11,7 +11,7 @@ export const COUNTRIES: Country[] = [
   {
     slug: 'germany', tz: 'Europe/Berlin', name: b('ألمانيا', 'Germany'),
     title: b('تعليم العربية لأطفال المغتربين في ألمانيا أونلاين | منصة حرف', 'Online Arabic lessons for children in Germany | HARF'),
-    description: b('حصص عربية مباشرة لأطفال العائلات العربية في ألمانيا من 6 إلى 9 سنوات: مواعيد بتوقيت ألمانيا، وما تقدمه المدارس الألمانية من دروس اللغة الأم.', 'Live Arabic lessons for children aged 6 to 9 in Germany: times in German local time, and what German schools offer for home languages.'),
+    description: b('حصص عربية مباشرة لأطفال العائلات العربية في ألمانيا من 4 إلى 12 سنة: مواعيد بتوقيت ألمانيا، وما تقدمه المدارس الألمانية من دروس اللغة الأم.', 'Live Arabic lessons for children aged 4 to 12 in Germany: times in German local time, and what German schools offer for home languages.'),
     h1: b('تعليم اللغة العربية لأطفالنا في ألمانيا', 'Arabic for our children in Germany'),
     intro: b('يتكلم الطفل الألمانية في المدرسة ومع أصدقائه، ويفهم العربية في البيت ولا يقرؤها. هذه الصفحة عن طريقة عملية لإضافة القراءة والكتابة.', 'Children speak German at school and with friends, and understand Arabic at home without reading it. This page is about a practical way to add reading and writing.'),
     school: [
@@ -33,7 +33,7 @@ export const COUNTRIES: Country[] = [
   {
     slug: 'sweden', tz: 'Europe/Stockholm', name: b('السويد', 'Sweden'),
     title: b('تعليم العربية للأطفال في السويد أونلاين | منصة حرف التعليمية', 'Online Arabic lessons for children in Sweden | HARF'),
-    description: b('حصص عربية مباشرة للأطفال العرب في السويد من 6 إلى 9 سنوات، بتوقيت السويد، مع شرح شروط دروس اللغة الأم modersmål في المدرسة السويدية.', 'Live Arabic lessons for children aged 6 to 9 in Sweden, in Swedish local time, with the conditions for mother-tongue lessons (modersmål) at school.'),
+    description: b('حصص عربية مباشرة للأطفال العرب في السويد من 4 إلى 12 سنة، بتوقيت السويد، مع شرح شروط دروس اللغة الأم modersmål في المدرسة السويدية.', 'Live Arabic lessons for children aged 4 to 12 in Sweden, in Swedish local time, with the conditions for mother-tongue lessons (modersmål) at school.'),
     h1: b('تعليم اللغة العربية لأطفالنا في السويد', 'Arabic for our children in Sweden'),
     intro: b('في السويد حق معروف في دروس اللغة الأم، ومع ذلك تبقى القراءة بالعربية صعبة على كثير من الأطفال لأن الوقت المخصص لها قليل. هنا نشرح ما تقدمه المدرسة وكيف تكمله.', 'Sweden has a well-known right to mother-tongue lessons, yet reading Arabic stays hard for many children because there is little time for it. Here is what school offers and how to add to it.'),
     school: [
@@ -55,7 +55,7 @@ export const COUNTRIES: Country[] = [
   {
     slug: 'austria', tz: 'Europe/Vienna', name: b('النمسا', 'Austria'),
     title: b('تعليم العربية للأطفال العرب في النمسا أونلاين | منصة حرف', 'Online Arabic lessons for children in Austria | HARF'),
-    description: b('حصص عربية مباشرة لأطفال العائلات العربية في النمسا من 6 إلى 9 سنوات، بتوقيت النمسا، مع معلومات عن دروس اللغة الأولى في المدرسة الابتدائية.', 'Live Arabic lessons for children aged 6 to 9 in Austria, in Austrian local time, with facts about first-language lessons in primary school.'),
+    description: b('حصص عربية مباشرة لأطفال العائلات العربية في النمسا من 4 إلى 12 سنة، بتوقيت النمسا، مع معلومات عن دروس اللغة الأولى في المدرسة الابتدائية.', 'Live Arabic lessons for children aged 4 to 12 in Austria, in Austrian local time, with facts about first-language lessons in primary school.'),
     h1: b('تعليم اللغة العربية لأطفالنا في النمسا', 'Arabic for our children in Austria'),
     intro: b('كثير من الأطفال في فيينا وغراتس ولينتس يردّون بالألمانية حين نكلمهم بالعربية. لا يعني ذلك أنهم يرفضونها، بل أن مفرداتها أقل عندهم. نبدأ من الكلام ثم ننتقل إلى القراءة.', 'Many children in Vienna, Graz and Linz answer in German when we speak Arabic to them. They are not refusing it: they simply have fewer words. We begin with speaking and then move to reading.'),
     school: [
@@ -77,7 +77,7 @@ export const COUNTRIES: Country[] = [
   {
     slug: 'netherlands', tz: 'Europe/Amsterdam', name: b('هولندا', 'the Netherlands'),
     title: b('تعليم العربية للأطفال في هولندا أونلاين | منصة حرف التعليمية', 'Online Arabic lessons for children in the Netherlands | HARF'),
-    description: b('حصص عربية مباشرة للأطفال العرب في هولندا من 6 إلى 9 سنوات، بتوقيت هولندا، وأفكار لتعليم العربية في البيت بعد توقف تمويل دروس اللغة الأم في المدارس.', 'Live Arabic lessons for children aged 6 to 9 in the Netherlands, in Dutch local time, with ideas for home now that schools no longer receive funding for mother-tongue lessons.'),
+    description: b('حصص عربية مباشرة للأطفال العرب في هولندا من 4 إلى 12 سنة، بتوقيت هولندا، وأفكار لتعليم العربية في البيت بعد توقف تمويل دروس اللغة الأم في المدارس.', 'Live Arabic lessons for children aged 4 to 12 in the Netherlands, in Dutch local time, with ideas for home now that schools no longer receive funding for mother-tongue lessons.'),
     h1: b('تعليم اللغة العربية لأطفالنا في هولندا', 'Arabic for our children in the Netherlands'),
     intro: b('في هولندا تقع العربية على عاتق البيت أكثر من بلاد أخرى. الخبر الجيد أن عشر دقائق منتظمة كل يوم مع حصص معلم بداية واقعية.', 'In the Netherlands Arabic depends on the home more than in other countries. The good news is that ten steady minutes a day together with lessons from a teacher are a realistic start.'),
     school: [

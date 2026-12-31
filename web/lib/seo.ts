@@ -26,7 +26,7 @@ export function organization(s: SiteData['school'] | undefined, lang: 'ar' | 'en
   return {
     '@context': 'https://schema.org', '@type': 'EducationalOrganization', '@id': ORG_ID, name: BRAND[lang], alternateName: [BRAND[lang === 'ar' ? 'en' : 'ar'], 'Harf Learning Platform', 'حرف', 'HARF'], url: SITE_URL,
     logo: { '@type': 'ImageObject', url: abs('/brand/harf/logo-720.png'), width: 720, height: 720 },
-    description: lang === 'en' ? 'Live online lessons for children aged 6 to 9 in mathematics, Arabic, English and the Holy Quran, with follow-up for parents.' : 'حصص مباشرة عبر الإنترنت للأطفال من عمر 6 إلى 9 سنوات في الرياضيات واللغة العربية واللغة الإنجليزية والقرآن الكريم، مع متابعة للأهل.',
+    description: lang === 'en' ? 'Live online lessons for children aged 4 to 12 in mathematics, Arabic, English and the Holy Quran, with follow-up for parents.' : 'حصص مباشرة عبر الإنترنت للأطفال من عمر 4 إلى 12 سنة في الرياضيات واللغة العربية واللغة الإنجليزية والقرآن الكريم، مع متابعة للأهل.',
     slogan: s?.slogan ?? undefined, email: s?.email ?? undefined, telephone: s?.phone ?? undefined,
     contactPoint: s?.phone || s?.email ? { '@type': 'ContactPoint', contactType: 'customer support', telephone: s.phone ?? undefined, email: s.supportEmail ?? s.email ?? undefined, availableLanguage: ['ar', 'en'] } : undefined,
     sameAs: [s?.facebookUrl, s?.instagramUrl, s?.youtubeUrl, s?.tiktokUrl].filter(Boolean),
@@ -34,7 +34,7 @@ export function organization(s: SiteData['school'] | undefined, lang: 'ar' | 'en
 }
 export const website = (lang: 'ar' | 'en') => ({ '@context': 'https://schema.org', '@type': 'WebSite', '@id': `${SITE_URL}/#website`, url: SITE_URL, name: BRAND[lang], alternateName: [BRAND[lang === 'ar' ? 'en' : 'ar'], 'حرف', 'HARF'], inLanguage: ['ar', 'en'], publisher: { '@id': ORG_ID } });
 export const crumbsLd = (lang: 'ar' | 'en', items: [string, string][]) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: abs(siteHref(lang, path)) })) });
-export const courseLd = (lang: 'ar' | 'en', path: string, name: string, description: string) => ({
+export const courseLd = (lang: 'ar' | 'en', path: string, name: string, description: string, age?: number) => ({
   '@context': 'https://schema.org', '@type': 'Course', name, description, url: abs(siteHref(lang, path)), inLanguage: lang, provider: { '@type': 'EducationalOrganization', '@id': ORG_ID, name: BRAND[lang], sameAs: SITE_URL },
-  audience: { '@type': 'EducationalAudience', educationalRole: 'student', audienceType: lang === 'en' ? 'Children aged 6 to 9' : 'أطفال من 6 إلى 9 سنوات' },
+  audience: { '@type': 'EducationalAudience', educationalRole: 'student', audienceType: age ? (lang === 'en' ? `Children aged ${age}` : `أطفال بعمر ${age} سنوات`) : lang === 'en' ? 'Children aged 4 to 12' : 'أطفال من 4 إلى 12 سنة' },
 });
