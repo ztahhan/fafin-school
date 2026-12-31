@@ -11,7 +11,7 @@ import { MyMeetings } from './meetings';
 import { MySessions } from './sessions';
 import { Badge, Button, Card, Checkbox, DataState, Field, Input, LinkButton, PageHeader, Textarea } from './ui';
 
-interface Prefs { mutedTypes: string[]; email: boolean; reminders: boolean; marketing: boolean; address: string | null; emailVerified: boolean; mailEnabled: boolean; types: string[] }
+interface Prefs { mutedTypes: string[]; email: boolean; reminders: boolean; marketing: boolean; phone: string | null; address: string | null; emailVerified: boolean; mailEnabled: boolean; types: string[] }
 interface Deletion { status: 'PENDING' | 'DONE' | 'REJECTED' | 'WITHDRAWN'; note: string | null; createdAt: string }
 const TYPES: Record<string, string> = { LESSON: tx('مواعيد الحصص'), REMINDER: tx('التذكير بالحصص'), MESSAGE: tx('الرسائل'), ANNOUNCEMENT: tx('الإعلانات'), ATTENDANCE: tx('الحضور والغياب'), GRADES: tx('العلامات'), HOMEWORK: tx('الواجبات'), NOTE: tx('الملاحظات'), LEARNING: tx('التعلّم'), EXAM: tx('الاختبارات'), REPORT: tx('تقارير الحصص'), ACHIEVEMENT: tx('الإنجازات'), CERTIFICATE: tx('الشهادات'), BILLING: tx('الاشتراك والفواتير'), MARKETING: tx('العروض'), WORK: tx('العقود والمستحقات') };
 
@@ -21,11 +21,39 @@ export function AccountPage() {
   return (
     <div className="max-w-4xl">
       <PageHeader title={tx('حسابي')} subtitle={`${me.fullName} · ${me.username}`} actions={<LinkButton href="/change-password"><KeyRound className="h-4 w-4" /> {tx('تغيير كلمة المرور')}</LinkButton>} />
-      <DataState {...q}>{(d) => <div className="space-y-5"><Email d={d} onSaved={q.reload} /><Notify d={d} onSaved={q.setData} /></div>}</DataState>
+      <DataState {...q}>{(d) => <div className="space-y-5"><SignIn d={d} /><Email d={d} onSaved={q.reload} /><Notify d={d} onSaved={q.setData} /></div>}</DataState>
       {me.role === 'TEACHER' && can('lessons.manage') && <div className="mt-5"><MyMeetings /></div>}
       <div className="mt-5"><MySessions /></div>
       {me.role !== 'ADMIN' && <Privacy />}
     </div>
+  );
+}
+
+function SignIn({ d }: { d: Prefs }) {
+  const { me, update } = useSession();
+  const a = useAction();
+  const [f, setF] = useState({ username: me.username, password: '' }), [busy, setBusy] = useState(false);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const r = await api.post<{ message: string; username: string }>('/account/username', f);
+      update({ username: r.username });
+      setF({ username: r.username, password: '' });
+      a.success(tr(r.message));
+    } catch (x) { a.error(x); } finally { setBusy(false); }
+  };
+  const ways: [string, string | null, string][] = [[tx('اسم المستخدم'), me.username, ''], [tx('الهاتف'), d.phone, tx('غير مسجل. اطلب من الإدارة إضافته')], [tx('البريد'), d.address, tx('غير مسجل. أضفه أدناه')]];
+  return (
+    <Card title={tx('بيانات الدخول')}>
+      <p className="mb-3 text-sm text-slate-600">{tx('ادخل بأي واحد منها مع كلمة مرورك.')}</p>
+      <dl className="mb-5 grid gap-3 sm:grid-cols-3">{ways.map(([label, value, none]) => <div key={label} className="min-w-0"><dt className="text-xs text-slate-500">{label}</dt><dd className="break-words text-sm font-medium text-slate-800">{value ? <bdi dir="ltr">{value}</bdi> : <span className="font-normal text-slate-500">{none}</span>}</dd></div>)}</dl>
+      <form onSubmit={save} className="grid items-start gap-4 border-t border-slate-100 pt-4 sm:grid-cols-[1fr_1fr_auto]">
+        <Field label={tx('اسم المستخدم الجديد')} required hint={tx('أحرف إنجليزية وأرقام، 3 خانات على الأقل')}><Input dir="ltr" autoComplete="username" autoCapitalize="none" spellCheck={false} required minLength={3} maxLength={40} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></Field>
+        <Field label={tx('كلمة المرور الحالية')} required><Input type="password" dir="ltr" autoComplete="current-password" required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+        <Button type="submit" loading={busy} disabled={f.username.trim().toLowerCase() === me.username} className="sm:mt-6">{tx('تغيير')}</Button>
+      </form>
+    </Card>
   );
 }
 

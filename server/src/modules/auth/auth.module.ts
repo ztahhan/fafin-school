@@ -16,9 +16,12 @@ import { NotifyService } from '../../core/notify.service';
 import { AllowPendingPassword, CurrentUser, Public } from '../../common/decorators';
 import type { AuthUser } from '../../common/auth-user';
 import { PERMISSIONS } from '../../common/permissions';
+import { findByLogin, loginKey } from '../../common/login-id';
+import type { Role, User } from '@prisma/client';
 
 class LoginDto {
-  @IsString() @IsNotEmpty({ message: 'اسم المستخدم مطلوب' }) @MaxLength(100)
+  /** اسم المستخدم أو الهاتف أو البريد. بقي اسم الحقل كما هو للتطبيقات الصادرة */
+  @IsString() @IsNotEmpty({ message: 'اسم المستخدم مطلوب' }) @MaxLength(150)
   username: string;
   @IsString() @IsNotEmpty({ message: 'كلمة المرور مطلوبة' }) @MaxLength(200)
   password: string;
@@ -54,31 +57,55 @@ export class AuthService {
 
   private failures = loginAttempts;
 
-  /** يتحقق من الاسم وكلمة المرور، ويسجل كل محاولة فاشلة */
-  private async verify(dto: LoginDto, ip?: string, client?: string) {
-    const username = dto.username.trim().toLowerCase();
-    const now = Date.now();
-    const f = this.failures.get(username);
-    if (f && f.until <= now) this.failures.delete(username);
-    else if (f && f.count >= MAX_FAILURES) throw new HttpException('محاولات كثيرة، يرجى الانتظار قليلاً', 429);
+  /** محاولات فاشلة كثيرة لهذا الحساب، أو لهذا الاسم إن لم يكن له حساب */
+  private blocked(key: string, now: number) {
+    const f = this.failures.get(key);
+    if (f && f.until <= now) this.failures.delete(key);
+    return !!f && f.until > now && f.count >= MAX_FAILURES;
+  }
+  private fail(key: string, now: number) {
+    const cur = this.failures.get(key), count = (cur?.count ?? 0) + 1;
+    this.failures.set(key, { count, until: cur?.until ?? now + FAILURE_WINDOW });
+    return count >= MAX_FAILURES;
+  }
 
-    const user = await this.prisma.user.findUnique({ where: { username } });
-    const ok = await bcrypt.compare(dto.password, user?.passwordHash ?? NO_USER_HASH);
+  /**
+   * يتحقق من بيانات الدخول، ويسجل كل محاولة فاشلة. المحاولات تُعد على الحساب نفسه،
+   * فلا تتضاعف بتبديل اسم المستخدم والهاتف والبريد. only: حساب معروف مسبقاً (تأكيد كلمة المرور)
+   */
+  private async verify(dto: LoginDto, ip?: string, client?: string, role?: Role | null, only?: User) {
+    const tooMany = () => new HttpException('محاولات كثيرة، يرجى الانتظار قليلاً', 429);
+    const now = Date.now(), found = only ? [only] : await findByLogin(this.prisma, dto.username), unknown = `?${loginKey(dto.username)}`;
+    const open = found.filter((u) => !this.blocked(u.id, now));
+    if (found.length ? !open.length : this.blocked(unknown, now)) throw tooMany();
+
+    // الهاتف والبريد: مقارنتان على الأقل، فلا يكشف زمن الرد أن للرقم حسابين
+    const least = only || /^[^@]*[a-z][^@]*$/i.test(dto.username) ? 1 : 2, hits: User[] = [];
+    for (let i = 0; i < Math.max(open.length, least); i++) if ((await bcrypt.compare(dto.password, open[i]?.passwordHash ?? NO_USER_HASH)) && open[i]) hits.push(open[i]);
+
     // القفل محفوظ في القاعدة، فلا يزول بإعادة تشغيل الخادم. الرد نفسه لمن لا حساب له
-    if (user?.lockedUntil && user.lockedUntil > new Date()) throw new HttpException('محاولات كثيرة، يرجى الانتظار قليلاً', 429);
-    if (!user || !ok) {
+    const free = (u: User) => !u.lockedUntil || u.lockedUntil <= new Date();
+    const tried = open.filter(free);
+    if (hits.length ? !hits.some(free) : open.length && !tried.length) throw tooMany();
+    if (!hits.length) {
       if (this.failures.size > 5000) for (const [k, v] of this.failures) if (v.until <= now) this.failures.delete(k);
-      const cur = this.failures.get(username);
-      this.failures.set(username, { count: (cur?.count ?? 0) + 1, until: cur?.until ?? now + FAILURE_WINDOW });
-      await this.audit.log({ userId: user?.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username, ...(client ? { client } : {}) }, ip });
-      if (user && (cur?.count ?? 0) + 1 >= MAX_FAILURES) {
-        await this.prisma.user.update({ where: { id: user.id }, data: { lockedUntil: new Date(now + FAILURE_WINDOW) } });
-        await this.audit.log({ userId: user.id, action: 'ACCOUNT_LOCKED', entity: 'User', entityId: user.id, ip });
-        await this.notify.notify([user.id], { type: 'SECURITY', title: 'محاولات دخول كثيرة إلى حسابك', body: 'أُوقف الدخول مؤقتاً. إن لم تكن أنت، فغيّر كلمة مرورك وراجع جلساتك', link: '/account' });
+      const one = tried.length === 1 ? tried[0] : undefined;
+      await this.audit.log({ userId: one?.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: one?.username ?? dto.username, ...(client ? { client } : {}) }, ip });
+      if (!found.length) this.fail(unknown, now);
+      for (const u of tried) {
+        if (!this.fail(u.id, now)) continue;
+        await this.prisma.user.update({ where: { id: u.id }, data: { lockedUntil: new Date(now + FAILURE_WINDOW) } });
+        await this.audit.log({ userId: u.id, action: 'ACCOUNT_LOCKED', entity: 'User', entityId: u.id, ip });
+        await this.notify.notify([u.id], { type: 'SECURITY', title: 'محاولات دخول كثيرة إلى حسابك', body: 'أُوقف الدخول مؤقتاً. إن لم تكن أنت، فغيّر كلمة مرورك وراجع جلساتك', link: '/account' });
       }
       throw new UnauthorizedException('اسم المستخدم أو كلمة المرور غير صحيحة');
     }
-    this.failures.delete(username);
+    // حسابان بالهاتف نفسه وكلمة المرور نفسها: ما يناسب التطبيق أولاً، ثم الحساب الفعال
+    let fits = hits.filter(free);
+    for (const want of [(u: User) => !role || u.role === role, (u: User) => u.isActive]) if (fits.some(want)) fits = fits.filter(want);
+    const user = fits.length === 1 ? fits[0] : fits.find((u) => u.username === dto.username.trim().toLowerCase());
+    if (!user) throw new UnauthorizedException('لهذا الهاتف أو البريد أكثر من حساب بكلمة المرور نفسها. ادخل باسم المستخدم');
+    this.failures.delete(user.id);
     return user;
   }
 
@@ -90,7 +117,7 @@ export class AuthService {
 
   /** تأكيد كلمة المرور قبل عملية حساسة. الرمز القديم بلا جلسة يُستبدل بجلسة */
   async confirmPassword(user: AuthUser, password: string, from: From) {
-    const u = await this.verify({ username: user.username, password }, from.ip);
+    const u = await this.verify({ username: user.username, password }, from.ip, undefined, null, await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } }));
     await this.audit.log({ userId: user.id, action: 'PASSWORD_CONFIRMED', entity: 'User', entityId: user.id, ip: from.ip });
     if (!user.sessionId) return this.open(u, 'web', from);
     await this.prisma.userSession.update({ where: { id: user.sessionId }, data: { elevatedUntil: new Date(Date.now() + RECENT) } });
@@ -145,9 +172,9 @@ export class AuthService {
   private async roleMobileLogin(dto: LoginDto, role: 'PARENT' | 'TEACHER' | null, denied: string, from: From) {
     const ip = from.ip;
     const client = role === 'PARENT' ? 'mobile' : role ? 'mobile-teacher' : 'app';
-    const user = await this.verify(dto, ip, client);
+    const user = await this.verify(dto, ip, client, role);
     if (role && user.role !== role) {
-      await this.audit.log({ userId: user.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: dto.username, client, reason: role === 'PARENT' ? 'not-parent' : 'not-teacher' }, ip });
+      await this.audit.log({ userId: user.id, action: 'LOGIN_FAILED', entity: 'User', details: { username: user.username, client, reason: role === 'PARENT' ? 'not-parent' : 'not-teacher' }, ip });
       throw new ForbiddenException(denied);
     }
     if (!user.isActive) throw new UnauthorizedException('هذا الحساب موقوف. يرجى مراجعة الإدارة');

@@ -36,7 +36,7 @@ function LoginForm() {
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <Field label={t('اسم المستخدم')}>
+      <Field label={t('اسم المستخدم أو الهاتف أو البريد')} hint={t('اكتب رقم الهاتف مع رمز البلد أو بدونه')}>
         <Input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" dir="ltr" className="text-left" required autoFocus />
       </Field>
       <Field label={t('كلمة المرور')}>

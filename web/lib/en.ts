@@ -1,5 +1,14 @@
 /** نصوص الواجهة: المفتاح هو النص العربي كما في الكود */
 export const EN: Record<string, string> = {
+  "اسم المستخدم أو الهاتف أو البريد": "Username, phone or email",
+  "اكتب رقم الهاتف مع رمز البلد أو بدونه": "Type a phone number with or without the country code",
+  "اكتب اسم المستخدم أو الهاتف أو البريد المسجل في حسابك، ونرسل إلى بريدك رابطاً لتعيين كلمة مرور جديدة.": "Type your username, or the phone or email saved in your account, and we will email you a link to set a new password.",
+  "تغيير اسم المستخدم": "Username changed",
+  "غير مسجل. اطلب من الإدارة إضافته": "Not saved. Ask the administration to add it",
+  "غير مسجل. أضفه أدناه": "Not saved. Add it below",
+  "ادخل بأي واحد منها مع كلمة مرورك.": "Sign in with any of these and your password.",
+  "اسم المستخدم الجديد": "New username",
+  "أحرف إنجليزية وأرقام، 3 خانات على الأقل": "Latin letters and numbers, at least 3 characters",
   "علّم الرياضيات أو العربية أو الإنجليزية أو القرآن الكريم للأطفال من 6 إلى 9 سنوات في حصص مباشرة. قدّم طلبك وتتواصل معك إدارة منصة حرف.": "Teach maths, Arabic, English or the Holy Quran to children aged 6 to 9 in live lessons. Apply and the HARF administration will contact you.",
   "الدورات المتاحة حالياً للأطفال في منصة حرف التعليمية إلى جانب الدروس الأسبوعية: الموعد والفئة العمرية وطلب التسجيل.": "Courses currently open for children at HARF Educational Platform alongside the weekly lessons: times, ages and how to enrol.",
   "من نحن | منصة حرف التعليمية": "About us | HARF Educational Platform",
@@ -3701,8 +3710,6 @@ export const EN: Record<string, string> = {
   'حذف الحساب المضيف': 'Delete host account',
   'لا حسابات بعد': 'No accounts yet',
   'استعادة كلمة المرور': 'Recover your password',
-  'اكتب اسم المستخدم أو البريد المسجل في حسابك، ونرسل إليك رابطاً لتعيين كلمة مرور جديدة.': 'Type your username or the email saved in your account, and we will send you a link to set a new password.',
-  'اسم المستخدم أو البريد': 'Username or email',
   'إرسال الرابط': 'Send link',
   'نسيت كلمة المرور؟': 'Forgot your password?',
   'للحصول على حساب يرجى مراجعة الإدارة': 'To get an account, please contact the administration',
@@ -4293,6 +4300,10 @@ export const EN: Record<string, string> = {
 
 /** نصوص يرسلها الخادم: أخطاء ورسائل نجاح وإشعارات وأسماء صلاحيات */
 export const SERVER: Record<string, string> = {
+  "اسم المستخدم من 3 إلى 40 خانة: أحرف إنجليزية وأرقام، وفيه حرف واحد على الأقل": "A username has 3 to 40 characters: Latin letters and numbers, with at least one letter",
+  "لهذا الهاتف أو البريد أكثر من حساب بكلمة المرور نفسها. ادخل باسم المستخدم": "More than one account uses this phone or email with the same password. Sign in with your username",
+  "هذا هو اسم المستخدم الحالي": "This is already your username",
+  "تغيّر اسم المستخدم. ادخل به من الآن": "Username changed. Use it to sign in from now on",
   "أبقِ منصة واحدة مفعّلة على الأقل": "Keep at least one platform on",
   "المنصة الافتراضية يجب أن تكون مفعّلة": "The default platform must be on",
   "أبقِ غرفة الانتظار أو رمز الدخول لحماية الأطفال": "Keep the waiting room or the passcode on to protect children",

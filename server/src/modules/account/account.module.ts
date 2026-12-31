@@ -16,6 +16,7 @@ import type { AuthUser } from '../../common/auth-user';
 import { MeetingsService } from '../meetings/meetings.service';
 import { MeetingSwitch } from '../meetings/meetings.module';
 import { validatePasswordStrength } from '../auth/auth.module';
+import { cleanUsername, findByLogin } from '../../common/login-id';
 
 const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
@@ -35,6 +36,10 @@ class TokenDto {
 }
 class EmailDto {
   @Trim() @IsEmail({}, { message: 'اكتب بريداً إلكترونياً صحيحاً' }) @MaxLength(150) email: string;
+  @IsString() @MaxLength(200) password: string;
+}
+class UsernameDto {
+  @IsString() @MaxLength(100) username: string;
   @IsString() @MaxLength(200) password: string;
 }
 class PrefsDto {
@@ -80,8 +85,7 @@ export class AccountService {
     return { message: 'إن كان للحساب بريد مسجل، فستصلك رسالة خلال دقائق. وإن لم تصل فتواصل مع الإدارة' };
   }
   async sendReset(login: string, lang: 'ar' | 'en', ip?: string) {
-    const l = login.toLowerCase();
-    const users = await this.prisma.user.findMany({ where: { isActive: true, email: { not: null }, OR: [{ username: l }, { email: { equals: l, mode: 'insensitive' } }] }, take: 5 });
+    const users = await findByLogin(this.prisma, login, { isActive: true, email: { not: null } });
     for (const u of users) {
       if ((await this.prisma.passwordReset.count({ where: { userId: u.id, purpose: 'RESET', createdAt: { gt: new Date(Date.now() - 3600_000) } } })) >= 3) continue;
       await this.audit.log({ userId: u.id, action: 'PASSWORD_RESET_REQUESTED', entity: 'User', entityId: u.id, ip });
@@ -134,6 +138,15 @@ export class AccountService {
     const error = await this.link(u, email, 'VERIFY', lang);
     return { message: error ? 'حُفظ البريد، لكن تعذر إرسال رسالة التأكيد' : 'أرسلنا رسالة تأكيد إلى بريدك' };
   }
+  /** الجلسات تبقى: الرمز مربوط بالحساب لا باسمه */
+  async setUsername(user: AuthUser, d: UsernameDto) {
+    const u = await this.assertPassword(user.id, d.password), username = cleanUsername(d.username);
+    if (username === u.username) throw new BadRequestException('هذا هو اسم المستخدم الحالي');
+    if (await this.prisma.user.findUnique({ where: { username }, select: { id: true } })) throw new ConflictException('اسم المستخدم مستخدم مسبقاً');
+    await this.prisma.user.update({ where: { id: u.id }, data: { username } });
+    await this.audit.log({ userId: u.id, action: 'USERNAME_CHANGED', entity: 'User', entityId: u.id, before: { username: u.username }, after: { username } });
+    return { message: 'تغيّر اسم المستخدم. ادخل به من الآن', username };
+  }
   async verifyEmail(token: string) {
     const { r, claim } = await this.use(token, 'VERIFY');
     await claim();
@@ -144,7 +157,7 @@ export class AccountService {
   // ------------------------------------------------------------ التفضيلات
   async prefs(user: AuthUser) {
     const [p, u] = await Promise.all([this.prisma.notifyPreference.findUnique({ where: { userId: user.id } }), this.prisma.user.findUniqueOrThrow({ where: { id: user.id } })]);
-    return { mutedTypes: p?.mutedTypes ?? [], email: p?.email ?? false, reminders: p?.reminders ?? true, marketing: !!u.marketingConsentAt, address: u.email, emailVerified: !!u.emailVerifiedAt, mailEnabled: this.mail.enabled, types: MUTABLE_TYPES };
+    return { mutedTypes: p?.mutedTypes ?? [], email: p?.email ?? false, reminders: p?.reminders ?? true, marketing: !!u.marketingConsentAt, phone: u.phone, address: u.email, emailVerified: !!u.emailVerifiedAt, mailEnabled: this.mail.enabled, types: MUTABLE_TYPES };
   }
   async setPrefs(user: AuthUser, { marketing, ...d }: PrefsDto) {
     const u = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
@@ -279,6 +292,7 @@ export class AccountController {
   @Public() @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('auth/reset') @HttpCode(200) reset(@Body() d: ResetDto, @Req() req: Request) { return this.s.reset(d, req.ip); }
   @Public() @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('auth/verify-email') @HttpCode(200) verify(@Body() d: TokenDto) { return this.s.verifyEmail(d.token); }
   @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('account/email') @HttpCode(200) email(@CurrentUser() u: AuthUser, @Body() d: EmailDto, @Req() req: Request) { return this.s.setEmail(u, d, lang(req)); }
+  @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('account/username') @HttpCode(200) username(@CurrentUser() u: AuthUser, @Body() d: UsernameDto) { return this.s.setUsername(u, d); }
   @Get('account/preferences') prefs(@CurrentUser() u: AuthUser) { return this.s.prefs(u); }
   @Put('account/preferences') setPrefs(@CurrentUser() u: AuthUser, @Body() d: PrefsDto) { return this.s.setPrefs(u, d); }
   @Throttle({ default: { limit: 5, ttl: 60_000 } }) @Get('account/export') export(@CurrentUser() u: AuthUser) { return this.s.export(u); }

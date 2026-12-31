@@ -310,7 +310,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
   );
 
   return (
-    <SessionProvider me={me}>
+    <SessionProvider me={me} update={(part) => setMe((m) => m && { ...m, ...part })}>
       <div className="platform min-h-screen lg:flex">
         <aside className="no-print fixed inset-y-0 start-0 z-30 hidden w-64 bg-brand-700 lg:block">{sidebar}</aside>
         {open && (

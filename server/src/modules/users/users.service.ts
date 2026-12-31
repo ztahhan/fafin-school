@@ -11,6 +11,7 @@ import { PermissionsService } from '../../core/permissions.service';
 import { ADMIN_ONLY_PERMISSIONS, ADMIN_ROLES, ALL_PERMISSIONS, CRITICAL_PERMISSIONS, IMPLIED, LOCKED_ADMIN_PERMISSIONS, PERMISSIONS, Permission } from '../../common/permissions';
 import { assertRecentPassword, type AuthUser } from '../../common/auth-user';
 import { phoneSearch } from '../../common/phone';
+import { cleanUsername } from '../../common/login-id';
 import { paginate } from '../../common/utils';
 import { validatePasswordStrength } from '../auth/auth.module';
 
@@ -84,10 +85,7 @@ export class UsersService {
 
   /** ينشئ حساباً ضمن معاملة. إن لم تُحدد كلمة مرور تُولَّد مؤقتة ويُلزم المستخدم بتغييرها */
   async createAccount(tx: Prisma.TransactionClient, input: AccountInput) {
-    let username = input.username?.trim().toLowerCase();
-    if (username && !/^[a-z0-9._-]{3,40}$/.test(username)) {
-      throw new BadRequestException('اسم المستخدم يجب أن يكون بالأحرف اللاتينية أو الأرقام (3 أحرف على الأقل)');
-    }
+    let username = input.username?.trim() ? cleanUsername(input.username) : undefined;
     if (!username) {
       const prefix = input.role === 'TEACHER' ? 't' : input.role === 'PARENT' ? 'p' : 'a';
       do {
@@ -266,8 +264,7 @@ export class UsersService {
       const t = await this.target(actor, id, 'edit');
       let username: string | undefined;
       if (dto.username && dto.username.toLowerCase() !== t.username) {
-        username = dto.username.trim().toLowerCase();
-        if (!/^[a-z0-9._-]{3,40}$/.test(username)) throw new BadRequestException('اسم المستخدم غير صالح');
+        username = cleanUsername(dto.username);
         if (await this.prisma.user.findUnique({ where: { username } })) throw new ConflictException('اسم المستخدم مستخدم مسبقاً');
       }
       const email = dto.email === undefined ? undefined : dto.email.toLowerCase() || null, newEmail = email !== undefined && email !== (t.email?.toLowerCase() ?? null);
@@ -319,7 +316,7 @@ export class UsersService {
     if (newPassword) validatePasswordStrength(newPassword);
     await this.prisma.user.update({ where: { id }, data: { passwordHash: await bcrypt.hash(pw, 10), mustChangePassword: true, lockedUntil: null, tokenVersion: { increment: 1 } } });
     await this.endSessions(id);
-    loginAttempts.delete(t.username);
+    loginAttempts.delete(t.id);
     await this.audit.log({ userId: actor.id, action: 'PASSWORD_RESET', entity: 'User', entityId: id });
     return { username: t.username, tempPassword: pw, message: 'تم تعيين كلمة مرور مؤقتة، سيُطلب من المستخدم تغييرها عند الدخول' };
   }
@@ -346,7 +343,7 @@ export class UsersService {
   async unlock(actor: AuthUser, id: string) {
     const t = await this.target(actor, id, 'edit');
     await this.prisma.user.update({ where: { id }, data: { lockedUntil: null } });
-    loginAttempts.delete(t.username);
+    loginAttempts.delete(t.id);
     await this.audit.log({ userId: actor.id, action: 'ACCOUNT_UNLOCKED', entity: 'User', entityId: id });
     return { message: 'فُتح الحساب للدخول' };
   }

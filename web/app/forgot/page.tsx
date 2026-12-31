@@ -14,8 +14,8 @@ export default function ForgotPage() {
     <AuthFrame title={t('استعادة كلمة المرور')}>
       {done ? <p role="status" className="text-slate-700">{tr(done)}</p> : (
         <form onSubmit={submit} className="space-y-4">
-          <p className="text-sm text-slate-600">{t('اكتب اسم المستخدم أو البريد المسجل في حسابك، ونرسل إليك رابطاً لتعيين كلمة مرور جديدة.')}</p>
-          <Field label={t('اسم المستخدم أو البريد')} required><Input dir="ltr" autoComplete="username" required maxLength={150} value={login} onChange={(e) => setLogin(e.target.value)} /></Field>
+          <p className="text-sm text-slate-600">{t('اكتب اسم المستخدم أو الهاتف أو البريد المسجل في حسابك، ونرسل إلى بريدك رابطاً لتعيين كلمة مرور جديدة.')}</p>
+          <Field label={t('اسم المستخدم أو الهاتف أو البريد')} required><Input dir="ltr" autoComplete="username" required maxLength={150} value={login} onChange={(e) => setLogin(e.target.value)} /></Field>
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           <Button type="submit" loading={busy} className="w-full py-2.5">{t('إرسال الرابط')}</Button>
         </form>

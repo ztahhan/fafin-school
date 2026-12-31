@@ -298,7 +298,7 @@ describe('Multi-admin and user management (e2e)', () => {
 
   it('locks an account after many failures, even after a restart, until time or an administrator opens it', async () => {
     const uid = f.parent2.userId;
-    loginAttempts.set('parent2', { count: 19, until: Date.now() + 60_000 });
+    loginAttempts.set(uid, { count: 19, until: Date.now() + 60_000 });
     await pub('/api/auth/login', { username: 'parent2', password: 'wrong' }).expect(401);
     loginAttempts.clear(); // إعادة تشغيل الخادم
     await pub('/api/auth/login', { username: 'parent2', password: PASSWORD }).expect(429);

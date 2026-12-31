@@ -17,11 +17,11 @@ export interface Me {
   demoMode: boolean;
 }
 
-export const SessionContext = createContext<{ me: Me; can: (p: string) => boolean; base: string } | null>(null);
+export const SessionContext = createContext<{ me: Me; can: (p: string) => boolean; base: string; update: (part: Partial<Me>) => void } | null>(null);
 
-export function SessionProvider({ me, children }: { me: Me; children: ReactNode }) {
+export function SessionProvider({ me, update, children }: { me: Me; update: (part: Partial<Me>) => void; children: ReactNode }) {
   const base = me.role === 'ADMIN' ? '/admin' : me.role === 'TEACHER' ? '/teacher' : '/parent';
-  return <SessionContext.Provider value={{ me, can: (p) => me.permissions.includes(p), base }}>{children}</SessionContext.Provider>;
+  return <SessionContext.Provider value={{ me, can: (p) => me.permissions.includes(p), base, update }}>{children}</SessionContext.Provider>;
 }
 
 export function useSession() {

@@ -237,6 +237,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   DELETION_REQUESTED: tx('طلب حذف حساب'),
   DISCOUNT_SAVED: tx('حفظ رمز خصم'),
   EMAIL_CHANGED: tx('تغيير البريد الإلكتروني'),
+  USERNAME_CHANGED: tx('تغيير اسم المستخدم'),
   EXAM_CLOSED: tx('إغلاق اختبار'),
   EXAM_DELETED: tx('حذف اختبار'),
   EXAM_GRADED: tx('تصحيح اختبار'),
