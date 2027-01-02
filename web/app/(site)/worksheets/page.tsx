@@ -9,16 +9,16 @@ import { file, ITEMS, SHEET_KEYS, SHEETS } from '@/lib/worksheets';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return seo('/worksheets', { title: t('أوراق عمل مجانية للأطفال للطباعة PDF: حروف وأرقام وتلوين | منصة حرف'), description: t('أوراق عمل عربية مجانية جاهزة للطباعة: الحروف، والأرقام، وجدول الضرب، والتلوين. حمّلها بلا تسجيل واستعملها في البيت أو الصف.'), image: '/brand/harf/og/worksheets.jpg' });
+  return seo('/worksheets', { title: t('أوراق عمل مجانية للأطفال للطباعة PDF: حروف وأرقام وتلوين | منصة حرف'), description: t('أوراق عمل مجانية جاهزة للطباعة: الحروف العربية والإنجليزية، والأرقام، وجدول الضرب، والتلوين. حمّلها بلا تسجيل واستعملها في البيت أو الصف.'), image: '/brand/harf/og/worksheets.jpg' });
 }
 
 /** ورقة تمثل كل مجموعة */
-const FACE = { letters: 'baa', numbers: '3', 'times-tables': 'chart', coloring: 'nuqta' };
+const FACE = { letters: 'baa', 'english-letters': 'a', numbers: '3', 'times-tables': 'chart', coloring: 'nuqta' };
 export default async function WorksheetsPage() {
   const [lang, t] = await Promise.all([getLang(), getT()]), total = SHEET_KEYS.reduce((n, k) => n + ITEMS[k].length, 0);
   return (
     <>
-      <PageHead crumbs={[[t('أوراق عمل'), '/worksheets']]} title={t('أوراق عمل مجانية، اطبعها وابدأ')} intro={t('{0} ورقة للحروف والأرقام وجدول الضرب والتلوين. حمّلها بلا تسجيل ولا مقابل.', total)} />
+      <PageHead crumbs={[[t('أوراق عمل'), '/worksheets']]} title={t('أوراق عمل مجانية، اطبعها وابدأ')} intro={t('{0} ورقة للحروف العربية والإنجليزية والأرقام وجدول الضرب والتلوين. حمّلها بلا تسجيل ولا مقابل.', total)} />
       <section className="mx-auto max-w-6xl px-5 py-16 md:py-24">
         <ul className="grid gap-x-10 gap-y-16 md:grid-cols-2">
           {SHEET_KEYS.map((k) => (

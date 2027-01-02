@@ -4,8 +4,8 @@ import type { L } from './site-content';
  * أوراق العمل المجانية. الملفات في public/worksheets/<المجموعة>/<الورقة>.pdf ومعاينتها .webp بالاسم نفسه،
  * ويولّدها brand-assets/harf/worksheets.mjs من هذه القوائم. all.pdf هو الكتيب كاملاً.
  */
-export type SheetKey = 'letters' | 'numbers' | 'times-tables' | 'coloring';
-export const SHEET_KEYS: SheetKey[] = ['letters', 'numbers', 'times-tables', 'coloring'];
+export type SheetKey = 'letters' | 'english-letters' | 'numbers' | 'times-tables' | 'coloring';
+export const SHEET_KEYS: SheetKey[] = ['letters', 'english-letters', 'numbers', 'times-tables', 'coloring'];
 export interface Sheet { id: string; ar: string; en: string }
 export interface LetterSheet extends Sheet { c: string; words: [string, string, string]; join: boolean }
 
@@ -20,6 +20,11 @@ export const LETTERS: LetterSheet[] = [
   l('qaf', 'ق', 'القاف', ['قلم', 'بقرة', 'طبق']), l('kaf', 'ك', 'الكاف', ['كتاب', 'سكر', 'سمك']), l('lam', 'ل', 'اللام', ['ليمون', 'قلم', 'جبل']), l('meem', 'م', 'الميم', ['موز', 'نملة', 'قلم']),
   l('noon', 'ن', 'النون', ['نجمة', 'عنب', 'عين']), l('ha', 'ه', 'الهاء', ['هلال', 'نهر', 'وجه']), l('waw', 'و', 'الواو', ['وردة', 'موز', 'دلو'], false), l('yaa', 'ي', 'الياء', ['يد', 'سيارة', 'كرسي']),
 ];
+/** كلمة لكل حرف يُسمع صوته فيها بوضوح. حرف X وحده في آخر كلمته، لأن الطفل لا يلقاه في أول كلمة يعرفها */
+export const ENGLISH = ([
+  ['apple', 'تفاحة'], ['ball', 'كرة'], ['cat', 'قطة'], ['dog', 'كلب'], ['egg', 'بيضة'], ['fish', 'سمكة'], ['grapes', 'عنب'], ['house', 'بيت'], ['insect', 'حشرة'], ['jam', 'مربى'], ['kite', 'طائرة ورقية'], ['lemon', 'ليمون'], ['moon', 'قمر'],
+  ['nest', 'عش'], ['orange', 'برتقالة'], ['pen', 'قلم'], ['queen', 'ملكة'], ['rabbit', 'أرنب'], ['sun', 'شمس'], ['tree', 'شجرة'], ['umbrella', 'مظلة'], ['van', 'شاحنة صغيرة'], ['water', 'ماء'], ['box', 'صندوق'], ['yo-yo', 'يويو'], ['zebra', 'حمار وحشي'],
+] as [string, string][]).map(([word, meaning], i) => { const id = String.fromCharCode(97 + i), U = id.toUpperCase(); return { id, word, meaning, ar: `حرف ${U} ${id}`, en: `Letter ${U} ${id} (${word})` }; });
 const N: [string, string][] = [['واحد', 'One'], ['اثنان', 'Two'], ['ثلاثة', 'Three'], ['أربعة', 'Four'], ['خمسة', 'Five'], ['ستة', 'Six'], ['سبعة', 'Seven'], ['ثمانية', 'Eight'], ['تسعة', 'Nine'], ['عشرة', 'Ten']];
 export const NUMBERS = N.map(([ar, en], i) => ({ id: String(i + 1), n: i + 1, word: ar, ar: `الرقم ${i + 1}`, en: `Number ${i + 1} (${en})` }));
 export const TABLES: Sheet[] = [
@@ -30,11 +35,11 @@ export const COLORING: Sheet[] = [
   ['nuqta', 'نقطة تلعب', 'Nuqta, the Harf dot'], ['house', 'بيت من الأشكال', 'A house made of shapes'], ['apple', 'تفاحة', 'Apple'], ['banana', 'موز', 'Banana'], ['orange', 'برتقالة', 'Orange'], ['grapes', 'عنب', 'Grapes'],
   ['watermelon', 'بطيخ', 'Watermelon'], ['strawberry', 'فراولة', 'Strawberry'], ['pear', 'كمثرى', 'Pear'], ['mango', 'مانجو', 'Mango'], ['pineapple', 'أناناس', 'Pineapple'], ['pomegranate', 'رمان', 'Pomegranate'],
 ].map(([id, ar, en]) => ({ id, ar, en }));
-export const ITEMS: Record<SheetKey, Sheet[]> = { letters: LETTERS, numbers: NUMBERS, 'times-tables': TABLES, coloring: COLORING };
+export const ITEMS: Record<SheetKey, Sheet[]> = { letters: LETTERS, 'english-letters': ENGLISH, numbers: NUMBERS, 'times-tables': TABLES, coloring: COLORING };
 export const file = (k: SheetKey, id: string, ext: 'pdf' | 'webp' = 'pdf') => `/worksheets/${k}/${id}.${ext}`;
 
 const b = (ar: string, en: string): L => ({ ar, en });
-export interface SheetPage { name: L; title: L; description: L; h1: L; intro: L; tone: string; age: L; use: L[]; subject: 'arabic' | 'math' }
+export interface SheetPage { name: L; title: L; description: L; h1: L; intro: L; tone: string; age: L; use: L[]; subject: 'arabic' | 'math' | 'english' }
 export const SHEETS: Record<SheetKey, SheetPage> = {
   letters: {
     name: b('أوراق الحروف العربية', 'Arabic alphabet worksheets'), tone: 'bg-mint', subject: 'arabic', age: b('من 5 إلى 7 سنوات', 'Ages 5 to 7'),
@@ -46,6 +51,18 @@ export const SHEETS: Record<SheetKey, SheetPage> = {
       b('ابدأ بصوت الحرف قبل كتابته: قل «بَـ» واسأل عن كلمة تبدأ به.', 'Start with the sound before writing: say “ba” and ask for a word that begins with it.'),
       b('ورقة واحدة في اليوم تكفي. حرف يتقنه الطفل أفضل من ثلاثة ينساها.', 'One page a day is enough. One letter that stays is better than three that are forgotten.'),
       b('يمرر إصبعه على الحرف مرة، ثم يتتبعه بالقلم من اليمين إلى اليسار.', 'Let the child follow the letter with a finger once, then trace it with a pencil from right to left.'),
+    ],
+  },
+  'english-letters': {
+    name: b('أوراق الحروف الإنجليزية', 'English alphabet worksheets'), tone: 'bg-sun', subject: 'english', age: b('من 5 إلى 8 سنوات', 'Ages 5 to 8'),
+    title: b('أوراق عمل الحروف الإنجليزية للأطفال PDF مجاناً للطباعة | منصة حرف', 'Free English alphabet worksheets for Arabic speakers, PDF | HARF'),
+    description: b('26 ورقة عمل مجانية للحروف الإنجليزية: الحرف الكبير والصغير، وكلمة مرسومة مع معناها بالعربية، ولعبة البحث عن الحرف. ملفات PDF جاهزة للطباعة.', '26 free English letter worksheets with instructions in Arabic: trace the capital and small letter, learn a word with its meaning, and find the letter. PDF.'),
+    h1: b('أوراق عمل الحروف الإنجليزية، ورقة لكل حرف', 'English alphabet worksheets, one page for every letter'),
+    intro: b('يلوّن الطفل الحرف الكبير والصغير، ثم يتتبعهما على أسطر الكتابة الإنجليزية، ويتعلم كلمة مع رسمتها ومعناها بالعربية.', 'Children colour the capital and the small letter, trace both on English handwriting lines, and learn a word with its picture and its meaning in Arabic.'),
+    use: [
+      b('قل صوت الحرف لا اسمه فقط: في ball نسمع صوتاً قصيراً في أول الكلمة، فاطلب كلمة أخرى تبدأ به.', 'Say the sound, not only the name: ball begins with a short sound, so ask for another word that starts with it.'),
+      b('ذكّره بالاتجاه: الإنجليزية من اليسار إلى اليمين. ضع نقطة ملوّنة في أول السطر من اليسار ليبدأ منها.', 'Remind your child of the direction: English goes from left to right. Put a coloured dot at the left end of the line as a starting point.'),
+      b('لا تعلّمه b وd في اليوم نفسه. أتقنا الأول، ثم انتقلا إلى الثاني بعد أيام.', 'Do not teach b and d on the same day. Learn the first one well, then move to the second a few days later.'),
     ],
   },
   numbers: {

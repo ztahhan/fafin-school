@@ -29,7 +29,7 @@ export default async function CountryPage({ params }: P) {
         <div>
           <h2 className="font-display text-3xl font-extrabold">{t('ماذا تقدم المدرسة في {0}؟', name)}</h2>
           <div className="mt-7 space-y-5 text-lg leading-relaxed">{c.school.map((p) => <p key={p.ar}>{p[lang]}</p>)}</div>
-          <p className="mt-6 text-slate-600">{t('المصدر')}: <a href={c.source.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-ink">{c.source.label[lang]}</a>. {t('قد تتغير القواعد، فتأكد من مدرسة طفلك.')}</p>
+          <p className="mt-6 text-slate-600">{t('المصدر')}: {c.sources.map((x, i) => <span key={x.url}>{i > 0 && (lang === 'en' ? ', ' : '، ')}<a href={x.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-ink">{x.label[lang]}</a></span>)}. {t('قد تتغير القواعد، فتأكد من مدرسة طفلك.')}</p>
         </div>
         <div>
           <h2 className="font-display text-3xl font-extrabold">{t('ما الذي يسهّل عليه العربية؟')}</h2>
