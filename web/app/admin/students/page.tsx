@@ -77,7 +77,7 @@ function StudentsInner() {
         <div className="grid gap-2 border-b border-slate-100 p-3 sm:grid-cols-2 lg:grid-cols-4">
           <SearchInput value={search} onChange={setSearch} placeholder={tx('بحث بالاسم أو الرقم…')} className="sm:col-span-2 lg:col-span-1" />
           <SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل الصفوف')} />
-          <Select value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: tx('كل الحالات') }, ...Object.entries(STUDENT_STATUS).map(([value, label]) => ({ value, label }))]} />
+          <Select aria-label={tx('كل الحالات')} value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: tx('كل الحالات') }, ...Object.entries(STUDENT_STATUS).map(([value, label]) => ({ value, label }))]} />
           <Checkbox label={tx('غير مسجلين في أي صف')} checked={unassigned} onChange={setUnassigned} />
         </div>
         <DataState {...q} empty={(d) => d.items.length === 0}>

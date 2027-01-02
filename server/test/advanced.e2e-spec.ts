@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { localTime } from '../src/common/timezone';
 import { toDateOnly } from '../src/common/utils';
+import { addMonths, DAY } from '../src/modules/finance/finance.service';
 import { CreditsService } from '../src/modules/credits/credits.service';
 import { ReplacementService } from '../src/modules/schedule/replacement.service';
 import { AchievementsService } from '../src/modules/rewards/achievements.service';
@@ -162,7 +163,7 @@ describe('Advanced systems (e2e)', () => {
   const subscribe = async (planBody: object, studentId = f.s1.id) => {
     const plan = (await admin.post('/api/finance/plans', { name: `باقة ${randomUUID().slice(0, 5)}`, priceMinor: 100, months: 2, creditKinds: ['INDIVIDUAL', 'GROUP'], ...planBody }).expect(201)).body;
     const guardianId = studentId === f.s1.id ? f.parent1.id : f.parent2.id;
-    const sub = await prisma.subscription.create({ data: { planId: plan.id, studentId, guardianId, priceMinor: 100, status: 'ACTIVE', startsOn: toDateOnly(plus(todayIso(), -1)), endsOn: toDateOnly(plus(todayIso(), 58)) } as any });
+    const sub = await prisma.subscription.create({ data: { planId: plan.id, studentId, guardianId, priceMinor: 100, status: 'ACTIVE', startsOn: toDateOnly(plus(todayIso(), -1)), endsOn: new Date(+addMonths(toDateOnly(plus(todayIso(), -1)), 2) - DAY) } as any });
     return { plan, sub };
   };
   const credits = async (c: C = admin) => (await c.get(`/api/credits/students/${f.s1.id}`).expect(200)).body;

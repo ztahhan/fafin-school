@@ -15,7 +15,7 @@ export async function Crumbs({ items }: { items: [string, string][] }) {
       <ol className="flex flex-wrap gap-x-2 gap-y-1">
         {all.map(([label, href], i) => (
           <li key={href} className="flex gap-2">
-            {i < all.length - 1 ? <Link href={href} className="underline underline-offset-4 hover:text-ink">{label}</Link> : <span aria-current="page">{label}</span>}
+            {i < all.length - 1 ? <Link href={href} className="-my-1 py-1 underline underline-offset-4 hover:text-ink">{label}</Link> : <span aria-current="page">{label}</span>}
             {i < all.length - 1 && <span aria-hidden>·</span>}
           </li>
         ))}

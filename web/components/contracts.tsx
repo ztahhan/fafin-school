@@ -51,7 +51,7 @@ export function ContractsView({ manage, teacher, openId, onParams }: { manage?: 
   const q = useApi<Contract[]>(`/contracts${qs({ teacherId })}`);
   useEffect(() => { const c = openId && q.data?.find((x) => x.id === openId); if (c) { setOpen(c); onParams?.(); } }, [openId, q.data, onParams]);
   return (
-    <Card padded={false} title={tx('العقود')} actions={manage && <><Select className="w-52" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder={tx('كل المعلمين')} options={teachers} /><Button size="sm" onClick={() => setEdit('new')}><Plus className="h-4 w-4" /> {tx('عقد جديد')}</Button></>}>
+    <Card padded={false} title={tx('العقود')} actions={manage && <><Select aria-label={tx('كل المعلمين')} className="w-52" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder={tx('كل المعلمين')} options={teachers} /><Button size="sm" onClick={() => setEdit('new')}><Plus className="h-4 w-4" /> {tx('عقد جديد')}</Button></>}>
       <DataState {...q}>
         {(d) => !d.length ? <Empty text={tx('لا عقود بعد')} /> : !manage ? (
           <ul className="grid gap-3 p-4 lg:grid-cols-2">{d.map((c) => {

@@ -91,7 +91,7 @@ export function ExpensesView({ currency }: { currency: string }) {
   return (
     <div className="space-y-4">
       <RangePicker value={r} onChange={(v) => { setR(v); setPage(1); }} />
-      <Card padded={false} title={<>{tx('المصروفات')}{q.data && <> · <Money v={q.data.totalMinor} c={currency} /></>}</>} actions={<><Select className="w-44" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} placeholder={tx('كل الأنواع')} options={Object.entries(EXPENSES).map(([value, label]) => ({ value, label }))} />{manage && <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> {tx('مصروف جديد')}</Button>}</>}>
+      <Card padded={false} title={<>{tx('المصروفات')}{q.data && <> · <Money v={q.data.totalMinor} c={currency} /></>}</>} actions={<><Select aria-label={tx('كل الأنواع')} className="w-44" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} placeholder={tx('كل الأنواع')} options={Object.entries(EXPENSES).map(([value, label]) => ({ value, label }))} />{manage && <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> {tx('مصروف جديد')}</Button>}</>}>
         <DataState {...q} empty={(d) => !d.items.length}>
           {(d) => (
             <>

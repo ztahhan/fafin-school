@@ -192,7 +192,7 @@ export function AssessmentEditor({ id, backHref }: { id: string; backHref: strin
                     <Button variant="secondary" onClick={() => setEditing(true)}>
                       <Pencil className="h-4 w-4" /> {tx('تعديل البيانات')}
                     </Button>
-                    <Button variant="ghost" className="text-red-600" onClick={remove}>
+                    <Button variant="ghost" aria-label={tx('حذف التقييم')} title={tx('حذف التقييم')} className="text-red-600" onClick={remove}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </>
@@ -251,6 +251,7 @@ export function AssessmentEditor({ id, backHref }: { id: string; backHref: strin
                     {editable ? (
                       <Input
                         data-score-idx={i}
+                        aria-label={tx('علامة {0}', s.fullName)}
                         inputMode="decimal"
                         value={r.value}
                         disabled={r.absent}
@@ -262,8 +263,8 @@ export function AssessmentEditor({ id, backHref }: { id: string; backHref: strin
                       <span className="font-semibold tabular">{r.absent ? '—' : r.value || '—'}</span>
                     )}
                   </Td>
-                  <Td>{editable ? <Checkbox label="" checked={r.absent} onChange={(v) => set(s.id, { absent: v, value: v ? '' : r.value })} /> : r.absent ? <Badge color="red">{tx('غائب')}</Badge> : null}</Td>
-                  <Td>{editable ? <Input value={r.comment} onChange={(e) => set(s.id, { comment: e.target.value })} placeholder={tx('اختياري')} /> : <span className="text-sm text-slate-500">{r.comment}</span>}</Td>
+                  <Td>{editable ? <Checkbox label="" name={tx('{0} غائب', s.fullName)} checked={r.absent} onChange={(v) => set(s.id, { absent: v, value: v ? '' : r.value })} /> : r.absent ? <Badge color="red">{tx('غائب')}</Badge> : null}</Td>
+                  <Td>{editable ? <Input aria-label={tx('ملاحظة عن {0}', s.fullName)} value={r.comment} onChange={(e) => set(s.id, { comment: e.target.value })} placeholder={tx('اختياري')} /> : <span className="text-sm text-slate-500">{r.comment}</span>}</Td>
                 </tr>
               );
             })}

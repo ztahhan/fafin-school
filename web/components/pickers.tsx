@@ -62,7 +62,7 @@ export function TermSelect({ value, onChange, placeholder, className }: { value:
       if (t) onChange(t.id);
     }
   }, [year, value, onChange, placeholder]);
-  return <Select className={className} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} options={(year?.terms ?? []).map((t) => ({ value: t.id, label: t.name }))} />;
+  return <Select aria-label={placeholder ?? tx('الفصل')} className={className} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} options={(year?.terms ?? []).map((t) => ({ value: t.id, label: t.name }))} />;
 }
 
 interface StudentHit {

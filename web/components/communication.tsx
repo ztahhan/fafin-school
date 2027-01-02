@@ -75,7 +75,7 @@ export function AnnouncementsView() {
                     )}
                     {(me.role === 'ADMIN' || a.authorId === me.id) && can('announcements.manage') && <Button variant="ghost" size="sm" aria-label={tx('تعديل الإعلان')} onClick={() => setOpen(a)}><Pencil className="h-3.5 w-3.5" /></Button>}
                     {(me.role === 'ADMIN' || a.authorId === me.id) && can('announcements.manage') && (
-                      <Button variant="ghost" size="sm" onClick={() => remove(a)} className="text-red-600">
+                      <Button variant="ghost" size="sm" aria-label={tx('حذف الإعلان')} title={tx('حذف الإعلان')} onClick={() => remove(a)} className="text-red-600">
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     )}

@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import { getLang, getT } from '@/lib/i18n-server';
 import Link from '@/components/site/link';
 import { FileDown, GraduationCap, Headset, Info, Link2, MessageCircle, Newspaper } from 'lucide-react';
@@ -18,13 +19,13 @@ import { SHEET_KEYS, SHEETS } from '@/lib/worksheets';
 export const dynamic = 'force-dynamic';
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [d, t, lang, articles] = await Promise.all([getSite(), getT(), getLang(), getArticles()]);
+  const [d, t, lang, articles, jar] = await Promise.all([getSite(), getT(), getLang(), getArticles(), cookies()]);
   const s = d?.school, waHref = await whatsappHref(s);
   return (
     <div className="flex min-h-screen flex-col bg-white text-ink">
       <JsonLd data={organization(s, lang)} />
       <JsonLd data={website(lang)} />
-      <SiteHeader hasPrograms={!!d?.programs.length} hasPrices={!!d} hasBlog={!!articles.length} />
+      <SiteHeader session={jar.has('fafin_token')} hasPrograms={!!d?.programs.length} hasPrices={!!d} hasBlog={!!articles.length} />
       <main className="flex-1">{children}</main>
       <SiteFooter dark className={`bg-ink text-white ${waHref ? 'pb-20 sm:pb-0' : ''}`}>
         <div className="mx-auto grid max-w-6xl gap-8 px-5 py-12 lg:grid-cols-[1fr_2fr] lg:gap-12">

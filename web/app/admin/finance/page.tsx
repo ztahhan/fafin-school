@@ -99,7 +99,7 @@ function Subs({ manage, currency }: { manage: boolean; currency: string }) {
     <Card padded={false} title={tx('الاشتراكات')} actions={manage && <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> {tx('اشتراك جديد')}</Button>}>
       <div className="flex flex-wrap gap-3 p-4">
         <SearchInput className="w-64" value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={tx('اسم الطالب أو ولي الأمر')} />
-        <Select className="w-48" value={state} onChange={(e) => { setState(e.target.value); setPage(1); }} placeholder={tx('كل الحالات')} options={[{ value: 'PENDING', label: tx('بانتظار الدفع') }, { value: 'ACTIVE', label: tx('فعّال') }, { value: 'ENDING', label: tx('ينتهي خلال أسبوعين') }, { value: 'UPCOMING', label: tx('يبدأ لاحقاً') }, { value: 'EXPIRED', label: tx('منتهٍ') }, { value: 'CANCELLED', label: tx('ملغى') }]} />
+        <Select aria-label={tx('كل الحالات')} className="w-48" value={state} onChange={(e) => { setState(e.target.value); setPage(1); }} placeholder={tx('كل الحالات')} options={[{ value: 'PENDING', label: tx('بانتظار الدفع') }, { value: 'ACTIVE', label: tx('فعّال') }, { value: 'ENDING', label: tx('ينتهي خلال أسبوعين') }, { value: 'UPCOMING', label: tx('يبدأ لاحقاً') }, { value: 'EXPIRED', label: tx('منتهٍ') }, { value: 'CANCELLED', label: tx('ملغى') }]} />
       </div>
       <DataState {...q} empty={(d) => !d.items.length}>
         {(d) => (
@@ -161,7 +161,7 @@ function Invoices({ manage, currency }: { manage: boolean; currency: string }) {
     <Card padded={false} title={tx('الفواتير')} actions={manage && <Button size="sm" variant="secondary" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> {tx('فاتورة بلا اشتراك')}</Button>}>
       <div className="flex flex-wrap gap-3 p-4">
         <SearchInput className="w-64" value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={tx('رقم الفاتورة أو الاسم')} />
-        <Select className="w-48" value={state} onChange={(e) => { setState(e.target.value); setPage(1); }} placeholder={tx('كل الحالات')} options={[{ value: 'OPEN', label: tx('غير مدفوعة') }, { value: 'OVERDUE', label: tx('متأخرة') }, { value: 'PAID', label: tx('مدفوعة') }, { value: 'VOID', label: tx('ملغاة') }]} />
+        <Select aria-label={tx('كل الحالات')} className="w-48" value={state} onChange={(e) => { setState(e.target.value); setPage(1); }} placeholder={tx('كل الحالات')} options={[{ value: 'OPEN', label: tx('غير مدفوعة') }, { value: 'OVERDUE', label: tx('متأخرة') }, { value: 'PAID', label: tx('مدفوعة') }, { value: 'VOID', label: tx('ملغاة') }]} />
       </div>
       <DataState {...q} empty={(d) => !d.items.length}>
         {(d) => (

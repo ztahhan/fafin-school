@@ -40,12 +40,12 @@ export function AssessmentList({ base, defaultStatus = '', options }: { base: st
   return (
     <Card padded={false}>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
-        <Select className="w-44" value={status} onChange={(e) => setStatus(e.target.value)} placeholder={tx('كل الحالات')} options={Object.entries(ASSESSMENT_STATUS).map(([value, label]) => ({ value, label }))} />
+        <Select aria-label={tx('كل الحالات')} className="w-44" value={status} onChange={(e) => setStatus(e.target.value)} placeholder={tx('كل الحالات')} options={Object.entries(ASSESSMENT_STATUS).map(([value, label]) => ({ value, label }))} />
         <TermSelect className="w-40" value={termId} onChange={setTermId} placeholder={tx('كل الفصول')} />
         {me.role === 'ADMIN' ? (
           <SectionSelect className="w-52" value={sectionId} onChange={setSectionId} placeholder={tx('كل الصفوف')} />
         ) : (
-          options && <Select className="w-64" value={ssId} onChange={(e) => setSsId(e.target.value)} placeholder={tx('كل المواد والصفوف')} options={options.map((o) => ({ value: o.id, label: o.label }))} />
+          options && <Select aria-label={tx('كل المواد والصفوف')} className="w-64" value={ssId} onChange={(e) => setSsId(e.target.value)} placeholder={tx('كل المواد والصفوف')} options={options.map((o) => ({ value: o.id, label: o.label }))} />
         )}
         <div className="flex-1" />
         {canCreate && (

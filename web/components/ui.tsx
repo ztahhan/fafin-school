@@ -83,10 +83,10 @@ export function Select({ options, placeholder, className, ...rest }: SelectHTMLA
     </select>
   );
 }
-export function Checkbox({ label, checked, onChange, disabled }: { label: ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+export function Checkbox({ label, name, checked, onChange, disabled }: { label: ReactNode; /** اسم لقارئ الشاشة حين لا يظهر نص */ name?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <label className={cn('inline-flex items-center gap-2 text-sm', disabled ? 'opacity-60' : 'cursor-pointer')}>
-      <input type="checkbox" className="h-4 w-4 rounded border-slate-300 accent-brand-700" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" aria-label={name} className="h-4 w-4 rounded border-slate-300 accent-brand-700" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );
@@ -96,7 +96,7 @@ export function SearchInput({ value, onChange, placeholder = tx('بحث…'), cl
   return (
     <div className={cn('relative', className)}>
       <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cn(inputCls, 'ps-9')} />
+      <input aria-label={placeholder} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cn(inputCls, 'ps-9')} />
     </div>
   );
 }

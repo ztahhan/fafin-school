@@ -15,7 +15,7 @@ export default function TeacherNotesPage() {
       <PageHeader title={tx('الملاحظات التربوية')} subtitle={tx('ملاحظات على طلاب صفوفك. حدد ما إذا كانت الملاحظة ظاهرة لولي الأمر.')} />
       <div className="mb-4 flex flex-wrap gap-2">
         <SectionSelect className="w-56" value={sectionId} onChange={setSectionId} placeholder={tx('كل صفوفي')} />
-        <Select className="w-44" value={category} onChange={(e) => setCategory(e.target.value)} placeholder={tx('كل التصنيفات')} options={Object.entries(NOTE_CATEGORIES).map(([value, label]) => ({ value, label }))} />
+        <Select aria-label={tx('كل التصنيفات')} className="w-44" value={category} onChange={(e) => setCategory(e.target.value)} placeholder={tx('كل التصنيفات')} options={Object.entries(NOTE_CATEGORIES).map(([value, label]) => ({ value, label }))} />
       </div>
       <NotesList query={qs({ sectionId, category })} showStudent canAdd />
     </div>

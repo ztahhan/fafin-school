@@ -132,7 +132,7 @@ export function ProofsAdmin() {
     if (r) a.run(() => api.post(`/finance/proofs/${p.id}/reject`, { reason: r.reason }), tx('رُفض الإثبات'), q.reload);
   };
   return (
-    <Card padded={false} title={tx('إثباتات الدفع')} actions={<Select className="w-44" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} placeholder={tx('كل الحالات')} options={Object.entries(PROOF).map(([value, [label]]) => ({ value, label }))} />}>
+    <Card padded={false} title={tx('إثباتات الدفع')} actions={<Select aria-label={tx('كل الحالات')} className="w-44" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} placeholder={tx('كل الحالات')} options={Object.entries(PROOF).map(([value, [label]]) => ({ value, label }))} />}>
       <DataState {...q}>
         {(d) => !d.items.length ? <Empty text={status === 'PENDING' ? tx('لا إثباتات تنتظر المراجعة') : undefined} /> : (
           <>

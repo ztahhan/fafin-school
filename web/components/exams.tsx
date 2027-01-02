@@ -105,10 +105,10 @@ function Bank({ pick }: { pick?: { subjectId: string; chosen: Set<string>; onPic
     <>
       <div className="flex flex-wrap gap-2 p-4">
         <SearchInput className="w-56" value={f.search} onChange={(search) => set({ search })} placeholder={tx('ابحث في الأسئلة')} />
-        {!pick && <Select className="w-44" value={f.subjectId} onChange={(e) => set({ subjectId: e.target.value })} placeholder={tx('كل المواد')} options={(o.data?.subjects ?? []).map((s) => ({ value: s.id, label: s.name }))} />}
-        <Select className="w-52" value={f.levelId} onChange={(e) => set({ levelId: e.target.value })} placeholder={tx('كل الصفوف')} options={(o.data?.levels ?? []).map((s) => ({ value: s.id, label: s.label }))} />
-        <Select className="w-44" value={f.type} onChange={(e) => set({ type: e.target.value })} placeholder={tx('كل الأنواع')} options={Object.entries(QTYPES).map(([value, label]) => ({ value, label }))} />
-        <Select className="w-36" value={f.difficulty} onChange={(e) => set({ difficulty: e.target.value })} placeholder={tx('كل الصعوبات')} options={Object.entries(DIFFICULTY).map(([value, label]) => ({ value, label }))} />
+        {!pick && <Select aria-label={tx('كل المواد')} className="w-44" value={f.subjectId} onChange={(e) => set({ subjectId: e.target.value })} placeholder={tx('كل المواد')} options={(o.data?.subjects ?? []).map((s) => ({ value: s.id, label: s.name }))} />}
+        <Select aria-label={tx('كل الصفوف')} className="w-52" value={f.levelId} onChange={(e) => set({ levelId: e.target.value })} placeholder={tx('كل الصفوف')} options={(o.data?.levels ?? []).map((s) => ({ value: s.id, label: s.label }))} />
+        <Select aria-label={tx('كل الأنواع')} className="w-44" value={f.type} onChange={(e) => set({ type: e.target.value })} placeholder={tx('كل الأنواع')} options={Object.entries(QTYPES).map(([value, label]) => ({ value, label }))} />
+        <Select aria-label={tx('كل الصعوبات')} className="w-36" value={f.difficulty} onChange={(e) => set({ difficulty: e.target.value })} placeholder={tx('كل الصعوبات')} options={Object.entries(DIFFICULTY).map(([value, label]) => ({ value, label }))} />
       </div>
       <DataState {...q} empty={(d) => !d.items.length}>
         {(d) => (

@@ -63,10 +63,10 @@ function AllAssignments({ teachers }: { teachers: { value: string; label: string
   return (
     <Card padded={false}>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
-        <Select className="w-36" value={stage} onChange={(e) => { setStage(e.target.value); setSectionId(''); }} placeholder={tx('كل المراحل')} options={stagesOf(opts.data?.grades ?? [])} />
-        <Select className="w-56" value={sectionId} onChange={(e) => setSectionId(e.target.value)} placeholder={tx('كل الصفوف')} options={grades.flatMap((g) => g.sections.map((s) => ({ value: s.id, label: sectionLabel({ name: s.name, gradeLevel: g }) })))} />
-        <Select className="w-40" value={subjectId} onChange={(e) => setSubjectId(e.target.value)} placeholder={tx('كل المواد')} options={(subjects.data ?? []).map((s) => ({ value: s.id, label: s.name }))} />
-        <Select className="w-48" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder={tx('كل المعلمين')} options={teachers} />
+        <Select aria-label={tx('كل المراحل')} className="w-36" value={stage} onChange={(e) => { setStage(e.target.value); setSectionId(''); }} placeholder={tx('كل المراحل')} options={stagesOf(opts.data?.grades ?? [])} />
+        <Select aria-label={tx('كل الصفوف')} className="w-56" value={sectionId} onChange={(e) => setSectionId(e.target.value)} placeholder={tx('كل الصفوف')} options={grades.flatMap((g) => g.sections.map((s) => ({ value: s.id, label: sectionLabel({ name: s.name, gradeLevel: g }) })))} />
+        <Select aria-label={tx('كل المواد')} className="w-40" value={subjectId} onChange={(e) => setSubjectId(e.target.value)} placeholder={tx('كل المواد')} options={(subjects.data ?? []).map((s) => ({ value: s.id, label: s.name }))} />
+        <Select aria-label={tx('كل المعلمين')} className="w-48" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} placeholder={tx('كل المعلمين')} options={teachers} />
         <SearchInput value={search} onChange={setSearch} className="w-56" placeholder={tx('بحث باسم المعلم أو المادة')} />
         {filtered && (
           <Button size="sm" variant="ghost" onClick={() => { setStage(''); setSectionId(''); setSubjectId(''); setTeacherId(''); setSearch(''); }}>

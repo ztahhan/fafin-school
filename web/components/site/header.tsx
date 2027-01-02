@@ -7,7 +7,7 @@ import { Menu, X } from 'lucide-react';
 import { homeFor, type Role } from '@/lib/session';
 import { stripLang } from '@/lib/site-paths';
 
-export function SiteHeader({ hasPrograms, hasPrices, hasBlog }: { hasPrograms: boolean; hasPrices?: boolean; hasBlog?: boolean }) {
+export function SiteHeader({ session, hasPrograms, hasPrices, hasBlog }: { session: boolean; hasPrograms: boolean; hasPrices?: boolean; hasBlog?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [home, setHome] = useState<string | null>(null);
@@ -27,11 +27,12 @@ export function SiteHeader({ hasPrograms, hasPrices, hasBlog }: { hasPrograms: b
   useEffect(() => setOpen(false), [pathname]);
   // من لديه جلسة مفتوحة يدخل لوحته مباشرة. لا نستخدم api.get لأنه يحوّل الزائر إلى صفحة الدخول
   useEffect(() => {
+    if (!session) return;
     fetch('/api/auth/me', { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : null))
       .then((m: { role: Role } | null) => m && setHome(homeFor(m.role)))
       .catch(() => {});
-  }, []);
+  }, [session]);
 
   const portal = (
     <Link href={home ?? '/login'} className="site-btn bg-white text-ink ring-2 ring-inset ring-ink/15 hover:ring-ink/40">

@@ -56,7 +56,7 @@ export function HomeworkList({ base, options }: { base: string; options?: SSOpti
       <Card padded={false}>
         <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
           <SectionSelect value={sectionId} onChange={setSectionId} placeholder={tx('كل الصفوف')} className="w-56" />
-          <Select value={when} onChange={(e) => setWhen(e.target.value)} className="w-44" options={[{ value: '', label: tx('كل الواجبات') }, { value: 'upcoming', label: tx('القادمة') }, { value: 'past', label: tx('المنتهية') }]} />
+          <Select aria-label={tx('كل الواجبات')} value={when} onChange={(e) => setWhen(e.target.value)} className="w-44" options={[{ value: '', label: tx('كل الواجبات') }, { value: 'upcoming', label: tx('القادمة') }, { value: 'past', label: tx('المنتهية') }]} />
         </div>
         <DataState {...q} empty={(d) => d.length === 0}>
           {(rows) => (
